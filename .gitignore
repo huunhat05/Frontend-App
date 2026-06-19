@@ -47,3 +47,13 @@ app.*.map.json
 # Local agent / editor tooling (không đưa lên repo)
 .claude/
 .dart_tool/
+
+# ── SECRETS — không bao giờ commit những file này ──────────────────────────
+.env
+.env.*
+!.env.example        # file mẫu (không chứa giá trị thật) thì OK để commit
+*.keystore
+*.jks
+google-services.json
+GoogleService-Info.plist
+firebase_options.dart

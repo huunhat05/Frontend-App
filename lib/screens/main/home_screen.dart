@@ -1,6 +1,30 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../theme/app_colors.dart';
+
+// ─── Color constants ──────────────────────────────────────────────────────────
+
+const _pillGradient = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [Color(0xFFDEC3EC), Color(0xFFCAE7FC)],
+);
+
+const _storyRingGradient = SweepGradient(
+  startAngle: 0,
+  endAngle: 6.28,
+  colors: [
+    Color(0xFFDEC3EC),
+    Color(0xFF9EAEF8),
+    Color(0xFFCAE7FC),
+    Color(0xFFDBFCFB),
+    Color(0xFFDEC3EC),
+  ],
+  stops: [0.0, 0.25, 0.5, 0.75, 1.0],
+);
+
+// ─── Home Screen ─────────────────────────────────────────────────────────────
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -8,491 +32,855 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
       body: CustomScrollView(
+        physics: const BouncingScrollPhysics(),
         slivers: [
-          _AppBar(),
+          _HomeAppBar(),
+          _SliverStoriesRow(),
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                const SizedBox(height: 8),
-                _SearchBar(),
-                const SizedBox(height: 24),
-                _SectionHeader(title: 'Nổi bật', actionLabel: 'Xem tất cả'),
-                const SizedBox(height: 12),
-                _FeaturedBanner(),
-                const SizedBox(height: 24),
-                _SectionHeader(title: 'Danh mục', actionLabel: null),
-                const SizedBox(height: 12),
-                _CategoryGrid(),
-                const SizedBox(height: 24),
-                _SectionHeader(
-                    title: 'Dự án mới nhất', actionLabel: 'Xem thêm'),
-                const SizedBox(height: 12),
-              ]),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
             sliver: SliverList(
               delegate: SliverChildBuilderDelegate(
                 (_, i) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _ProjectCard(index: i),
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: _PostCard(index: i),
                 ),
-                childCount: 5,
+                childCount: 6,
               ),
             ),
           ),
-          const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
+          const SliverPadding(padding: EdgeInsets.only(bottom: 110)),
         ],
       ),
     );
   }
 }
 
-class _AppBar extends StatelessWidget {
+// ─── App Bar ──────────────────────────────────────────────────────────────────
+
+class _HomeAppBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SliverAppBar(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.black.withValues(alpha: 0.08),
+      elevation: 0,
+      scrolledUnderElevation: 2,
       floating: true,
       snap: true,
-      titleSpacing: 20,
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Xin chào,',
-            style: GoogleFonts.inter(
-                fontSize: 13, color: AppColors.textSecondary),
-          ),
-          Text(
-            'Nguyễn Văn A',
-            style: GoogleFonts.inter(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+      toolbarHeight: 64,
+      titleSpacing: 0,
+      automaticallyImplyLeading: false,
+      title: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        child: Row(
+          children: [
+            // Menu button
+            _MenuButton(),
+            // Logo
+            const Spacer(),
+            Text(
+              'Snaf',
+              style: GoogleFonts.balooBhai2(
+                fontSize: 32,
+                fontWeight: FontWeight.w400,
+                color: Colors.black,
+                height: 1,
+                letterSpacing: -0.5,
+              ),
             ),
+            const Spacer(),
+            // Right: fire + points
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _GradientPill(
+                  width: 38,
+                  height: 34,
+                  child: Icon(
+                    Icons.local_fire_department_rounded,
+                    size: 20,
+                    color: Colors.deepOrange.shade500,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                _GradientPill(
+                  width: 92,
+                  height: 34,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.emoji_events_rounded,
+                        size: 15,
+                        color: Color(0xFF7B5EA7),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '0 point',
+                        style: GoogleFonts.balooBhai2(
+                          fontSize: 12,
+                          color: Colors.black87,
+                          height: 1,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuButton extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => HapticFeedback.lightImpact(),
+      child: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: const Color(0xFFF0EAF8),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFCBB0E8).withValues(alpha: 0.4),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: const Icon(Icons.menu_rounded, size: 20, color: Color(0xFF5C3E7E)),
+      ),
+    );
+  }
+}
+
+class _GradientPill extends StatelessWidget {
+  final double width;
+  final double height;
+  final Widget child;
+
+  const _GradientPill({
+    required this.width,
+    required this.height,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(34),
+        gradient: _pillGradient,
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF9EAEF8).withValues(alpha: 0.3),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
-      actions: [
-        Stack(
-          children: [
-            IconButton(
-              icon: const Icon(Icons.notifications_outlined, size: 24),
-              onPressed: () {},
-              color: AppColors.textPrimary,
-            ),
-            Positioned(
-              right: 10,
-              top: 10,
-              child: Container(
-                width: 8,
-                height: 8,
-                decoration: const BoxDecoration(
-                  color: AppColors.error,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.only(right: 16),
-          child: CircleAvatar(
-            radius: 18,
-            backgroundColor: AppColors.primaryLight,
-            child: Text(
-              'N',
-              style: GoogleFonts.inter(
-                color: AppColors.primary,
-                fontWeight: FontWeight.w700,
-                fontSize: 15,
-              ),
-            ),
-          ),
-        ),
-      ],
+      child: Center(child: child),
     );
   }
 }
 
-class _SearchBar extends StatelessWidget {
+// ─── Stories Row ─────────────────────────────────────────────────────────────
+
+class _SliverStoriesRow extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return SliverToBoxAdapter(
+      child: Container(
+        height: 88,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Color(0x18000000),
+              blurRadius: 6,
+              offset: Offset(0, 3),
+            ),
+          ],
+        ),
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+          itemCount: 9,
+          separatorBuilder: (_, __) => const SizedBox(width: 14),
+          itemBuilder: (_, i) => i == 0 ? const _AddStory() : _StoryAvatar(index: i),
+        ),
+      ),
+    );
+  }
+}
+
+class _AddStory extends StatelessWidget {
+  const _AddStory();
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () {},
-      child: Container(
-        height: 48,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: Row(
-          children: [
-            const Icon(Icons.search_rounded,
-                color: AppColors.textHint, size: 20),
-            const SizedBox(width: 8),
-            Text(
-              'Tìm dự án, nhà đầu tư...',
-              style: GoogleFonts.inter(
-                  fontSize: 14, color: AppColors.textHint),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  final String? actionLabel;
-
-  const _SectionHeader({required this.title, this.actionLabel});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Text(
-          title,
-          style: GoogleFonts.inter(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const Spacer(),
-        if (actionLabel != null)
-          TextButton(
-            onPressed: () {},
-            style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(0, 0)),
-            child: Text(
-              actionLabel!,
-              style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primary),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _FeaturedBanner extends StatefulWidget {
-  @override
-  State<_FeaturedBanner> createState() => _FeaturedBannerState();
-}
-
-class _FeaturedBannerState extends State<_FeaturedBanner> {
-  int _current = 0;
-
-  final _banners = [
-    (
-      gradient: const LinearGradient(
-        colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
-      ),
-      label: 'STARTUP WEEKEND',
-      title: 'Tham gia\nStartup Weekend 2024',
-      sub: '15-17 tháng 11 tại FPT Hà Nội',
-      icon: Icons.event_rounded,
-    ),
-    (
-      gradient: const LinearGradient(
-        colors: [Color(0xFF059669), Color(0xFF10B981)],
-      ),
-      label: 'MENTORSHIP',
-      title: 'Kết nối với\nMentor 1:1',
-      sub: 'Đăng ký nhận tư vấn miễn phí',
-      icon: Icons.handshake_outlined,
-    ),
-    (
-      gradient: const LinearGradient(
-        colors: [Color(0xFFD97706), Color(0xFFF59E0B)],
-      ),
-      label: 'PITCHING',
-      title: 'Pitch Day\nMùa Xuân 2024',
-      sub: 'Cơ hội gặp nhà đầu tư tiềm năng',
-      icon: Icons.mic_rounded,
-    ),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        SizedBox(
-          height: 160,
-          child: PageView.builder(
-            onPageChanged: (i) => setState(() => _current = i),
-            itemCount: _banners.length,
-            itemBuilder: (_, i) {
-              final b = _banners[i];
-              return Container(
-                margin: const EdgeInsets.symmetric(horizontal: 2),
+      onTap: () => HapticFeedback.lightImpact(),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Stack(
+            children: [
+              Container(
+                width: 60,
+                height: 60,
                 decoration: BoxDecoration(
-                  gradient: b.gradient,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                padding: const EdgeInsets.all(20),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              b.label,
-                              style: GoogleFonts.inter(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            b.title,
-                            style: GoogleFonts.inter(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                              height: 1.3,
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            b.sub,
-                            style: GoogleFonts.inter(
-                              fontSize: 12,
-                              color: Colors.white.withOpacity(0.8),
-                            ),
-                          ),
-                        ],
-                      ),
+                  shape: BoxShape.circle,
+                  gradient: _pillGradient,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF9EAEF8).withValues(alpha: 0.35),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
                     ),
-                    Icon(b.icon,
-                        color: Colors.white.withOpacity(0.3), size: 64),
                   ],
                 ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(
-            _banners.length,
-            (i) => AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              width: i == _current ? 16 : 6,
-              height: 6,
-              decoration: BoxDecoration(
-                color: i == _current
-                    ? AppColors.primary
-                    : AppColors.border,
-                borderRadius: BorderRadius.circular(3),
+                child: const Icon(
+                  Icons.person_rounded,
+                  size: 28,
+                  color: Color(0xFF7B5EA7),
+                ),
               ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _CategoryGrid extends StatelessWidget {
-  static const _categories = [
-    (icon: Icons.computer_rounded, label: 'Công nghệ', color: Color(0xFFEEF2FF)),
-    (icon: Icons.storefront_rounded, label: 'Thương mại', color: Color(0xFFFEF3C7)),
-    (icon: Icons.health_and_safety_rounded, label: 'Y tế', color: Color(0xFFF0FDF4)),
-    (icon: Icons.school_rounded, label: 'Giáo dục', color: Color(0xFFFDF4FF)),
-    (icon: Icons.eco_rounded, label: 'Nông nghiệp', color: Color(0xFFF0FDF4)),
-    (icon: Icons.more_horiz_rounded, label: 'Khác', color: Color(0xFFF9FAFB)),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      childAspectRatio: 1.1,
-      children: _categories.map((c) => _CategoryItem(cat: c)).toList(),
-    );
-  }
-}
-
-class _CategoryItem extends StatelessWidget {
-  final ({IconData icon, String label, Color color}) cat;
-
-  const _CategoryItem({required this.cat});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {},
-      child: Container(
-        decoration: BoxDecoration(
-          color: cat.color,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(cat.icon, size: 28, color: AppColors.textPrimary),
-            const SizedBox(height: 6),
-            Text(
-              cat.label,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textPrimary,
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  width: 20,
+                  height: 20,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color(0xFF7B5EA7),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Color(0x30000000),
+                        blurRadius: 4,
+                        offset: Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(Icons.add, size: 14, color: Colors.white),
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
-class _ProjectCard extends StatelessWidget {
+const _storyBgColors = [
+  Color(0xFFEDD3E9),
+  Color(0xFFD3DCF5),
+  Color(0xFFD3EEF5),
+  Color(0xFFEED3D3),
+  Color(0xFFD3F5EE),
+  Color(0xFFF5EED3),
+  Color(0xFFE5D3F5),
+  Color(0xFFD3F5D5),
+];
+
+class _StoryAvatar extends StatelessWidget {
   final int index;
 
-  const _ProjectCard({required this.index});
-
-  static const _projects = [
-    (name: 'EduPath', stage: 'Seed', cat: 'Giáo dục', likes: 142, raised: '200tr'),
-    (name: 'FarmTech', stage: 'Pre-seed', cat: 'Nông nghiệp', likes: 89, raised: '80tr'),
-    (name: 'MedAssist AI', stage: 'Series A', cat: 'Y tế', likes: 214, raised: '2 tỷ'),
-    (name: 'GreenBox', stage: 'Pre-seed', cat: 'Môi trường', likes: 67, raised: '50tr'),
-    (name: 'LegalAI', stage: 'Seed', cat: 'Pháp lý', likes: 103, raised: '500tr'),
-  ];
+  const _StoryAvatar({required this.index});
 
   @override
   Widget build(BuildContext context) {
-    final p = _projects[index % _projects.length];
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 52,
-            height: 52,
+    final bg = _storyBgColors[(index - 1) % _storyBgColors.length];
+
+    return GestureDetector(
+      onTap: () => HapticFeedback.lightImpact(),
+      child: Container(
+        width: 64,
+        height: 64,
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: _storyRingGradient,
+        ),
+        child: Center(
+          child: Container(
+            width: 54,
+            height: 54,
             decoration: BoxDecoration(
-              gradient: AppColors.gradient,
-              borderRadius: BorderRadius.circular(14),
+              shape: BoxShape.circle,
+              color: bg,
             ),
-            child: Center(
-              child: Text(
-                p.name[0],
-                style: GoogleFonts.inter(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
-              ),
-            ),
+            child: const Icon(Icons.person_rounded, size: 24, color: Colors.white),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Post Card ────────────────────────────────────────────────────────────────
+
+final _postGradients = <Gradient>[
+  const RadialGradient(
+    center: Alignment(0, -0.45),
+    radius: 1.25,
+    colors: [
+      Color(0xFFE1B4E7),
+      Color(0xFF9EAEF8),
+      Color(0xFFBDD5FC),
+      Color(0xFFDBFCFB),
+    ],
+    stops: [0.0, 0.22, 0.61, 1.0],
+  ),
+  const RadialGradient(
+    center: Alignment(0, -0.4),
+    radius: 1.15,
+    colors: [
+      Color(0xFFBDC8FF),
+      Color(0xFFE4E3F6),
+      Color(0xFFEDCAF1),
+      Color(0xFFE7DAF4),
+      Color(0xFFDBFCFB),
+    ],
+    stops: [0.18, 0.40, 0.53, 0.65, 1.0],
+  ),
+  const SweepGradient(
+    startAngle: 1.57,
+    endAngle: 7.85,
+    colors: [
+      Color(0xFF9EAEF8),
+      Color(0xFFBDD6FB),
+      Color(0xFFE1B4E7),
+      Color(0xFFDBFCFB),
+      Color(0xFFBDD5FC),
+      Color(0xFF9EAEF8),
+    ],
+    stops: [0.0, 0.31, 0.75, 0.93, 0.96, 1.0],
+  ),
+  const SweepGradient(
+    startAngle: 1.57,
+    endAngle: 7.85,
+    colors: [
+      Color(0xFFDBFCFB),
+      Color(0xFFE1B4E7),
+      Color(0xFFDEDCF2),
+      Color(0xFF9EAEF8),
+      Color(0xFFBCD5FC),
+      Color(0xFFDBFCFB),
+    ],
+    stops: [0.0, 0.13, 0.31, 0.55, 0.71, 0.87],
+  ),
+];
+
+const _imageBgGradients = [
+  LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFE8D5F5), Color(0xFFBFC8F8)],
+  ),
+  LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFD5E5F8), Color(0xFFBFE5E8)],
+  ),
+  LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFDEF0D8), Color(0xFFD5EEF5)],
+  ),
+  LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFF8E8D5), Color(0xFFF5D5E8)],
+  ),
+  LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFE8F5D5), Color(0xFFD5F5EE)],
+  ),
+  LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFF5D5EE), Color(0xFFD5D5F8)],
+  ),
+];
+
+const _foodIcons = [
+  Icons.ramen_dining_rounded,
+  Icons.lunch_dining_rounded,
+  Icons.rice_bowl_rounded,
+  Icons.set_meal_rounded,
+  Icons.breakfast_dining_rounded,
+  Icons.local_pizza_rounded,
+];
+
+const _captions = [
+  'Mỗi ngày một bước nhỏ, kiên trì sẽ tạo nên kết quả lớn.',
+  'Bữa trưa lành mạnh cho ngày năng động!',
+  'Healthy eating starts with a healthy choice.',
+  'Món ăn yêu thích hôm nay thật tuyệt vời!',
+  'Clean eating, happy living 🌿',
+  'Dinh dưỡng cân bằng, cơ thể khoẻ mạnh.',
+];
+
+const _hashtags = [
+  '#Lunch #Healthy',
+  '#Dinner #CleanEat',
+  '#Breakfast #Fit',
+  '#Salad #FoodLover',
+  '#Smoothie #Detox',
+  '#Protein #Energy',
+];
+
+const _likes = [142, 89, 214, 67, 103, 57];
+const _comments = [23, 11, 45, 8, 17, 6];
+
+class _PostCard extends StatefulWidget {
+  final int index;
+
+  const _PostCard({required this.index});
+
+  @override
+  State<_PostCard> createState() => _PostCardState();
+}
+
+class _PostCardState extends State<_PostCard>
+    with SingleTickerProviderStateMixin {
+  bool _liked = false;
+  late final AnimationController _heartCtrl;
+  late final Animation<double> _heartScale;
+
+  @override
+  void initState() {
+    super.initState();
+    _heartCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+    );
+    _heartScale = TweenSequence([
+      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.35), weight: 50),
+      TweenSequenceItem(tween: Tween(begin: 1.35, end: 1.0), weight: 50),
+    ]).animate(CurvedAnimation(parent: _heartCtrl, curve: Curves.easeOut));
+  }
+
+  @override
+  void dispose() {
+    _heartCtrl.dispose();
+    super.dispose();
+  }
+
+  void _toggleLike() {
+    HapticFeedback.lightImpact();
+    setState(() => _liked = !_liked);
+    _heartCtrl.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final i = widget.index;
+    final gradient = _postGradients[i % _postGradients.length];
+    final imgGradient = _imageBgGradients[i % _imageBgGradients.length];
+    final caption = _captions[i % _captions.length];
+    final hashtag = _hashtags[i % _hashtags.length];
+    final baseLikes = _likes[i % _likes.length];
+    final baseComments = _comments[i % _comments.length];
+    final foodIcon = _foodIcons[i % _foodIcons.length];
+    final isFirst = i == 0;
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: gradient,
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF9EAEF8).withValues(alpha: 0.2),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.hardEdge,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── User header
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Text(
-                      p.name,
-                      style: GoogleFonts.inter(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: _pillGradient,
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF9EAEF8).withValues(alpha: 0.3),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    _StageChip(stage: p.stage),
-                  ],
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.person_rounded,
+                    size: 20,
+                    color: Color(0xFF7B5EA7),
+                  ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  p.cat,
-                  style: GoogleFonts.inter(
-                      fontSize: 12, color: AppColors.textSecondary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'User',
+                        style: GoogleFonts.baloo2(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.black,
+                          height: 1.1,
+                        ),
+                      ),
+                      Text(
+                        isFirst ? '08:30  •  17/06/2026' : '08:30  •  xx/xx/xxxx',
+                        style: GoogleFonts.baloo2(
+                          fontSize: 10,
+                          color: Colors.black54,
+                          height: 1.2,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(Icons.favorite_outline_rounded,
-                        size: 14, color: AppColors.textHint),
-                    const SizedBox(width: 4),
-                    Text('${p.likes}',
-                        style: GoogleFonts.inter(
-                            fontSize: 12, color: AppColors.textHint)),
-                    const SizedBox(width: 16),
-                    Icon(Icons.bar_chart_rounded,
-                        size: 14, color: AppColors.textHint),
-                    const SizedBox(width: 4),
-                    Text('Đã gọi: ${p.raised}',
-                        style: GoogleFonts.inter(
-                            fontSize: 12, color: AppColors.textHint)),
-                  ],
+                GestureDetector(
+                  onTap: () => HapticFeedback.lightImpact(),
+                  child: const Icon(
+                    Icons.more_horiz_rounded,
+                    size: 20,
+                    color: Colors.black45,
+                  ),
                 ),
               ],
             ),
           ),
-          const Icon(Icons.chevron_right_rounded,
-              color: AppColors.textHint, size: 20),
+
+          // ── Food image + nutrition overlay
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                height: 220,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Placeholder image
+                    Container(
+                      decoration: BoxDecoration(gradient: imgGradient),
+                      child: Icon(
+                        foodIcon,
+                        size: 72,
+                        color: Colors.white.withValues(alpha: 0.55),
+                      ),
+                    ),
+                    // Bottom fade
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.12),
+                            ],
+                            stops: const [0.5, 1.0],
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Nutrition overlay — bottom-right
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: _NutritionOverlay(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          // ── Caption
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: RichText(
+              text: TextSpan(
+                children: [
+                  TextSpan(
+                    text: '$caption\n',
+                    style: GoogleFonts.baloo2(
+                      fontSize: 11,
+                      color: Colors.black87,
+                      height: 1.45,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                  TextSpan(
+                    text: hashtag,
+                    style: GoogleFonts.baloo2(
+                      fontSize: 11,
+                      color: const Color(0xFF626FFA),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          // ── Action bar
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+            child: Row(
+              children: [
+                // Like
+                ScaleTransition(
+                  scale: _heartScale,
+                  child: GestureDetector(
+                    onTap: _toggleLike,
+                    behavior: HitTestBehavior.opaque,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 200),
+                          child: Icon(
+                            _liked
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            key: ValueKey(_liked),
+                            size: 22,
+                            color: _liked
+                                ? const Color(0xFFE84393)
+                                : Colors.black54,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          '${baseLikes + (_liked ? 1 : 0)}',
+                          style: GoogleFonts.baloo2(
+                            fontSize: 12,
+                            color: Colors.black54,
+                            height: 1,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 18),
+                // Comment
+                GestureDetector(
+                  onTap: () => HapticFeedback.lightImpact(),
+                  behavior: HitTestBehavior.opaque,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        size: 20,
+                        color: Colors.black54,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        '$baseComments',
+                        style: GoogleFonts.baloo2(
+                          fontSize: 12,
+                          color: Colors.black54,
+                          height: 1,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 18),
+                // Share
+                GestureDetector(
+                  onTap: () => HapticFeedback.lightImpact(),
+                  child: const Icon(
+                    Icons.share_outlined,
+                    size: 20,
+                    color: Colors.black54,
+                  ),
+                ),
+                const Spacer(),
+                // How to cook pill
+                _HowToCookPill(),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _StageChip extends StatelessWidget {
-  final String stage;
+// ─── Nutrition Overlay ────────────────────────────────────────────────────────
 
-  const _StageChip({required this.stage});
+class _NutritionOverlay extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: const BorderRadius.only(
+        topLeft: Radius.circular(10),
+      ),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: Container(
+          width: 140,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          color: Colors.white.withValues(alpha: 0.22),
+          child: const Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _NutrientLine(label: 'Fat', value: '0%', isHeader: false),
+              SizedBox(height: 4),
+              _NutrientLine(label: 'Protein', value: '0%', isHeader: false),
+              SizedBox(height: 4),
+              _NutrientLine(label: 'Carbs', value: '0%', isHeader: false),
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: 5),
+                child: Divider(
+                  color: Colors.white54,
+                  height: 1,
+                  thickness: 0.5,
+                ),
+              ),
+              _NutrientLine(label: 'Calo', value: '0%', isHeader: true),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NutrientLine extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool isHeader;
+
+  const _NutrientLine({
+    required this.label,
+    required this.value,
+    required this.isHeader,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.primaryLight,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        stage,
-        style: GoogleFonts.inter(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: AppColors.primary,
+    final textColor = isHeader ? Colors.black87 : Colors.white;
+    final fontSize = isHeader ? 11.0 : 9.5;
+    final fontWeight = isHeader ? FontWeight.w600 : FontWeight.w500;
+
+    return Row(
+      children: [
+        Container(
+          width: isHeader ? 8 : 6,
+          height: isHeader ? 8 : 6,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isHeader
+                ? const Color(0xFF9EAEF8)
+                : Colors.white.withValues(alpha: 0.8),
+          ),
+        ),
+        const SizedBox(width: 5),
+        Expanded(
+          child: Text(
+            label,
+            style: GoogleFonts.baloo2(
+              fontSize: fontSize,
+              color: textColor,
+              fontWeight: fontWeight,
+              height: 1,
+            ),
+          ),
+        ),
+        Text(
+          value,
+          style: GoogleFonts.baloo2(
+            fontSize: fontSize,
+            color: textColor,
+            fontWeight: fontWeight,
+            height: 1,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── How To Cook Pill ─────────────────────────────────────────────────────────
+
+class _HowToCookPill extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => HapticFeedback.lightImpact(),
+      child: Container(
+        height: 24,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: _pillGradient,
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF9EAEF8).withValues(alpha: 0.3),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.auto_awesome_rounded,
+              size: 11,
+              color: Color(0xFF7B5EA7),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              'How to cook?',
+              style: GoogleFonts.baloo2(
+                fontSize: 10,
+                color: Colors.black87,
+                fontWeight: FontWeight.w500,
+                height: 1,
+              ),
+            ),
+          ],
         ),
       ),
     );
