@@ -1,0 +1,14 @@
+abstract final class AppRoutes {
+  static const authWelcome = '/auth/welcome';
+  static const authLogin = '/auth/login';
+  static const authSignup = '/auth/signup';
+  static const authForgotPassword = '/auth/forgot-password';
+
+  static const onboarding = '/onboarding';
+
+  static const mainHome = '/main/home';
+  static const mainStats = '/main/stats';
+  static const mainCamera = '/main/camera';
+  static const mainMessages = '/main/messages';
+  static const mainProfile = '/main/profile';
+}
