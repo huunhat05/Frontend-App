@@ -1,9 +1,9 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // ── Abstract interface ────────────────────────────────────────────────────────
 // Swapping to a real API later is a one-file change: provide a different
-// concrete implementation and update authRepositoryProvider.
+// concrete implementation and update authRepositoryProvider in
+// lib/providers/auth_provider.dart.
 
 abstract interface class AuthRepository {
   /// Returns true if the user is currently authenticated.
@@ -40,10 +40,3 @@ class SharedPrefsAuthRepository implements AuthRepository {
   }
 }
 
-// ── Provider ──────────────────────────────────────────────────────────────────
-// Change this provider to inject a Dio-backed implementation once endpoints
-// are ready — no other file needs to change.
-
-final authRepositoryProvider = Provider<AuthRepository>(
-  (_) => SharedPrefsAuthRepository(),
-);

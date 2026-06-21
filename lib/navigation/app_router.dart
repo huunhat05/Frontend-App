@@ -58,7 +58,11 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       ...authRoutes,
       ...onboardingRoutes,
+      // StatefulShellRoute for the 4 persistent tabs (home/stats/messages/profile).
       mainShellRoute,
+      // Camera is a standalone full-screen route outside the shell so its
+      // CameraController is not kept alive while other tabs are visible.
+      cameraRoute,
     ],
   );
 });

@@ -77,23 +77,16 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final mq = MediaQuery.of(context);
+    // Build the stable, non-inset-dependent subtrees here so they are
+    // constructed once per logical rebuild (obscure-toggle, loading state)
+    // and passed as references into _SignupLayoutShell.  During the keyboard
+    // animation _SignupLayoutShell rebuilds because it reads MediaQuery, but
+    // Flutter sees the same widget instances for topArea/card and skips
+    // rebuilding those expensive subtrees on every inset-animation frame.
 
-    // When the soft keyboard is animating, viewInsets.bottom > 0 on every
-    // frame. IntrinsicHeight forces a second layout pass on each frame to
-    // measure all children's intrinsic heights, which is expensive and causes
-    // jank during keyboard open/close transitions.
-    //
-    // Fix: skip IntrinsicHeight (and the matching Expanded on the card) while
-    // the keyboard is visible. The keyboard masks the card's bottom edge during
-    // the whole animation anyway, so the layout shift is invisible to the user.
-    // When the keyboard is fully closed (viewInsets.bottom == 0), the original
-    // IntrinsicHeight + Expanded path is restored — identical visual result.
-    final keyboardOpen = mq.viewInsets.bottom > 0;
-    final fullHeight = mq.size.height - mq.padding.top - mq.padding.bottom;
-
-    // The card widget is the same in both branches — declared once to avoid
-    // drift between the two paths.
+    // The card widget contains the form controls that depend on local state
+    // (_obscurePassword, _isLoading), so it is rebuilt only when setState is
+    // called for those — not on every inset frame.
     final card = Container(
       width: double.infinity,
       decoration: const BoxDecoration(
@@ -226,7 +219,11 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       ),
     );
 
-    // Top white area — identical in both keyboard states.
+    // Top white area — does not depend on any local state, but is rebuilt
+    // whenever _SignupScreenState rebuilds.  Passing it as a parameter into
+    // _SignupLayoutShell prevents it from being recreated during
+    // inset-animation frames (which only rebuild _SignupLayoutShell).
+    // ShaderMask (gradient heading) is an expensive operation avoided this way.
     final topArea = Padding(
       padding: const EdgeInsets.fromLTRB(26, 14, 26, 0),
       child: Column(
@@ -281,30 +278,58 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: keyboardOpen ? 0 : fullHeight,
-            ),
-            child: keyboardOpen
-                // Keyboard open: plain Column, no IntrinsicHeight — card
-                // sizes to its own content, which is fine because the
-                // keyboard is covering the bottom of the screen anyway.
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [topArea, card],
-                  )
-                // Keyboard closed: full-height IntrinsicHeight layout so
-                // the card fills the remaining screen exactly, matching
-                // the original visual design.
-                : IntrinsicHeight(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [topArea, Expanded(child: card)],
-                    ),
-                  ),
-          ),
+        // _SignupLayoutShell is the only widget that reads MediaQuery.viewInsets.
+        // Isolating it here means the keyboard-animation rebuilds are confined
+        // to this thin wrapper; the topArea and card subtrees passed in are
+        // not re-inflated on every inset-animation frame.
+        child: _SignupLayoutShell(topArea: topArea, card: card),
+      ),
+    );
+  }
+}
+
+// ── Layout shell — isolated MediaQuery consumer ───────────────────────────────
+//
+// Mirrors the approach in login_screen.dart: confine the MediaQuery.viewInsets
+// read to this single widget.  The topArea (containing ShaderMask + gradient
+// heading + CachedNetworkImage) and card (containing Form + three TextFormFields
+// with OutlineInputBorders + gradient BoxDecoration) are passed as parameters so
+// Flutter's element reconciliation skips rebuilding them on each animation frame.
+
+class _SignupLayoutShell extends StatelessWidget {
+  final Widget topArea;
+  final Widget card;
+
+  const _SignupLayoutShell({required this.topArea, required this.card});
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final keyboardOpen = mq.viewInsets.bottom > 0;
+    final fullHeight = mq.size.height - mq.padding.top - mq.padding.bottom;
+
+    return SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: keyboardOpen ? 0 : fullHeight,
         ),
+        child: keyboardOpen
+            // Keyboard open: plain Column, no IntrinsicHeight — card
+            // sizes to its own content, which is fine because the
+            // keyboard is covering the bottom of the screen anyway.
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [topArea, card],
+              )
+            // Keyboard closed: full-height IntrinsicHeight layout so
+            // the card fills the remaining screen exactly, matching
+            // the original visual design.
+            : IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [topArea, Expanded(child: card)],
+                ),
+              ),
       ),
     );
   }

@@ -54,6 +54,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Keep resizeToAvoidBottomInset true (default) so the system knows to
+      // inset the Scaffold.  The SingleChildScrollView inside _FormView
+      // handles the actual scrolling — this avoids the overflow/compression
+      // jank that occurs when a bare Column is squeezed by the keyboard.
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -84,64 +88,72 @@ class _FormView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Form(
-      key: formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 16),
-          IconButton(
-            onPressed: () => context.go(AppRoutes.authLogin),
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-            style: IconButton.styleFrom(
-              backgroundColor: AppColors.surface,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
+    // SingleChildScrollView prevents the Column from being compressed (causing
+    // overflow errors and relayout jank) when the keyboard opens.  The scroll
+    // view absorbs the inset and lets the content scroll up instead of being
+    // squeezed by Scaffold.resizeToAvoidBottomInset.
+    return SingleChildScrollView(
+      child: Form(
+        key: formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 16),
+            IconButton(
+              onPressed: () => context.go(AppRoutes.authLogin),
+              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.surface,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
             ),
-          ),
-          const SizedBox(height: 40),
+            const SizedBox(height: 40),
 
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: AppColors.primaryLight,
-              borderRadius: BorderRadius.circular(18),
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Icon(Icons.lock_reset_rounded,
+                  color: AppColors.primary, size: 32),
             ),
-            child: const Icon(Icons.lock_reset_rounded,
-                color: AppColors.primary, size: 32),
-          ),
-          const SizedBox(height: 24),
+            const SizedBox(height: 24),
 
-          Text('Quên mật khẩu?', style: _FPS.heading),
-          const SizedBox(height: 8),
-          Text(
-            'Nhập email để nhận link đặt lại\nmật khẩu của bạn.',
-            style: _FPS.body,
-          ),
-          const SizedBox(height: 36),
+            Text('Quên mật khẩu?', style: _FPS.heading),
+            const SizedBox(height: 8),
+            Text(
+              'Nhập email để nhận link đặt lại\nmật khẩu của bạn.',
+              style: _FPS.body,
+            ),
+            const SizedBox(height: 36),
 
-          AppTextField(
-            label: 'Email',
-            hint: 'ten@example.com',
-            controller: emailCtrl,
-            keyboardType: TextInputType.emailAddress,
-            prefixIcon: const Icon(Icons.mail_outline_rounded,
-                color: AppColors.textHint, size: 20),
-            validator: (v) {
-              if (v == null || v.isEmpty) return 'Vui lòng nhập email';
-              if (!v.contains('@')) return 'Email không hợp lệ';
-              return null;
-            },
-          ),
-          const SizedBox(height: 28),
+            AppTextField(
+              label: 'Email',
+              hint: 'ten@example.com',
+              controller: emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              prefixIcon: const Icon(Icons.mail_outline_rounded,
+                  color: AppColors.textHint, size: 20),
+              validator: (v) {
+                if (v == null || v.isEmpty) return 'Vui lòng nhập email';
+                if (!v.contains('@')) return 'Email không hợp lệ';
+                return null;
+              },
+            ),
+            const SizedBox(height: 28),
 
-          AppButton(
-            label: 'Gửi link đặt lại',
-            onPressed: onSubmit,
-            isLoading: isLoading,
-          ),
-        ],
+            AppButton(
+              label: 'Gửi link đặt lại',
+              onPressed: onSubmit,
+              isLoading: isLoading,
+            ),
+            // Bottom padding so the button clears the keyboard when scrolled.
+            const SizedBox(height: 24),
+          ],
+        ),
       ),
     );
   }

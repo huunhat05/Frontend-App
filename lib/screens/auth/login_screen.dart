@@ -84,23 +84,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final mq = MediaQuery.of(context);
+    // Build the stable, non-inset-dependent subtrees here so they are
+    // constructed once per logical rebuild (obscure-toggle, loading state)
+    // and passed as references into _LoginLayoutShell.  During the keyboard
+    // animation _LoginLayoutShell rebuilds because it reads MediaQuery, but
+    // Flutter sees the same widget instances for topArea/card and skips
+    // rebuilding those expensive subtrees on every inset-animation frame.
 
-    // When the soft keyboard is animating, viewInsets.bottom > 0 on every
-    // frame. IntrinsicHeight forces a second layout pass on each frame to
-    // measure all children's intrinsic heights, which is expensive and causes
-    // jank during keyboard open/close transitions.
-    //
-    // Fix: skip IntrinsicHeight (and the matching Expanded on the card) while
-    // the keyboard is visible. The keyboard masks the card's bottom edge during
-    // the whole animation anyway, so the layout shift is invisible to the user.
-    // When the keyboard is fully closed (viewInsets.bottom == 0), the original
-    // IntrinsicHeight + Expanded path is restored — identical visual result.
-    final keyboardOpen = mq.viewInsets.bottom > 0;
-    final fullHeight = mq.size.height - mq.padding.top - mq.padding.bottom;
-
-    // The card widget is the same in both branches — declared once to avoid
-    // drift between the two paths.
+    // The card widget contains the form controls that depend on local state
+    // (_obscurePassword, _isLoading), so it is rebuilt only when setState is
+    // called for those — not on every inset frame.
     final card = Container(
       width: double.infinity,
       decoration: const BoxDecoration(
@@ -231,7 +224,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ),
     );
 
-    // Top white area — identical in both keyboard states.
+    // Top white area — does not depend on any local state, but is rebuilt
+    // whenever _LoginScreenState rebuilds.  Passing it as a parameter into
+    // _LoginLayoutShell prevents it from being recreated during
+    // inset-animation frames (which only rebuild _LoginLayoutShell).
     final topArea = Padding(
       padding: const EdgeInsets.fromLTRB(26, 14, 26, 0),
       child: Column(
@@ -278,30 +274,65 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: keyboardOpen ? 0 : fullHeight,
-            ),
-            child: keyboardOpen
-                // Keyboard open: plain Column, no IntrinsicHeight — card
-                // sizes to its own content, which is fine because the
-                // keyboard is covering the bottom of the screen anyway.
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [topArea, card],
-                  )
-                // Keyboard closed: full-height IntrinsicHeight layout so
-                // the card fills the remaining screen exactly, matching
-                // the original visual design.
-                : IntrinsicHeight(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [topArea, Expanded(child: card)],
-                    ),
-                  ),
-          ),
+        // _LoginLayoutShell is the only widget that reads MediaQuery.viewInsets.
+        // Isolating it here means the keyboard-animation rebuilds are confined
+        // to this thin wrapper; the topArea and card subtrees passed in are
+        // not re-inflated on every inset-animation frame.
+        child: _LoginLayoutShell(topArea: topArea, card: card),
+      ),
+    );
+  }
+}
+
+// ── Layout shell — isolated MediaQuery consumer ───────────────────────────────
+//
+// This StatelessWidget is the ONLY place that reads MediaQuery.viewInsets.
+// During keyboard open/close animations Flutter rebuilds every widget that
+// called MediaQuery.of(context) or MediaQuery.viewInsetsOf(context) on each
+// frame.  By keeping topArea and card as constructor fields (widget
+// references), Flutter's element reconciliation skips rebuilding those
+// subtrees — they are already mounted and their keys have not changed.
+//
+// Without this isolation, _LoginScreenState.build() would re-run on every
+// animation frame, recreating Container, Form, Column, TextFormField, and all
+// their decoration objects from scratch each frame, which is the jank source.
+
+class _LoginLayoutShell extends StatelessWidget {
+  final Widget topArea;
+  final Widget card;
+
+  const _LoginLayoutShell({required this.topArea, required this.card});
+
+  @override
+  Widget build(BuildContext context) {
+    // viewInsets changes every frame during keyboard animation — this is the
+    // only widget that pays that rebuild cost.
+    final mq = MediaQuery.of(context);
+    final keyboardOpen = mq.viewInsets.bottom > 0;
+    final fullHeight = mq.size.height - mq.padding.top - mq.padding.bottom;
+
+    return SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: keyboardOpen ? 0 : fullHeight,
         ),
+        child: keyboardOpen
+            // Keyboard open: plain Column, no IntrinsicHeight — card
+            // sizes to its own content, which is fine because the
+            // keyboard is covering the bottom of the screen anyway.
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [topArea, card],
+              )
+            // Keyboard closed: full-height IntrinsicHeight layout so
+            // the card fills the remaining screen exactly, matching
+            // the original visual design.
+            : IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [topArea, Expanded(child: card)],
+                ),
+              ),
       ),
     );
   }

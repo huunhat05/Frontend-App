@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../data/models/post.dart';
 
 // ─── Cached text styles ───────────────────────────────────────────────────────
 // Hoisted to static fields so GoogleFonts is resolved once per process, not
@@ -77,6 +78,14 @@ class HomeScreen extends StatelessWidget {
       backgroundColor: Colors.white,
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
+        // Pre-build cards up to 900 logical pixels beyond the visible edge.
+        // Each PostCard has a SweepGradient/RadialGradient + BoxShadow that
+        // triggers a heavy rasterization pass the frame the card enters the
+        // viewport. A larger cacheExtent moves that work to frames where the
+        // card is still off-screen, eliminating the "scroll-in spike" that
+        // makes up/down panning feel janky.
+        // 900 lp ≈ ~2 cards on most phones (each card ≈ ~380 lp tall).
+        cacheExtent: 900,
         slivers: [
           const _HomeAppBar(),
           const _SliverStoriesRow(),
@@ -86,9 +95,9 @@ class HomeScreen extends StatelessWidget {
               delegate: SliverChildBuilderDelegate(
                 (_, i) => Padding(
                   padding: const EdgeInsets.only(bottom: 14),
-                  child: _PostCard(index: i),
+                  child: _PostCard(post: _mockPosts[i]),
                 ),
-                childCount: 6,
+                childCount: _mockPosts.length,
               ),
             ),
           ),
@@ -364,126 +373,171 @@ class _StoryAvatar extends StatelessWidget {
 }
 
 // ─── Post Card ────────────────────────────────────────────────────────────────
+//
+// Mock feed data — replaces the old parallel arrays.
+// Note: the original code had 4 card gradients and 6 image gradients, so
+// cardGradient wrapped with modulo 4 (posts 4 & 5 reuse grads 0 & 1).
+// Those values are baked in explicitly below to preserve identical rendering.
 
-final _postGradients = <Gradient>[
-  const RadialGradient(
-    center: Alignment(0, -0.45),
-    radius: 1.25,
-    colors: [
-      Color(0xFFE1B4E7),
-      Color(0xFF9EAEF8),
-      Color(0xFFBDD5FC),
-      Color(0xFFDBFCFB),
-    ],
-    stops: [0.0, 0.22, 0.61, 1.0],
+final _mockPosts = <Post>[
+  const Post(
+    caption: 'Mỗi ngày một bước nhỏ, kiên trì sẽ tạo nên kết quả lớn.',
+    hashtag: '#Lunch #Healthy',
+    likes: 142,
+    comments: 23,
+    foodIcon: Icons.ramen_dining_rounded,
+    cardGradient: RadialGradient(
+      center: Alignment(0, -0.45),
+      radius: 1.25,
+      colors: [
+        Color(0xFFE1B4E7),
+        Color(0xFF9EAEF8),
+        Color(0xFFBDD5FC),
+        Color(0xFFDBFCFB),
+      ],
+      stops: [0.0, 0.22, 0.61, 1.0],
+    ),
+    imageGradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFFE8D5F5), Color(0xFFBFC8F8)],
+    ),
+    date: '08:30  •  17/06/2026',
   ),
-  const RadialGradient(
-    center: Alignment(0, -0.4),
-    radius: 1.15,
-    colors: [
-      Color(0xFFBDC8FF),
-      Color(0xFFE4E3F6),
-      Color(0xFFEDCAF1),
-      Color(0xFFE7DAF4),
-      Color(0xFFDBFCFB),
-    ],
-    stops: [0.18, 0.40, 0.53, 0.65, 1.0],
+  const Post(
+    caption: 'Bữa trưa lành mạnh cho ngày năng động!',
+    hashtag: '#Dinner #CleanEat',
+    likes: 89,
+    comments: 11,
+    foodIcon: Icons.lunch_dining_rounded,
+    cardGradient: RadialGradient(
+      center: Alignment(0, -0.4),
+      radius: 1.15,
+      colors: [
+        Color(0xFFBDC8FF),
+        Color(0xFFE4E3F6),
+        Color(0xFFEDCAF1),
+        Color(0xFFE7DAF4),
+        Color(0xFFDBFCFB),
+      ],
+      stops: [0.18, 0.40, 0.53, 0.65, 1.0],
+    ),
+    imageGradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFFD5E5F8), Color(0xFFBFE5E8)],
+    ),
+    date: '08:30  •  xx/xx/xxxx',
   ),
-  const SweepGradient(
-    startAngle: 1.57,
-    endAngle: 7.85,
-    colors: [
-      Color(0xFF9EAEF8),
-      Color(0xFFBDD6FB),
-      Color(0xFFE1B4E7),
-      Color(0xFFDBFCFB),
-      Color(0xFFBDD5FC),
-      Color(0xFF9EAEF8),
-    ],
-    stops: [0.0, 0.31, 0.75, 0.93, 0.96, 1.0],
+  const Post(
+    caption: 'Healthy eating starts with a healthy choice.',
+    hashtag: '#Breakfast #Fit',
+    likes: 214,
+    comments: 45,
+    foodIcon: Icons.rice_bowl_rounded,
+    cardGradient: SweepGradient(
+      startAngle: 1.57,
+      endAngle: 7.85,
+      colors: [
+        Color(0xFF9EAEF8),
+        Color(0xFFBDD6FB),
+        Color(0xFFE1B4E7),
+        Color(0xFFDBFCFB),
+        Color(0xFFBDD5FC),
+        Color(0xFF9EAEF8),
+      ],
+      stops: [0.0, 0.31, 0.75, 0.93, 0.96, 1.0],
+    ),
+    imageGradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFFDEF0D8), Color(0xFFD5EEF5)],
+    ),
+    date: '08:30  •  xx/xx/xxxx',
   ),
-  const SweepGradient(
-    startAngle: 1.57,
-    endAngle: 7.85,
-    colors: [
-      Color(0xFFDBFCFB),
-      Color(0xFFE1B4E7),
-      Color(0xFFDEDCF2),
-      Color(0xFF9EAEF8),
-      Color(0xFFBCD5FC),
-      Color(0xFFDBFCFB),
-    ],
-    stops: [0.0, 0.13, 0.31, 0.55, 0.71, 0.87],
+  const Post(
+    caption: 'Món ăn yêu thích hôm nay thật tuyệt vời!',
+    hashtag: '#Salad #FoodLover',
+    likes: 67,
+    comments: 8,
+    foodIcon: Icons.set_meal_rounded,
+    cardGradient: SweepGradient(
+      startAngle: 1.57,
+      endAngle: 7.85,
+      colors: [
+        Color(0xFFDBFCFB),
+        Color(0xFFE1B4E7),
+        Color(0xFFDEDCF2),
+        Color(0xFF9EAEF8),
+        Color(0xFFBCD5FC),
+        Color(0xFFDBFCFB),
+      ],
+      stops: [0.0, 0.13, 0.31, 0.55, 0.71, 0.87],
+    ),
+    imageGradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFFF8E8D5), Color(0xFFF5D5E8)],
+    ),
+    date: '08:30  •  xx/xx/xxxx',
+  ),
+  const Post(
+    caption: 'Clean eating, happy living 🌿',
+    hashtag: '#Smoothie #Detox',
+    likes: 103,
+    comments: 17,
+    foodIcon: Icons.breakfast_dining_rounded,
+    // cardGradient wraps: post[4] reuses _postGradients[0]
+    cardGradient: RadialGradient(
+      center: Alignment(0, -0.45),
+      radius: 1.25,
+      colors: [
+        Color(0xFFE1B4E7),
+        Color(0xFF9EAEF8),
+        Color(0xFFBDD5FC),
+        Color(0xFFDBFCFB),
+      ],
+      stops: [0.0, 0.22, 0.61, 1.0],
+    ),
+    imageGradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFFE8F5D5), Color(0xFFD5F5EE)],
+    ),
+    date: '08:30  •  xx/xx/xxxx',
+  ),
+  const Post(
+    caption: 'Dinh dưỡng cân bằng, cơ thể khoẻ mạnh.',
+    hashtag: '#Protein #Energy',
+    likes: 57,
+    comments: 6,
+    foodIcon: Icons.local_pizza_rounded,
+    // cardGradient wraps: post[5] reuses _postGradients[1]
+    cardGradient: RadialGradient(
+      center: Alignment(0, -0.4),
+      radius: 1.15,
+      colors: [
+        Color(0xFFBDC8FF),
+        Color(0xFFE4E3F6),
+        Color(0xFFEDCAF1),
+        Color(0xFFE7DAF4),
+        Color(0xFFDBFCFB),
+      ],
+      stops: [0.18, 0.40, 0.53, 0.65, 1.0],
+    ),
+    imageGradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFFF5D5EE), Color(0xFFD5D5F8)],
+    ),
+    date: '08:30  •  xx/xx/xxxx',
   ),
 ];
-
-const _imageBgGradients = [
-  LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFFE8D5F5), Color(0xFFBFC8F8)],
-  ),
-  LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFFD5E5F8), Color(0xFFBFE5E8)],
-  ),
-  LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFFDEF0D8), Color(0xFFD5EEF5)],
-  ),
-  LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFFF8E8D5), Color(0xFFF5D5E8)],
-  ),
-  LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFFE8F5D5), Color(0xFFD5F5EE)],
-  ),
-  LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFFF5D5EE), Color(0xFFD5D5F8)],
-  ),
-];
-
-const _foodIcons = [
-  Icons.ramen_dining_rounded,
-  Icons.lunch_dining_rounded,
-  Icons.rice_bowl_rounded,
-  Icons.set_meal_rounded,
-  Icons.breakfast_dining_rounded,
-  Icons.local_pizza_rounded,
-];
-
-const _captions = [
-  'Mỗi ngày một bước nhỏ, kiên trì sẽ tạo nên kết quả lớn.',
-  'Bữa trưa lành mạnh cho ngày năng động!',
-  'Healthy eating starts with a healthy choice.',
-  'Món ăn yêu thích hôm nay thật tuyệt vời!',
-  'Clean eating, happy living 🌿',
-  'Dinh dưỡng cân bằng, cơ thể khoẻ mạnh.',
-];
-
-const _hashtags = [
-  '#Lunch #Healthy',
-  '#Dinner #CleanEat',
-  '#Breakfast #Fit',
-  '#Salad #FoodLover',
-  '#Smoothie #Detox',
-  '#Protein #Energy',
-];
-
-const _likes = [142, 89, 214, 67, 103, 57];
-const _comments = [23, 11, 45, 8, 17, 6];
 
 class _PostCard extends StatefulWidget {
-  final int index;
+  final Post post;
 
-  const _PostCard({required this.index});
+  const _PostCard({required this.post});
 
   @override
   State<_PostCard> createState() => _PostCardState();
@@ -522,20 +576,12 @@ class _PostCardState extends State<_PostCard>
 
   @override
   Widget build(BuildContext context) {
-    final i = widget.index;
-    final gradient = _postGradients[i % _postGradients.length];
-    final imgGradient = _imageBgGradients[i % _imageBgGradients.length];
-    final caption = _captions[i % _captions.length];
-    final hashtag = _hashtags[i % _hashtags.length];
-    final baseLikes = _likes[i % _likes.length];
-    final baseComments = _comments[i % _comments.length];
-    final foodIcon = _foodIcons[i % _foodIcons.length];
-    final isFirst = i == 0;
+    final post = widget.post;
 
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        gradient: gradient,
+        gradient: post.cardGradient,
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF9EAEF8).withValues(alpha: 0.2),
@@ -579,10 +625,7 @@ class _PostCardState extends State<_PostCard>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('User', style: _HS.postUser),
-                      Text(
-                        isFirst ? '08:30  •  17/06/2026' : '08:30  •  xx/xx/xxxx',
-                        style: _HS.postDate,
-                      ),
+                      Text(post.date, style: _HS.postDate),
                     ],
                   ),
                 ),
@@ -610,9 +653,9 @@ class _PostCardState extends State<_PostCard>
                   children: [
                     // Placeholder image
                     Container(
-                      decoration: BoxDecoration(gradient: imgGradient),
+                      decoration: BoxDecoration(gradient: post.imageGradient),
                       child: Icon(
-                        foodIcon,
+                        post.foodIcon,
                         size: 72,
                         color: Colors.white.withValues(alpha: 0.55),
                       ),
@@ -653,8 +696,8 @@ class _PostCardState extends State<_PostCard>
             child: RichText(
               text: TextSpan(
                 children: [
-                  TextSpan(text: '$caption\n', style: _HS.postCaptionBody),
-                  TextSpan(text: hashtag, style: _HS.postCaptionHash),
+                  TextSpan(text: '${post.caption}\n', style: _HS.postCaptionBody),
+                  TextSpan(text: post.hashtag, style: _HS.postCaptionHash),
                 ],
               ),
             ),
@@ -691,7 +734,7 @@ class _PostCardState extends State<_PostCard>
                         ),
                         const SizedBox(width: 5),
                         Text(
-                          '${baseLikes + (_liked ? 1 : 0)}',
+                          '${post.likes + (_liked ? 1 : 0)}',
                           style: _HS.postActionCount,
                         ),
                       ],
@@ -712,7 +755,7 @@ class _PostCardState extends State<_PostCard>
                         color: Colors.black54,
                       ),
                       const SizedBox(width: 5),
-                      Text('$baseComments', style: _HS.postActionCount),
+                      Text('${post.comments}', style: _HS.postActionCount),
                     ],
                   ),
                 ),

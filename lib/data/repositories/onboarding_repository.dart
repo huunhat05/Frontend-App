@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // ── Abstract interface ────────────────────────────────────────────────────────
@@ -29,8 +28,3 @@ class SharedPrefsOnboardingRepository implements OnboardingRepository {
   }
 }
 
-// ── Provider ──────────────────────────────────────────────────────────────────
-
-final onboardingRepositoryProvider = Provider<OnboardingRepository>(
-  (_) => SharedPrefsOnboardingRepository(),
-);
