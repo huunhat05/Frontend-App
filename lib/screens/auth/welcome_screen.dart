@@ -4,6 +4,22 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../navigation/navigation_types.dart';
 
+// Static TextStyle cache — same rationale as login_screen.dart.
+class _WS {
+  static final title = GoogleFonts.balooBhai2(
+    fontSize: 42, fontWeight: FontWeight.w400,
+    color: const Color(0xFF020202), letterSpacing: -0.42, height: 1.1,
+  );
+  static final subtitle = GoogleFonts.balooBhai2(
+    fontSize: 16.5, fontWeight: FontWeight.w400,
+    color: Colors.black, letterSpacing: -0.17, height: 1.55,
+  );
+  static final ctaButton = GoogleFonts.balooBhai2(
+    fontSize: 20, fontWeight: FontWeight.w400,
+    color: Colors.black, letterSpacing: -0.21,
+  );
+}
+
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
@@ -78,28 +94,13 @@ class WelcomeScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Title
-                      Text(
-                        'Chào mừng !',
-                        style: GoogleFonts.balooBhai2(
-                          fontSize: 42,
-                          fontWeight: FontWeight.w400,
-                          color: const Color(0xFF020202),
-                          letterSpacing: -0.42,
-                          height: 1.1,
-                        ),
-                      ),
+                      Text('Chào mừng !', style: _WS.title),
                       const SizedBox(height: 2),
                       // Subtitle
                       Text(
                         'Hãy tạo tài khoản mới \n'
                         'hoặc đăng nhập để bắt đầu ngay bây giờ!',
-                        style: GoogleFonts.balooBhai2(
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w400,
-                          color: Colors.black,
-                          letterSpacing: -0.17,
-                          height: 1.55,
-                        ),
+                        style: _WS.subtitle,
                       ),
                       const SizedBox(height: 28),
                       // CTA button
@@ -146,15 +147,7 @@ class _GradientCta extends StatelessWidget {
               borderRadius: BorderRadius.circular(58),
             ),
           ),
-          child: Text(
-            'Bắt đầu',
-            style: GoogleFonts.balooBhai2(
-              fontSize: 20,
-              fontWeight: FontWeight.w400,
-              color: Colors.black,
-              letterSpacing: -0.21,
-            ),
-          ),
+          child: Text('Bắt đầu', style: _WS.ctaButton),
         ),
       ),
     );

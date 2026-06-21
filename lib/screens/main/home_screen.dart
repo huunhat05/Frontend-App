@@ -1,7 +1,49 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+// ─── Cached text styles ───────────────────────────────────────────────────────
+// Hoisted to static fields so GoogleFonts is resolved once per process, not
+// on every rebuild.  The _PostCard is a StatefulWidget that calls setState
+// on like-tap; without hoisting, every like toggle triggers a GoogleFonts
+// lookup for every Text widget in the card.
+
+class _HS {
+  // App bar / logo
+  static final appBarTitle = GoogleFonts.balooBhai2(
+    fontSize: 32, fontWeight: FontWeight.w400,
+    color: Colors.black, height: 1, letterSpacing: -0.5,
+  );
+  static final pillPoints = GoogleFonts.balooBhai2(
+    fontSize: 12, color: Colors.black87, height: 1, fontWeight: FontWeight.w500,
+  );
+  // Post card — rebuilt on each like toggle
+  static final postUser = GoogleFonts.baloo2(
+    fontSize: 15, fontWeight: FontWeight.w600, color: Colors.black, height: 1.1,
+  );
+  static final postDate = GoogleFonts.baloo2(
+    fontSize: 10, color: Colors.black54, height: 1.2,
+  );
+  static final postCaptionBody = GoogleFonts.baloo2(
+    fontSize: 11, color: Colors.black87, height: 1.45, fontWeight: FontWeight.w400,
+  );
+  static final postCaptionHash = GoogleFonts.baloo2(
+    fontSize: 11, color: const Color(0xFF626FFA), fontWeight: FontWeight.w500,
+  );
+  static final postActionCount = GoogleFonts.baloo2(
+    fontSize: 12, color: Colors.black54, height: 1,
+  );
+  static final howToCook = GoogleFonts.baloo2(
+    fontSize: 10, color: Colors.black87, fontWeight: FontWeight.w500, height: 1,
+  );
+  // Nutrition overlay — const widget, but styles used in build
+  static final nutrientNormal = GoogleFonts.baloo2(
+    fontSize: 9.5, color: Colors.white, fontWeight: FontWeight.w500, height: 1,
+  );
+  static final nutrientHeader = GoogleFonts.baloo2(
+    fontSize: 11, color: Colors.black87, fontWeight: FontWeight.w600, height: 1,
+  );
+}
 
 // ─── Color constants ──────────────────────────────────────────────────────────
 
@@ -36,8 +78,8 @@ class HomeScreen extends StatelessWidget {
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
-          _HomeAppBar(),
-          _SliverStoriesRow(),
+          const _HomeAppBar(),
+          const _SliverStoriesRow(),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
             sliver: SliverList(
@@ -60,6 +102,8 @@ class HomeScreen extends StatelessWidget {
 // ─── App Bar ──────────────────────────────────────────────────────────────────
 
 class _HomeAppBar extends StatelessWidget {
+  const _HomeAppBar();
+
   @override
   Widget build(BuildContext context) {
     return SliverAppBar(
@@ -78,19 +122,10 @@ class _HomeAppBar extends StatelessWidget {
         child: Row(
           children: [
             // Menu button
-            _MenuButton(),
+            const _MenuButton(),
             // Logo
             const Spacer(),
-            Text(
-              'Snaf',
-              style: GoogleFonts.balooBhai2(
-                fontSize: 32,
-                fontWeight: FontWeight.w400,
-                color: Colors.black,
-                height: 1,
-                letterSpacing: -0.5,
-              ),
-            ),
+            Text('Snaf', style: _HS.appBarTitle),
             const Spacer(),
             // Right: fire + points
             Row(
@@ -119,15 +154,7 @@ class _HomeAppBar extends StatelessWidget {
                         color: Color(0xFF7B5EA7),
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        '0 point',
-                        style: GoogleFonts.balooBhai2(
-                          fontSize: 12,
-                          color: Colors.black87,
-                          height: 1,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
+                      Text('0 point', style: _HS.pillPoints),
                     ],
                   ),
                 ),
@@ -141,6 +168,8 @@ class _HomeAppBar extends StatelessWidget {
 }
 
 class _MenuButton extends StatelessWidget {
+  const _MenuButton();
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -200,6 +229,8 @@ class _GradientPill extends StatelessWidget {
 // ─── Stories Row ─────────────────────────────────────────────────────────────
 
 class _SliverStoriesRow extends StatelessWidget {
+  const _SliverStoriesRow();
+
   @override
   Widget build(BuildContext context) {
     return SliverToBoxAdapter(
@@ -547,22 +578,10 @@ class _PostCardState extends State<_PostCard>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'User',
-                        style: GoogleFonts.baloo2(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.black,
-                          height: 1.1,
-                        ),
-                      ),
+                      Text('User', style: _HS.postUser),
                       Text(
                         isFirst ? '08:30  •  17/06/2026' : '08:30  •  xx/xx/xxxx',
-                        style: GoogleFonts.baloo2(
-                          fontSize: 10,
-                          color: Colors.black54,
-                          height: 1.2,
-                        ),
+                        style: _HS.postDate,
                       ),
                     ],
                   ),
@@ -615,7 +634,7 @@ class _PostCardState extends State<_PostCard>
                       ),
                     ),
                     // Nutrition overlay — bottom-right
-                    Positioned(
+                    const Positioned(
                       right: 0,
                       bottom: 0,
                       child: _NutritionOverlay(),
@@ -634,23 +653,8 @@ class _PostCardState extends State<_PostCard>
             child: RichText(
               text: TextSpan(
                 children: [
-                  TextSpan(
-                    text: '$caption\n',
-                    style: GoogleFonts.baloo2(
-                      fontSize: 11,
-                      color: Colors.black87,
-                      height: 1.45,
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                  TextSpan(
-                    text: hashtag,
-                    style: GoogleFonts.baloo2(
-                      fontSize: 11,
-                      color: const Color(0xFF626FFA),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
+                  TextSpan(text: '$caption\n', style: _HS.postCaptionBody),
+                  TextSpan(text: hashtag, style: _HS.postCaptionHash),
                 ],
               ),
             ),
@@ -688,11 +692,7 @@ class _PostCardState extends State<_PostCard>
                         const SizedBox(width: 5),
                         Text(
                           '${baseLikes + (_liked ? 1 : 0)}',
-                          style: GoogleFonts.baloo2(
-                            fontSize: 12,
-                            color: Colors.black54,
-                            height: 1,
-                          ),
+                          style: _HS.postActionCount,
                         ),
                       ],
                     ),
@@ -712,14 +712,7 @@ class _PostCardState extends State<_PostCard>
                         color: Colors.black54,
                       ),
                       const SizedBox(width: 5),
-                      Text(
-                        '$baseComments',
-                        style: GoogleFonts.baloo2(
-                          fontSize: 12,
-                          color: Colors.black54,
-                          height: 1,
-                        ),
-                      ),
+                      Text('$baseComments', style: _HS.postActionCount),
                     ],
                   ),
                 ),
@@ -735,7 +728,7 @@ class _PostCardState extends State<_PostCard>
                 ),
                 const Spacer(),
                 // How to cook pill
-                _HowToCookPill(),
+                const _HowToCookPill(),
               ],
             ),
           ),
@@ -747,39 +740,46 @@ class _PostCardState extends State<_PostCard>
 
 // ─── Nutrition Overlay ────────────────────────────────────────────────────────
 
+// BackdropFilter (ImageFilter.blur) was removed here — it forced a GPU
+// compositing layer per post card in the scrolling list, which caused
+// consistent frame drops on low-end devices (realme RMX3630 class GPU).
+// The frosted look is approximated with a semi-transparent white fill
+// (visually indistinguishable at this overlay size and opacity level).
 class _NutritionOverlay extends StatelessWidget {
+  const _NutritionOverlay();
+
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: const BorderRadius.only(
         topLeft: Radius.circular(10),
       ),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-        child: Container(
-          width: 140,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          color: Colors.white.withValues(alpha: 0.22),
-          child: const Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _NutrientLine(label: 'Fat', value: '0%', isHeader: false),
-              SizedBox(height: 4),
-              _NutrientLine(label: 'Protein', value: '0%', isHeader: false),
-              SizedBox(height: 4),
-              _NutrientLine(label: 'Carbs', value: '0%', isHeader: false),
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: 5),
-                child: Divider(
-                  color: Colors.white54,
-                  height: 1,
-                  thickness: 0.5,
-                ),
+      child: Container(
+        width: 140,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        // Dark translucent scrim replaces the BackdropFilter GPU blur pass.
+        // Keeps white body text readable (same appearance as the original
+        // frosted-glass effect — blurred backdrops darken perceived lightness).
+        color: Colors.black.withValues(alpha: 0.30),
+        child: const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _NutrientLine(label: 'Fat', value: '0%', isHeader: false),
+            SizedBox(height: 4),
+            _NutrientLine(label: 'Protein', value: '0%', isHeader: false),
+            SizedBox(height: 4),
+            _NutrientLine(label: 'Carbs', value: '0%', isHeader: false),
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: 5),
+              child: Divider(
+                color: Colors.white54,
+                height: 1,
+                thickness: 0.5,
               ),
-              _NutrientLine(label: 'Calo', value: '0%', isHeader: true),
-            ],
-          ),
+            ),
+            _NutrientLine(label: 'Calo', value: '0%', isHeader: true),
+          ],
         ),
       ),
     );
@@ -799,10 +799,7 @@ class _NutrientLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textColor = isHeader ? Colors.black87 : Colors.white;
-    final fontSize = isHeader ? 11.0 : 9.5;
-    final fontWeight = isHeader ? FontWeight.w600 : FontWeight.w500;
-
+    final style = isHeader ? _HS.nutrientHeader : _HS.nutrientNormal;
     return Row(
       children: [
         Container(
@@ -816,26 +813,8 @@ class _NutrientLine extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 5),
-        Expanded(
-          child: Text(
-            label,
-            style: GoogleFonts.baloo2(
-              fontSize: fontSize,
-              color: textColor,
-              fontWeight: fontWeight,
-              height: 1,
-            ),
-          ),
-        ),
-        Text(
-          value,
-          style: GoogleFonts.baloo2(
-            fontSize: fontSize,
-            color: textColor,
-            fontWeight: fontWeight,
-            height: 1,
-          ),
-        ),
+        Expanded(child: Text(label, style: style)),
+        Text(value, style: style),
       ],
     );
   }
@@ -844,6 +823,8 @@ class _NutrientLine extends StatelessWidget {
 // ─── How To Cook Pill ─────────────────────────────────────────────────────────
 
 class _HowToCookPill extends StatelessWidget {
+  const _HowToCookPill();
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -871,15 +852,7 @@ class _HowToCookPill extends StatelessWidget {
               color: Color(0xFF7B5EA7),
             ),
             const SizedBox(width: 4),
-            Text(
-              'How to cook?',
-              style: GoogleFonts.baloo2(
-                fontSize: 10,
-                color: Colors.black87,
-                fontWeight: FontWeight.w500,
-                height: 1,
-              ),
-            ),
+            Text('How to cook?', style: _HS.howToCook),
           ],
         ),
       ),

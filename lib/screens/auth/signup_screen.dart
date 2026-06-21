@@ -6,6 +6,42 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
 
+// Static TextStyle cache — same rationale as login_screen.dart.
+class _SS {
+  static final appName = GoogleFonts.balooBhai2(
+    fontSize: 44, fontWeight: FontWeight.w700,
+    color: Colors.black, letterSpacing: -0.44, height: 1.1,
+  );
+  static final gradientHeading = GoogleFonts.balooBhai2(
+    fontSize: 36, fontWeight: FontWeight.w400,
+    color: Colors.white, letterSpacing: -0.36,
+  );
+  static final subtitle = GoogleFonts.balooBhai2(
+    fontSize: 16, fontWeight: FontWeight.w400,
+    color: const Color(0xFF808080), letterSpacing: -0.17,
+  );
+  static final accountText = GoogleFonts.balooBhai2(
+    fontSize: 15, fontWeight: FontWeight.w500,
+    color: Colors.black, letterSpacing: -0.15,
+  );
+  static final accountLink = GoogleFonts.balooBhai2(
+    fontSize: 15, fontWeight: FontWeight.w500,
+    color: const Color(0xFF5826A8), letterSpacing: -0.15,
+  );
+  static final dividerLabel = GoogleFonts.balooBhai2(
+    fontSize: 17, fontWeight: FontWeight.w700,
+    color: Colors.black54, letterSpacing: -0.17,
+  );
+  static final submitButton = GoogleFonts.balooBhai2(
+    fontSize: 19, fontWeight: FontWeight.w500,
+    color: Colors.black, letterSpacing: -0.19,
+  );
+  static final socialButton = GoogleFonts.balooBhai2(
+    fontSize: 17, fontWeight: FontWeight.w500,
+    color: Colors.black, letterSpacing: -0.17,
+  );
+}
+
 class SignupScreen extends ConsumerStatefulWidget {
   const SignupScreen({super.key});
 
@@ -36,12 +72,211 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
-    await ref.read(authProvider).login();
+    await ref.read(authNotifierProvider.notifier).login();
   }
 
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
+
+    // When the soft keyboard is animating, viewInsets.bottom > 0 on every
+    // frame. IntrinsicHeight forces a second layout pass on each frame to
+    // measure all children's intrinsic heights, which is expensive and causes
+    // jank during keyboard open/close transitions.
+    //
+    // Fix: skip IntrinsicHeight (and the matching Expanded on the card) while
+    // the keyboard is visible. The keyboard masks the card's bottom edge during
+    // the whole animation anyway, so the layout shift is invisible to the user.
+    // When the keyboard is fully closed (viewInsets.bottom == 0), the original
+    // IntrinsicHeight + Expanded path is restored — identical visual result.
+    final keyboardOpen = mq.viewInsets.bottom > 0;
+    final fullHeight = mq.size.height - mq.padding.top - mq.padding.bottom;
+
+    // The card widget is the same in both branches — declared once to avoid
+    // drift between the two paths.
+    final card = Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: [0.31, 1.0],
+          colors: [Color(0xFFE8D0F2), Color(0xFFD7FDFE)],
+        ),
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(74),
+          topRight: Radius.circular(74),
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(26, 36, 26, 40),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          children: [
+            // Họ
+            _PillField(
+              hint: 'Họ',
+              controller: _lastNameCtrl,
+              textInputAction: TextInputAction.next,
+              validator: (v) => (v?.trim().isEmpty ?? true)
+                  ? 'Vui lòng nhập họ'
+                  : null,
+            ),
+            const SizedBox(height: 12),
+
+            // Tên
+            _PillField(
+              hint: 'Tên',
+              controller: _firstNameCtrl,
+              textInputAction: TextInputAction.next,
+              validator: (v) => (v?.trim().isEmpty ?? true)
+                  ? 'Vui lòng nhập tên'
+                  : null,
+            ),
+            const SizedBox(height: 12),
+
+            // Mật khẩu
+            _PillField(
+              hint: 'Mật khẩu',
+              controller: _passwordCtrl,
+              obscureText: _obscurePassword,
+              textInputAction: TextInputAction.done,
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  color: const Color(0xFF7A7A7A),
+                  size: 22,
+                ),
+                onPressed: () => setState(
+                  () => _obscurePassword = !_obscurePassword,
+                ),
+              ),
+              validator: (v) {
+                if (v == null || v.isEmpty) {
+                  return 'Vui lòng nhập mật khẩu';
+                }
+                if (v.length < 6) return 'Tối thiểu 6 ký tự';
+                return null;
+              },
+            ),
+            const SizedBox(height: 20),
+
+            // Đăng ký button
+            _SignupButton(
+              isLoading: _isLoading,
+              onPressed: _submit,
+            ),
+            const SizedBox(height: 18),
+
+            // "Bạn đã có tài khoản ?"
+            // Wrapped in FittedBox(scaleDown) so the row
+            // stays on a single centred line and simply
+            // scales down the ~16 px when the screen is
+            // narrow, rather than overflowing or wrapping.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Bạn đã có tài khoản ? ',
+                    style: _SS.accountText,
+                  ),
+                  GestureDetector(
+                    onTap: () =>
+                        context.go(AppRoutes.authLogin),
+                    child: Text(
+                      'Đăng nhập ngay',
+                      style: _SS.accountLink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 28),
+
+            // "— Hoặc đăng ký với —"
+            const _OrDivider(),
+            const SizedBox(height: 20),
+
+            // Social buttons
+            Row(
+              children: [
+                Expanded(
+                  child: _SocialButton(
+                    label: 'Google',
+                    icon: Icons.g_mobiledata_rounded,
+                    onPressed: () {},
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: _SocialButton(
+                    label: 'Facebook',
+                    icon: Icons.facebook_rounded,
+                    onPressed: () {},
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+
+    // Top white area — identical in both keyboard states.
+    final topArea = Padding(
+      padding: const EdgeInsets.fromLTRB(26, 14, 26, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Small logo (top-left)
+          CachedNetworkImage(
+            imageUrl: _logoUrl,
+            width: 52,
+            errorWidget: (_, __, ___) =>
+                const SizedBox(width: 52, height: 34),
+          ),
+          const SizedBox(height: 14),
+
+          // App name — centered
+          Center(
+            child: Text('Snaf', style: _SS.appName),
+          ),
+          const SizedBox(height: 18),
+
+          // Gradient title
+          Center(
+            child: ShaderMask(
+              shaderCallback: (bounds) =>
+                  const LinearGradient(
+                colors: [Color(0xFFE1B1E8), Color(0xFFBDFFFE)],
+              ).createShader(
+                Rect.fromLTWH(0, 0, bounds.width, bounds.height),
+              ),
+              blendMode: BlendMode.srcIn,
+              child: Text(
+                'Tạo tài khoản mới',
+                textAlign: TextAlign.center,
+                style: _SS.gradientHeading,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+
+          // Subtitle
+          Center(
+            child: Text(
+              'Chào mừng bạn đến với snaf',
+              style: _SS.subtitle,
+            ),
+          ),
+          const SizedBox(height: 28),
+        ],
+      ),
+    );
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -49,223 +284,25 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         child: SingleChildScrollView(
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              minHeight: mq.size.height - mq.padding.top - mq.padding.bottom,
+              minHeight: keyboardOpen ? 0 : fullHeight,
             ),
-            child: IntrinsicHeight(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  // ── Top white area ────────────────────────────────────
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(26, 14, 26, 0),
+            child: keyboardOpen
+                // Keyboard open: plain Column, no IntrinsicHeight — card
+                // sizes to its own content, which is fine because the
+                // keyboard is covering the bottom of the screen anyway.
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [topArea, card],
+                  )
+                // Keyboard closed: full-height IntrinsicHeight layout so
+                // the card fills the remaining screen exactly, matching
+                // the original visual design.
+                : IntrinsicHeight(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Small logo (top-left)
-                        CachedNetworkImage(
-                          imageUrl: _logoUrl,
-                          width: 52,
-                          errorWidget: (_, __, ___) =>
-                              const SizedBox(width: 52, height: 34),
-                        ),
-                        const SizedBox(height: 14),
-
-                        // App name — centered
-                        Center(
-                          child: Text(
-                            'Snaf',
-                            style: GoogleFonts.balooBhai2(
-                              fontSize: 44,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.black,
-                              letterSpacing: -0.44,
-                              height: 1.1,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-
-                        // Gradient title
-                        Center(
-                          child: ShaderMask(
-                            shaderCallback: (bounds) =>
-                                const LinearGradient(
-                              colors: [Color(0xFFE1B1E8), Color(0xFFBDFFFE)],
-                            ).createShader(
-                              Rect.fromLTWH(0, 0, bounds.width, bounds.height),
-                            ),
-                            blendMode: BlendMode.srcIn,
-                            child: Text(
-                              'Tạo tài khoản mới',
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.balooBhai2(
-                                fontSize: 36,
-                                fontWeight: FontWeight.w400,
-                                color: Colors.white,
-                                letterSpacing: -0.36,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-
-                        // Subtitle
-                        Center(
-                          child: Text(
-                            'Chào mừng bạn đến với snaf',
-                            style: GoogleFonts.balooBhai2(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w400,
-                              color: const Color(0xFF808080),
-                              letterSpacing: -0.17,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 28),
-                      ],
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [topArea, Expanded(child: card)],
                     ),
                   ),
-
-                  // ── Gradient card (fills remaining screen) ────────────
-                  Expanded(
-                    child: Container(
-                      width: double.infinity,
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: [0.31, 1.0],
-                          colors: [Color(0xFFE8D0F2), Color(0xFFD7FDFE)],
-                        ),
-                        borderRadius: BorderRadius.only(
-                          topLeft: Radius.circular(74),
-                          topRight: Radius.circular(74),
-                        ),
-                      ),
-                      padding: const EdgeInsets.fromLTRB(26, 36, 26, 40),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          children: [
-                            // Họ
-                            _PillField(
-                              hint: 'Họ',
-                              controller: _lastNameCtrl,
-                              textInputAction: TextInputAction.next,
-                              validator: (v) => (v?.trim().isEmpty ?? true)
-                                  ? 'Vui lòng nhập họ'
-                                  : null,
-                            ),
-                            const SizedBox(height: 12),
-
-                            // Tên
-                            _PillField(
-                              hint: 'Tên',
-                              controller: _firstNameCtrl,
-                              textInputAction: TextInputAction.next,
-                              validator: (v) => (v?.trim().isEmpty ?? true)
-                                  ? 'Vui lòng nhập tên'
-                                  : null,
-                            ),
-                            const SizedBox(height: 12),
-
-                            // Mật khẩu
-                            _PillField(
-                              hint: 'Mật khẩu',
-                              controller: _passwordCtrl,
-                              obscureText: _obscurePassword,
-                              textInputAction: TextInputAction.done,
-                              suffixIcon: IconButton(
-                                icon: Icon(
-                                  _obscurePassword
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                  color: const Color(0xFF7A7A7A),
-                                  size: 22,
-                                ),
-                                onPressed: () => setState(
-                                  () => _obscurePassword = !_obscurePassword,
-                                ),
-                              ),
-                              validator: (v) {
-                                if (v == null || v.isEmpty) {
-                                  return 'Vui lòng nhập mật khẩu';
-                                }
-                                if (v.length < 6) return 'Tối thiểu 6 ký tự';
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 20),
-
-                            // Đăng ký button
-                            _SignupButton(
-                              isLoading: _isLoading,
-                              onPressed: _submit,
-                            ),
-                            const SizedBox(height: 18),
-
-                            // "Bạn đã có tài khoản ?"
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  'Bạn đã có tài khoản ? ',
-                                  style: GoogleFonts.balooBhai2(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w500,
-                                    color: Colors.black,
-                                    letterSpacing: -0.15,
-                                  ),
-                                ),
-                                GestureDetector(
-                                  onTap: () =>
-                                      context.go(AppRoutes.authLogin),
-                                  child: Text(
-                                    'Đăng nhập ngay',
-                                    style: GoogleFonts.balooBhai2(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w500,
-                                      color: const Color(0xFF5826A8),
-                                      letterSpacing: -0.15,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 28),
-
-                            // "— Hoặc đăng ký với —"
-                            const _OrDivider(),
-                            const SizedBox(height: 20),
-
-                            // Social buttons
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _SocialButton(
-                                    label: 'Google',
-                                    icon: Icons.g_mobiledata_rounded,
-                                    onPressed: () {},
-                                  ),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: _SocialButton(
-                                    label: 'Facebook',
-                                    icon: Icons.facebook_rounded,
-                                    onPressed: () {},
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
         ),
       ),
@@ -274,6 +311,19 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 }
 
 // ── Pill-shaped text field ────────────────────────────────────────────────────
+
+// Static TextStyle caches — avoids a GoogleFonts lookup on every rebuild.
+class _PillFieldStyles {
+  static final input = GoogleFonts.balooBhai2(
+    fontSize: 18, fontWeight: FontWeight.w500,
+    color: Colors.black, letterSpacing: -0.18,
+  );
+  static final hint = GoogleFonts.balooBhai2(
+    fontSize: 18, fontWeight: FontWeight.w500,
+    color: const Color(0xFF7A7A7A), letterSpacing: -0.18,
+  );
+  static final errorText = GoogleFonts.balooBhai2(fontSize: 11);
+}
 
 class _PillField extends StatelessWidget {
   final String hint;
@@ -301,20 +351,10 @@ class _PillField extends StatelessWidget {
         obscureText: obscureText,
         validator: validator,
         textInputAction: textInputAction,
-        style: GoogleFonts.balooBhai2(
-          fontSize: 18,
-          fontWeight: FontWeight.w500,
-          color: Colors.black,
-          letterSpacing: -0.18,
-        ),
+        style: _PillFieldStyles.input,
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: GoogleFonts.balooBhai2(
-            fontSize: 18,
-            fontWeight: FontWeight.w500,
-            color: const Color(0xFF7A7A7A),
-            letterSpacing: -0.18,
-          ),
+          hintStyle: _PillFieldStyles.hint,
           filled: true,
           fillColor: Colors.white,
           contentPadding:
@@ -343,7 +383,7 @@ class _PillField extends StatelessWidget {
             borderRadius: BorderRadius.circular(53),
             borderSide: const BorderSide(color: Colors.red, width: 1.5),
           ),
-          errorStyle: GoogleFonts.balooBhai2(fontSize: 11),
+          errorStyle: _PillFieldStyles.errorText,
         ),
       ),
     );
@@ -382,15 +422,7 @@ class _SignupButton extends StatelessWidget {
                   color: Color(0xFF5826A8),
                 ),
               )
-            : Text(
-                'Đăng ký',
-                style: GoogleFonts.balooBhai2(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.black,
-                  letterSpacing: -0.19,
-                ),
-              ),
+            : Text('Đăng ký', style: _SS.submitButton),
       ),
     );
   }
@@ -417,15 +449,7 @@ class _OrDivider extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(
-            'Hoặc đăng ký với',
-            style: GoogleFonts.balooBhai2(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: Colors.black54,
-              letterSpacing: -0.17,
-            ),
-          ),
+          child: Text('Hoặc đăng ký với', style: _SS.dividerLabel),
         ),
         Expanded(
           child: Container(
@@ -472,16 +496,16 @@ class _SocialButton extends StatelessWidget {
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 24, color: Colors.black87),
             const SizedBox(width: 8),
-            Text(
-              label,
-              style: GoogleFonts.balooBhai2(
-                fontSize: 17,
-                fontWeight: FontWeight.w500,
-                color: Colors.black,
-                letterSpacing: -0.17,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _SS.socialButton,
               ),
             ),
           ],

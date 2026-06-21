@@ -1,39 +1,27 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+import '../data/repositories/auth_repository.dart';
 
-class AuthNotifier extends ChangeNotifier {
-  bool _isAuthenticated = false;
-  bool _isLoading = true;
+part 'auth_provider.g.dart';
 
-  bool get isAuthenticated => _isAuthenticated;
-  bool get isLoading => _isLoading;
-
-  AuthNotifier() {
-    _init();
-  }
-
-  Future<void> _init() async {
-    final prefs = await SharedPreferences.getInstance();
-    _isAuthenticated = prefs.getBool('isAuthenticated') ?? false;
-    _isLoading = false;
-    notifyListeners();
+/// Auth state holds a simple bool for isAuthenticated.
+/// Loading phase is represented by AsyncLoading automatically.
+@riverpod
+class AuthNotifier extends _$AuthNotifier {
+  @override
+  Future<bool> build() async {
+    final repo = ref.read(authRepositoryProvider);
+    return repo.isAuthenticated();
   }
 
   Future<void> login() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('isAuthenticated', true);
-    _isAuthenticated = true;
-    notifyListeners();
+    final repo = ref.read(authRepositoryProvider);
+    await repo.login();
+    state = const AsyncData(true);
   }
 
   Future<void> logout() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('isAuthenticated');
-    _isAuthenticated = false;
-    notifyListeners();
+    final repo = ref.read(authRepositoryProvider);
+    await repo.logout();
+    state = const AsyncData(false);
   }
 }
-
-final authProvider =
-    ChangeNotifierProvider<AuthNotifier>((_) => AuthNotifier());

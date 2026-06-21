@@ -1,32 +1,21 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+import '../data/repositories/onboarding_repository.dart';
 
-class OnboardingNotifier extends ChangeNotifier {
-  bool _hasCompleted = false;
-  bool _isLoading = true;
+part 'onboarding_provider.g.dart';
 
-  bool get hasCompleted => _hasCompleted;
-  bool get isLoading => _isLoading;
-
-  OnboardingNotifier() {
-    _init();
-  }
-
-  Future<void> _init() async {
-    final prefs = await SharedPreferences.getInstance();
-    _hasCompleted = prefs.getBool('hasCompletedOnboarding') ?? false;
-    _isLoading = false;
-    notifyListeners();
+/// Onboarding state holds a bool for hasCompleted.
+/// Loading phase is represented by AsyncLoading automatically.
+@riverpod
+class OnboardingNotifier extends _$OnboardingNotifier {
+  @override
+  Future<bool> build() async {
+    final repo = ref.read(onboardingRepositoryProvider);
+    return repo.hasCompleted();
   }
 
   Future<void> complete() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('hasCompletedOnboarding', true);
-    _hasCompleted = true;
-    notifyListeners();
+    final repo = ref.read(onboardingRepositoryProvider);
+    await repo.markCompleted();
+    state = const AsyncData(true);
   }
 }
-
-final onboardingProvider =
-    ChangeNotifierProvider<OnboardingNotifier>((_) => OnboardingNotifier());

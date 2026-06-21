@@ -2,6 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_colors.dart';
 
+// Static TextStyle caches so GoogleFonts.inter() is resolved once per
+// process rather than on every widget rebuild.  GoogleFonts caches
+// internally too, but the call overhead and font-load check still runs
+// each time the function is called; hoisting to statics removes that.
+class _Styles {
+  static final label = GoogleFonts.inter(
+    fontSize: 13,
+    fontWeight: FontWeight.w500,
+    color: AppColors.textPrimary,
+  );
+  static final input = GoogleFonts.inter(
+    fontSize: 14,
+    color: AppColors.textPrimary,
+  );
+}
+
 class AppTextField extends StatefulWidget {
   final String label;
   final String? hint;
@@ -48,11 +64,7 @@ class _AppTextFieldState extends State<AppTextField> {
       children: [
         Text(
           widget.label,
-          style: GoogleFonts.inter(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: AppColors.textPrimary,
-          ),
+          style: _Styles.label,
         ),
         const SizedBox(height: 6),
         TextFormField(
@@ -65,8 +77,7 @@ class _AppTextFieldState extends State<AppTextField> {
           onChanged: widget.onChanged,
           textInputAction: widget.textInputAction,
           focusNode: widget.focusNode,
-          style: GoogleFonts.inter(
-              fontSize: 14, color: AppColors.textPrimary),
+          style: _Styles.input,
           decoration: InputDecoration(
             hintText: widget.hint,
             prefixIcon: widget.prefixIcon,

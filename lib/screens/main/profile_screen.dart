@@ -117,7 +117,7 @@ class ProfileScreen extends ConsumerWidget {
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
-              ref.read(authProvider).logout();
+              ref.read(authNotifierProvider.notifier).logout();
             },
             child: Text('Đăng xuất',
                 style: GoogleFonts.inter(

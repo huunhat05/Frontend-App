@@ -28,6 +28,14 @@ dependencies:
   # Utils
   intl: ^0.19.0
 
+  # HTTP client (wired at seam only — real endpoints not active yet)
+  dio: ^5.7.0
+
+  # Camera & media (post-creation screen)
+  camera: ^0.11.0
+  image_picker: ^1.1.0
+  permission_handler: ^11.3.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

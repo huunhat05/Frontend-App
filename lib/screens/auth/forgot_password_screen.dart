@@ -6,6 +6,22 @@ import '../../theme/app_colors.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_text_field.dart';
 
+// Static TextStyle cache.
+class _FPS {
+  static final heading = GoogleFonts.inter(
+    fontSize: 28, fontWeight: FontWeight.w700, color: AppColors.textPrimary,
+  );
+  static final body = GoogleFonts.inter(
+    fontSize: 14, color: AppColors.textSecondary, height: 1.5,
+  );
+  static final successTitle = GoogleFonts.inter(
+    fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.textPrimary,
+  );
+  static final successBody = GoogleFonts.inter(
+    fontSize: 14, color: AppColors.textSecondary, height: 1.5,
+  );
+}
+
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -97,21 +113,11 @@ class _FormView extends StatelessWidget {
           ),
           const SizedBox(height: 24),
 
-          Text(
-            'Quên mật khẩu?',
-            style: GoogleFonts.inter(
-              fontSize: 28,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
+          Text('Quên mật khẩu?', style: _FPS.heading),
           const SizedBox(height: 8),
           Text(
             'Nhập email để nhận link đặt lại\nmật khẩu của bạn.',
-            style: GoogleFonts.inter(
-                fontSize: 14,
-                color: AppColors.textSecondary,
-                height: 1.5),
+            style: _FPS.body,
           ),
           const SizedBox(height: 36),
 
@@ -163,20 +169,12 @@ class _SuccessView extends StatelessWidget {
               color: AppColors.success, size: 44),
         ),
         const SizedBox(height: 28),
-        Text(
-          'Email đã được gửi!',
-          style: GoogleFonts.inter(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
-        ),
+        Text('Email đã được gửi!', style: _FPS.successTitle),
         const SizedBox(height: 12),
         Text(
           'Chúng tôi đã gửi link đặt lại mật khẩu đến\n$email',
           textAlign: TextAlign.center,
-          style: GoogleFonts.inter(
-              fontSize: 14, color: AppColors.textSecondary, height: 1.5),
+          style: _FPS.successBody,
         ),
         const SizedBox(height: 40),
         AppButton(

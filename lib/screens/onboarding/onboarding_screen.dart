@@ -4,6 +4,34 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../providers/onboarding_provider.dart';
 
+// Static TextStyle cache — same rationale as login_screen.dart.
+class _OS {
+  static final splashLogo = GoogleFonts.balooBhai2(
+    fontSize: 32, fontWeight: FontWeight.w700,
+    color: Colors.black, letterSpacing: -0.32,
+  );
+  static final slideAppName = GoogleFonts.balooBhai2(
+    fontSize: 40, fontWeight: FontWeight.w700,
+    color: Colors.black, letterSpacing: -0.4, height: 1.1,
+  );
+  static final slideTitle = GoogleFonts.balooBhai2(
+    fontSize: 24, fontWeight: FontWeight.w600,
+    color: Colors.black, letterSpacing: -0.24, height: 1.25,
+  );
+  static final slideDesc = GoogleFonts.balooBhai2(
+    fontSize: 13.5, fontWeight: FontWeight.w400,
+    color: Colors.black87, letterSpacing: -0.14, height: 1.5,
+  );
+  static final navPillGradient = GoogleFonts.balooBhai2(
+    fontSize: 15, fontWeight: FontWeight.w400,
+    color: Colors.black, letterSpacing: -0.15,
+  );
+  static final navPillPlain = GoogleFonts.balooBhai2(
+    fontSize: 15, fontWeight: FontWeight.w400,
+    color: Colors.white, letterSpacing: -0.15,
+  );
+}
+
 // ── Slide data ────────────────────────────────────────────────────────────────
 // Food-photo URLs from Figma (expire 7 days — replace with assets/images/)
 class _Slide {
@@ -100,7 +128,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         curve: Curves.easeInOut,
       );
     } else {
-      ref.read(onboardingProvider).complete();
+      ref.read(onboardingNotifierProvider.notifier).complete();
     }
   }
 
@@ -111,7 +139,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     );
   }
 
-  void _skip() => ref.read(onboardingProvider).complete();
+  void _skip() => ref.read(onboardingNotifierProvider.notifier).complete();
 
   @override
   Widget build(BuildContext context) {
@@ -183,15 +211,7 @@ class _SplashView extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                   child: Center(
-                    child: Text(
-                      'Snaf',
-                      style: GoogleFonts.balooBhai2(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.black,
-                        letterSpacing: -0.32,
-                      ),
-                    ),
+                    child: Text('Snaf', style: _OS.splashLogo),
                   ),
                 ),
               ],
@@ -361,29 +381,14 @@ class _SlidePage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               // App name
-              Text(
-                'Snaf',
-                style: GoogleFonts.balooBhai2(
-                  fontSize: 40,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.black,
-                  letterSpacing: -0.4,
-                  height: 1.1,
-                ),
-              ),
+              Text('Snaf', style: _OS.slideAppName),
               const SizedBox(height: 20),
 
               // Title
               Text(
                 slide.title,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.balooBhai2(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black,
-                  letterSpacing: -0.24,
-                  height: 1.25,
-                ),
+                style: _OS.slideTitle,
               ),
               const SizedBox(height: 12),
 
@@ -391,13 +396,7 @@ class _SlidePage extends StatelessWidget {
               Text(
                 slide.description,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.balooBhai2(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w400,
-                  color: Colors.black87,
-                  letterSpacing: -0.14,
-                  height: 1.5,
-                ),
+                style: _OS.slideDesc,
               ),
             ],
           ),
@@ -499,12 +498,7 @@ class _NavPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textStyle = GoogleFonts.balooBhai2(
-      fontSize: 15,
-      fontWeight: FontWeight.w400,
-      color: isGradient ? Colors.black : Colors.white,
-      letterSpacing: -0.15,
-    );
+    final textStyle = isGradient ? _OS.navPillGradient : _OS.navPillPlain;
 
     Widget content = Row(
       mainAxisSize: MainAxisSize.min,
