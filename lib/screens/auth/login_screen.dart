@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../data/models/api_response.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
 
@@ -57,9 +58,12 @@ class LoginScreen extends ConsumerStatefulWidget {
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
+// Simple email format regex (allows common addresses; intentionally not RFC 5321 exhaustive).
+final _emailRegex = RegExp(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$');
+
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _usernameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
@@ -70,7 +74,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   void dispose() {
-    _usernameCtrl.dispose();
+    _emailCtrl.dispose();
     _passwordCtrl.dispose();
     super.dispose();
   }
@@ -78,8 +82,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
-    await ref.read(authNotifierProvider.notifier).login();
-    // Redirect handled by GoRouter auth listener
+    try {
+      await ref
+          .read(authNotifierProvider.notifier)
+          .login(_emailCtrl.text.trim(), _passwordCtrl.text);
+      // Redirect handled by GoRouter auth listener — no navigation call needed.
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'account_not_verified') {
+        // Navigate to OTP screen so the user can verify their account.
+        final email = _emailCtrl.text.trim();
+        context.go('${AppRoutes.authVerifyOtp}?email=${Uri.encodeComponent(email)}');
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.friendlyMessage),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Có lỗi xảy ra, vui lòng thử lại.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -108,15 +140,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         key: _formKey,
         child: Column(
           children: [
-            // Tên (tên đăng nhập / email)
+            // Email
             _PillField(
-              hint: 'Tên',
-              controller: _usernameCtrl,
+              hint: 'Email',
+              controller: _emailCtrl,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
-              validator: (v) => (v?.trim().isEmpty ?? true)
-                  ? 'Vui lòng nhập tên đăng nhập'
-                  : null,
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) {
+                  return 'Vui lòng nhập email';
+                }
+                if (!_emailRegex.hasMatch(v.trim())) {
+                  return 'Email không hợp lệ';
+                }
+                return null;
+              },
             ),
             const SizedBox(height: 12),
 
@@ -142,7 +180,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 if (v == null || v.isEmpty) {
                   return 'Vui lòng nhập mật khẩu';
                 }
-                if (v.length < 6) return 'Tối thiểu 6 ký tự';
                 return null;
               },
             ),

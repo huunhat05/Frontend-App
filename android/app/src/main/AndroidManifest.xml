@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required for all API calls (auth/login, register, …) in release builds.
+         debug/profile manifests already declare this; declaring it here covers
+         release/APK builds too. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Camera permission required by the camera plugin -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <!-- Declared as not required so the app still installs on camera-less devices -->

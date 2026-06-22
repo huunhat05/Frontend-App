@@ -1,23 +1,43 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import '../data/api_client.dart';
+import '../data/token_storage.dart';
 import '../data/repositories/auth_repository.dart';
 
 part 'auth_provider.g.dart';
 
-// ── Repository provider ───────────────────────────────────────────────────────
-// Moved here from data/repositories/auth_repository.dart so all provider
-// declarations live alongside the notifiers that consume them.
-// Change this provider to inject a Dio-backed implementation once endpoints
-// are ready — no other file needs to change.
+// ── Infrastructure providers ───────────────────────────────────────────────────
 
-final authRepositoryProvider = Provider<AuthRepository>(
-  (_) => SharedPrefsAuthRepository(),
+final tokenStorageProvider = Provider<TokenStorage>(
+  (_) => TokenStorage(),
 );
+
+final apiClientProvider = Provider<ApiClient>((ref) {
+  final tokenStorage = ref.read(tokenStorageProvider);
+  return ApiClient(tokenStorage: tokenStorage);
+});
+
+// ── Repository provider ───────────────────────────────────────────────────────
+// Trỏ sang DioAuthRepository (real backend).  Thay giá trị này để mock khi test.
+
+final authRepositoryProvider = Provider<AuthRepository>((ref) {
+  final apiClient = ref.read(apiClientProvider);
+  final tokenStorage = ref.read(tokenStorageProvider);
+  return DioAuthRepository(apiClient, tokenStorage);
+});
+
+// Email của user đang đăng nhập (lấy từ secure storage, lưu lúc login).
+// watch authNotifierProvider để tự đọc lại khi đăng nhập/đăng xuất.
+final currentUserEmailProvider = FutureProvider<String?>((ref) async {
+  ref.watch(authNotifierProvider);
+  final tokenStorage = ref.read(tokenStorageProvider);
+  return tokenStorage.readUserEmail();
+});
 
 // ── Notifier ──────────────────────────────────────────────────────────────────
 
-/// Auth state holds a simple bool for isAuthenticated.
-/// Loading phase is represented by AsyncLoading automatically.
+/// Auth state: true = đã đăng nhập, false = chưa đăng nhập.
+/// AsyncLoading khi đang khởi tạo.
 @riverpod
 class AuthNotifier extends _$AuthNotifier {
   @override
@@ -26,11 +46,39 @@ class AuthNotifier extends _$AuthNotifier {
     return repo.isAuthenticated();
   }
 
-  Future<void> login() async {
+  // ── register ────────────────────────────────────────────────────────────────
+  // Không thay đổi state — sau register user cần verify OTP trước khi login.
+  // Ném ApiException để screen bắt và hiển thị lỗi.
+
+  Future<void> register(String email, String password) async {
     final repo = ref.read(authRepositoryProvider);
-    await repo.login();
+    await repo.register(email, password);
+  }
+
+  // ── verifyOtp ────────────────────────────────────────────────────────────────
+
+  Future<void> verifyOtp(String email, String otp) async {
+    final repo = ref.read(authRepositoryProvider);
+    await repo.verifyOtp(email, otp);
+  }
+
+  // ── resendOtp ────────────────────────────────────────────────────────────────
+
+  Future<void> resendOtp(String email) async {
+    final repo = ref.read(authRepositoryProvider);
+    await repo.resendOtp(email);
+  }
+
+  // ── login ────────────────────────────────────────────────────────────────────
+  // Lưu token qua repo, sau đó đổi state sang true để router redirect về home.
+
+  Future<void> login(String email, String password) async {
+    final repo = ref.read(authRepositoryProvider);
+    await repo.login(email, password);
     state = const AsyncData(true);
   }
+
+  // ── logout ───────────────────────────────────────────────────────────────────
 
   Future<void> logout() async {
     final repo = ref.read(authRepositoryProvider);

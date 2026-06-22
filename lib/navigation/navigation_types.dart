@@ -4,6 +4,10 @@ abstract final class AppRoutes {
   static const authSignup = '/auth/signup';
   static const authForgotPassword = '/auth/forgot-password';
 
+  /// OTP verification screen.
+  /// Pass the email as a query parameter: /auth/verify-otp?email=...
+  static const authVerifyOtp = '/auth/verify-otp';
+
   static const onboarding = '/onboarding';
 
   static const mainHome = '/main/home';

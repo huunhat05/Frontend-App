@@ -3,6 +3,7 @@ import 'navigation_types.dart';
 import '../screens/auth/forgot_password_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/signup_screen.dart';
+import '../screens/auth/verify_otp_screen.dart';
 import '../screens/auth/welcome_screen.dart';
 
 final authRoutes = <RouteBase>[
@@ -21,5 +22,13 @@ final authRoutes = <RouteBase>[
   GoRoute(
     path: AppRoutes.authForgotPassword,
     builder: (_, __) => const ForgotPasswordScreen(),
+  ),
+  GoRoute(
+    // /auth/verify-otp?email=user@example.com
+    path: AppRoutes.authVerifyOtp,
+    builder: (_, state) {
+      final email = state.uri.queryParameters['email'] ?? '';
+      return VerifyOtpScreen(email: email);
+    },
   ),
 ];

@@ -6,10 +6,10 @@ part of 'auth_provider.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$authNotifierHash() => r'8dd3cdf0bbf5fbbec547b4420890567cc208b7bd';
+String _$authNotifierHash() => r'd6fe58c2585cf81bd170e782354b996a6515aa23';
 
-/// Auth state holds a simple bool for isAuthenticated.
-/// Loading phase is represented by AsyncLoading automatically.
+/// Auth state: true = đã đăng nhập, false = chưa đăng nhập.
+/// AsyncLoading khi đang khởi tạo.
 ///
 /// Copied from [AuthNotifier].
 @ProviderFor(AuthNotifier)

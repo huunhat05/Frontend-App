@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../data/models/api_response.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
 
@@ -49,10 +50,14 @@ class SignupScreen extends ConsumerStatefulWidget {
   ConsumerState<SignupScreen> createState() => _SignupScreenState();
 }
 
+// Simple email format regex (mirrors login_screen.dart).
+final _emailRegexSS = RegExp(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$');
+
 class _SignupScreenState extends ConsumerState<SignupScreen> {
   final _formKey = GlobalKey<FormState>();
   final _lastNameCtrl = TextEditingController();
   final _firstNameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
@@ -65,6 +70,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   void dispose() {
     _lastNameCtrl.dispose();
     _firstNameCtrl.dispose();
+    _emailCtrl.dispose();
     _passwordCtrl.dispose();
     super.dispose();
   }
@@ -72,7 +78,39 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
-    await ref.read(authNotifierProvider.notifier).login();
+    try {
+      await ref
+          .read(authNotifierProvider.notifier)
+          .register(_emailCtrl.text.trim(), _passwordCtrl.text);
+
+      if (!mounted) return;
+      final email = _emailCtrl.text.trim();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Vui lòng kiểm tra email lấy mã OTP'),
+          backgroundColor: Color(0xFF5826A8),
+        ),
+      );
+      context.go('${AppRoutes.authVerifyOtp}?email=${Uri.encodeComponent(email)}');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.friendlyMessage),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Có lỗi xảy ra, vui lòng thử lại.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -128,6 +166,24 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             ),
             const SizedBox(height: 12),
 
+            // Email (sent to backend for register; Họ/Tên are UI-only)
+            _PillField(
+              hint: 'Email',
+              controller: _emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) {
+                  return 'Vui lòng nhập email';
+                }
+                if (!_emailRegexSS.hasMatch(v.trim())) {
+                  return 'Email không hợp lệ';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+
             // Mật khẩu
             _PillField(
               hint: 'Mật khẩu',
@@ -150,7 +206,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 if (v == null || v.isEmpty) {
                   return 'Vui lòng nhập mật khẩu';
                 }
-                if (v.length < 6) return 'Tối thiểu 6 ký tự';
+                if (v.length < 8) return 'Tối thiểu 8 ký tự';
+                if (v.length > 64) return 'Tối đa 64 ký tự';
                 return null;
               },
             ),
@@ -357,6 +414,7 @@ class _PillField extends StatelessWidget {
   final Widget? suffixIcon;
   final String? Function(String?)? validator;
   final TextInputAction textInputAction;
+  final TextInputType keyboardType;
 
   const _PillField({
     required this.hint,
@@ -365,6 +423,7 @@ class _PillField extends StatelessWidget {
     this.suffixIcon,
     this.validator,
     this.textInputAction = TextInputAction.next,
+    this.keyboardType = TextInputType.text,
   });
 
   @override
@@ -376,6 +435,7 @@ class _PillField extends StatelessWidget {
         obscureText: obscureText,
         validator: validator,
         textInputAction: textInputAction,
+        keyboardType: keyboardType,
         style: _PillFieldStyles.input,
         decoration: InputDecoration(
           hintText: hint,

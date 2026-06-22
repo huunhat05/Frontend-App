@@ -1,0 +1,60 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+// ── Token storage (flutter_secure_storage backed) ─────────────────────────────
+// Stores JWT tokens securely on the device keychain / keystore.
+// All methods are safe to call from any isolate context.
+
+class TokenStorage {
+  static const _kAccessToken = 'snaf_access_token';
+  static const _kRefreshToken = 'snaf_refresh_token';
+  static const _kEmail = 'snaf_user_email';
+
+  // Re-use a single FlutterSecureStorage instance across calls.
+  final FlutterSecureStorage _storage;
+
+  TokenStorage({FlutterSecureStorage? storage})
+      : _storage = storage ??
+            const FlutterSecureStorage(
+              aOptions: AndroidOptions(encryptedSharedPreferences: true),
+            );
+
+  /// Persist both tokens after a successful login or token refresh.
+  Future<void> saveTokens({
+    required String accessToken,
+    required String refreshToken,
+  }) async {
+    await Future.wait([
+      _storage.write(key: _kAccessToken, value: accessToken),
+      _storage.write(key: _kRefreshToken, value: refreshToken),
+    ]);
+  }
+
+  /// Read the stored access token; returns null if none is saved.
+  Future<String?> readAccessToken() => _storage.read(key: _kAccessToken);
+
+  /// Read the stored refresh token; returns null if none is saved.
+  Future<String?> readRefreshToken() => _storage.read(key: _kRefreshToken);
+
+  /// Persist the logged-in user's email (backend only returns tokens, so the
+  /// email is taken from the login form and cached for display on the profile).
+  Future<void> saveEmail(String email) =>
+      _storage.write(key: _kEmail, value: email);
+
+  /// Read the stored user email; returns null if none is saved.
+  Future<String?> readUserEmail() => _storage.read(key: _kEmail);
+
+  /// Erase tokens + cached email (e.g. on logout or when refresh fails).
+  Future<void> clear() async {
+    await Future.wait([
+      _storage.delete(key: _kAccessToken),
+      _storage.delete(key: _kRefreshToken),
+      _storage.delete(key: _kEmail),
+    ]);
+  }
+
+  /// Returns true when an access token is present (does not validate expiry).
+  Future<bool> hasToken() async {
+    final token = await readAccessToken();
+    return token != null && token.isNotEmpty;
+  }
+}

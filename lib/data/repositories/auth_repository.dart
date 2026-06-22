@@ -1,42 +1,136 @@
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:dio/dio.dart';
+import '../api_client.dart';
+import '../models/api_response.dart';
+import '../models/token_response.dart';
+import '../token_storage.dart';
 
-// ── Abstract interface ────────────────────────────────────────────────────────
-// Swapping to a real API later is a one-file change: provide a different
-// concrete implementation and update authRepositoryProvider in
-// lib/providers/auth_provider.dart.
+// ── Abstract interface ─────────────────────────────────────────────────────────
 
 abstract interface class AuthRepository {
-  /// Returns true if the user is currently authenticated.
+  /// Returns true when a valid access token is stored locally.
   Future<bool> isAuthenticated();
 
-  /// Persists an authenticated session.
-  Future<void> login();
+  /// Registers a new account. Throws [ApiException] on failure.
+  /// On success the backend sends an OTP to [email].
+  Future<void> register(String email, String password);
 
-  /// Clears the authenticated session.
+  /// Verifies the OTP code sent to [email]. Throws [ApiException] on failure.
+  Future<void> verifyOtp(String email, String otp);
+
+  /// Resends an OTP to [email]. Throws [ApiException] on failure.
+  Future<void> resendOtp(String email);
+
+  /// Authenticates the user, persists tokens. Throws [ApiException] on failure.
+  Future<void> login(String email, String password);
+
+  /// Calls the logout endpoint (best-effort) then clears all stored tokens.
   Future<void> logout();
 }
 
-// ── SharedPreferences implementation (mock / offline) ─────────────────────────
+// ── Dio-backed implementation ─────────────────────────────────────────────────
 
-class SharedPrefsAuthRepository implements AuthRepository {
-  static const _kIsAuthenticated = 'isAuthenticated';
+class DioAuthRepository implements AuthRepository {
+  DioAuthRepository(this._apiClient, this._tokenStorage);
+
+  final ApiClient _apiClient;
+  final TokenStorage _tokenStorage;
+
+  Dio get _dio => _apiClient.dio;
+
+  // ── isAuthenticated ──────────────────────────────────────────────────────────
 
   @override
-  Future<bool> isAuthenticated() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_kIsAuthenticated) ?? false;
-  }
+  Future<bool> isAuthenticated() => _tokenStorage.hasToken();
+
+  // ── register ─────────────────────────────────────────────────────────────────
 
   @override
-  Future<void> login() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_kIsAuthenticated, true);
+  Future<void> register(String email, String password) async {
+    try {
+      await _dio.post(
+        '/auth/register',
+        data: {'email': email, 'password': password},
+      );
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
   }
+
+  // ── verifyOtp ────────────────────────────────────────────────────────────────
+
+  @override
+  Future<void> verifyOtp(String email, String otp) async {
+    try {
+      await _dio.post(
+        '/auth/verify-otp',
+        data: {'email': email, 'otp': otp},
+      );
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  // ── resendOtp ────────────────────────────────────────────────────────────────
+
+  @override
+  Future<void> resendOtp(String email) async {
+    try {
+      await _dio.post(
+        '/auth/resend-otp',
+        data: {'email': email},
+      );
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  // ── login ────────────────────────────────────────────────────────────────────
+
+  @override
+  Future<void> login(String email, String password) async {
+    try {
+      final resp = await _dio.post(
+        '/auth/login',
+        data: {'email': email, 'password': password},
+      );
+      final data = resp.data as Map<String, dynamic>;
+      final tokenResponse = TokenResponse.fromJson(
+        data['result'] as Map<String, dynamic>,
+      );
+      await _tokenStorage.saveTokens(
+        accessToken: tokenResponse.accessToken,
+        refreshToken: tokenResponse.refreshToken,
+      );
+      await _tokenStorage.saveEmail(email);
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  // ── logout ───────────────────────────────────────────────────────────────────
 
   @override
   Future<void> logout() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_kIsAuthenticated);
+    final accessToken = await _tokenStorage.readAccessToken();
+    final refreshToken = await _tokenStorage.readRefreshToken();
+
+    // Best-effort: don't fail logout if the network call fails.
+    if (refreshToken != null) {
+      try {
+        await _dio.post(
+          '/auth/logout',
+          data: {'refreshToken': refreshToken},
+          options: Options(
+            headers: accessToken != null
+                ? {'Authorization': 'Bearer $accessToken'}
+                : null,
+          ),
+        );
+      } catch (_) {
+        // Ignore errors — we always clear local tokens.
+      }
+    }
+
+    await _tokenStorage.clear();
   }
 }
-

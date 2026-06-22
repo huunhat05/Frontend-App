@@ -129,9 +129,16 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-class _ProfileHeader extends StatelessWidget {
+class _ProfileHeader extends ConsumerWidget {
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final email = ref.watch(currentUserEmailProvider).value;
+    final displayEmail = (email != null && email.isNotEmpty) ? email : '—';
+    // Backend chưa lưu tên → tạm suy tên hiển thị từ phần trước @ của email.
+    final localPart =
+        (email != null && email.contains('@')) ? email.split('@').first : '';
+    final displayName = localPart.isNotEmpty ? localPart : 'Người dùng Snaf';
+    final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'S';
     return SliverAppBar(
       expandedHeight: 200,
       pinned: true,
@@ -174,7 +181,7 @@ class _ProfileHeader extends StatelessWidget {
                           ),
                           child: Center(
                             child: Text(
-                              'N',
+                              initial,
                               style: GoogleFonts.inter(
                                 fontSize: 30,
                                 fontWeight: FontWeight.w700,
@@ -189,7 +196,9 @@ class _ProfileHeader extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Nguyễn Văn A',
+                                displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.inter(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w700,
@@ -198,7 +207,9 @@ class _ProfileHeader extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'nguyen.van.a@fpt.edu.vn',
+                                displayEmail,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.inter(
                                   fontSize: 13,
                                   color: Colors.white.withOpacity(0.75),
