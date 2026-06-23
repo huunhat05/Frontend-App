@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'navigation_types.dart';
 import '../screens/main/camera_screen.dart';
 import '../screens/main/home_screen.dart';
+import '../screens/main/nutrition_result_screen.dart';
 import '../screens/main/messages_screen.dart';
 import '../screens/main/profile_screen.dart';
 import '../screens/main/stats_screen.dart';
@@ -68,12 +69,18 @@ final mainShellRoute = StatefulShellRoute.indexedStack(
   ],
 );
 
-// Camera is a standalone full-screen route — no bottom nav, no state
-// preservation needed.  The `?from=` query param lets the close button return
-// to whichever tab launched the camera.
+// Camera là route toàn màn hình độc lập — không có bottom nav, không cần
+// giữ state.  Query param `?from=` giúp nút đóng trở về tab đã mở camera.
 final cameraRoute = GoRoute(
   path: AppRoutes.mainCamera,
   pageBuilder: (_, __) => const NoTransitionPage(child: CameraScreen()),
+);
+
+// Route màn kết quả dinh dưỡng — nhận imagePath qua extra.
+final nutritionRoute = GoRoute(
+  path: AppRoutes.mainNutrition,
+  builder: (context, state) =>
+      NutritionResultScreen(imagePath: state.extra as String),
 );
 
 // ─── Shell scaffold ───────────────────────────────────────────────────────────

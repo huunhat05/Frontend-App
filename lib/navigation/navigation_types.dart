@@ -15,4 +15,7 @@ abstract final class AppRoutes {
   static const mainCamera = '/main/camera';
   static const mainMessages = '/main/messages';
   static const mainProfile = '/main/profile';
+
+  /// Màn kết quả phân tích dinh dưỡng — nhận imagePath qua GoRouterState.extra.
+  static const mainNutrition = '/main/nutrition';
 }

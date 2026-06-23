@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,27 +10,34 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../navigation/navigation_types.dart';
 
-// ─── Text styles (hoisted to static fields — same convention as home_screen) ──
-// Using GoogleFonts.inter to match the original camera_screen design.
+// ─── Màu pastel cục bộ cho mockup sáng ───────────────────────────────────────
+
+const _kPastelStart = Color(0xFFA78BFA); // tím nhạt
+const _kPastelMid   = Color(0xFF818CF8); // tím-xanh
+const _kPastelEnd   = Color(0xFFF0ABFC); // hồng nhạt
+
+const _kPastelGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [_kPastelStart, _kPastelMid, _kPastelEnd],
+);
+
+// ─── Text styles (nền sáng) ───────────────────────────────────────────────────
 
 class _CS {
   static final title = GoogleFonts.inter(
-    color: Colors.white,
-    fontSize: 16,
-    fontWeight: FontWeight.w600,
+    color: const Color(0xFF1F2937),
+    fontSize: 18,
+    fontWeight: FontWeight.w700,
   );
   static final placeholder = GoogleFonts.inter(
-    color: Colors.white54,
+    color: const Color(0xFF6B7280),
     fontSize: 14,
   );
   static final placeholderDenied = GoogleFonts.inter(
-    color: Colors.white70,
+    color: const Color(0xFF6B7280),
     fontSize: 13,
     height: 1.5,
-  );
-  static final buttonLabel = GoogleFonts.inter(
-    color: Colors.white70,
-    fontSize: 11,
   );
   static final settingsButton = GoogleFonts.inter(
     color: Colors.white,
@@ -67,6 +76,9 @@ class _CameraScreenState extends State<CameraScreen>
 
   // Error message shown in the preview area on unexpected failures.
   String? _errorMessage;
+
+  // Ảnh đang xem lại (null = đang ở chế độ camera live).
+  XFile? _reviewImage;
 
   // ── Lifecycle ──────────────────────────────────────────────────────────────
 
@@ -194,7 +206,9 @@ class _CameraScreenState extends State<CameraScreen>
     if (controller == null ||
         !controller.value.isInitialized ||
         controller.value.isTakingPicture ||
-        _isBusy) return;
+        _isBusy) {
+      return;
+    }
 
     setState(() => _isBusy = true);
 
@@ -203,22 +217,8 @@ class _CameraScreenState extends State<CameraScreen>
       final file = await controller.takePicture();
       if (!mounted) return;
 
-      // TODO(post-flow): navigate to the post-editor and pass file.path.
-      // For now show a simple confirmation so the tester can verify capture.
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Ảnh đã chụp!\n${file.path}',
-            style: GoogleFonts.inter(fontSize: 12),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-          ),
-          duration: const Duration(seconds: 4),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          margin: const EdgeInsets.all(16),
-        ),
-      );
+      // Chuyển sang chế độ xem lại ảnh vừa chụp.
+      setState(() => _reviewImage = file);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -254,22 +254,8 @@ class _CameraScreenState extends State<CameraScreen>
       if (!mounted) return;
 
       if (file != null) {
-        // TODO(post-flow): pass file.path into the post-editor.
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Ảnh đã chọn!\n${file.path}',
-              style: GoogleFonts.inter(fontSize: 12),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-            ),
-            duration: const Duration(seconds: 4),
-            behavior: SnackBarBehavior.floating,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            margin: const EdgeInsets.all(16),
-          ),
-        );
+        // Chuyển sang chế độ xem lại ảnh đã chọn từ thư viện.
+        setState(() => _reviewImage = file);
       }
     } catch (e) {
       if (!mounted) return;
@@ -282,6 +268,23 @@ class _CameraScreenState extends State<CameraScreen>
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
+  }
+
+  // ── Review actions ────────────────────────────────────────────────────────
+
+  /// Hủy ảnh đang xem, quay lại camera live.
+  void _discardReview() {
+    setState(() => _reviewImage = null);
+  }
+
+  /// Xác nhận ảnh → chuyển sang màn kết quả dinh dưỡng với đường dẫn ảnh.
+  void _confirmReview() {
+    final image = _reviewImage;
+    if (image == null) {
+      return;
+    }
+    // TODO(post-flow): có thể truyền thêm metadata khi backend sẵn sàng.
+    context.push(AppRoutes.mainNutrition, extra: image.path);
   }
 
   // ── Build ──────────────────────────────────────────────────────────────────
@@ -298,88 +301,112 @@ class _CameraScreenState extends State<CameraScreen>
         if (!didPop) context.go(from);
       },
       child: Scaffold(
-        backgroundColor: Colors.black,
+        // Nền sáng theo mockup mới
+        backgroundColor: const Color(0xFFF7F7F8),
         body: SafeArea(
           child: Column(
             children: [
               // ── Top bar ────────────────────────────────────────────────────
               Padding(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                child: Stack(
+                  alignment: Alignment.center,
                   children: [
-                    IconButton(
-                      onPressed: () => context.go(from),
-                      icon: const Icon(Icons.close_rounded,
-                          color: Colors.white, size: 28),
-                    ),
-                    Text('Đăng bài', style: _CS.title),
-                    IconButton(
-                      onPressed: () {},
-                      icon: const Icon(Icons.settings_outlined,
-                          color: Colors.white, size: 24),
+                    // Tiêu đề "Snaf" ở chính giữa
+                    Text('Snaf', style: _CS.title),
+                    // Nút X ở góc phải
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: IconButton(
+                        onPressed: () => context.go(from),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: Color(0xFF1F2937),
+                          size: 26,
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
 
-              // ── Preview area ───────────────────────────────────────────────
+              // ── Vùng ngắm (viewfinder) ─────────────────────────────────────
               Expanded(
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 20),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1C1C1E),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: ClipRRect(
                     borderRadius: BorderRadius.circular(24),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // Nền sáng cho vùng preview khi chưa có camera
+                        Container(
+                          color: const Color(0xFFEDEDF0),
+                        ),
+                        // Nội dung: ảnh review (nếu có) hoặc live camera preview
+                        _reviewImage != null
+                            ? Image.file(
+                                File(_reviewImage!.path),
+                                fit: BoxFit.cover,
+                              )
+                            : _buildPreviewContent(),
+                        // Overlay 4 góc khung — chỉ hiện khi đang ở chế độ live
+                        if (_reviewImage == null)
+                          const IgnorePointer(
+                            child: _CornerBracketOverlay(),
+                          ),
+                      ],
+                    ),
                   ),
-                  clipBehavior: Clip.hardEdge,
-                  child: _buildPreviewContent(),
                 ),
               ),
 
               // ── Bottom bar ─────────────────────────────────────────────────
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    // Gallery
-                    _OptionButton(
-                      icon: Icons.photo_library_outlined,
-                      label: 'Thư viện',
-                      onTap: _pickFromGallery,
-                    ),
-
-                    // Shutter
-                    GestureDetector(
-                      onTap: _takePicture,
-                      child: Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 3),
-                        ),
-                        padding: const EdgeInsets.all(4),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: _isBusy
-                                ? Colors.white54
-                                : Colors.white,
-                            shape: BoxShape.circle,
+                padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
+                child: _reviewImage != null
+                    // Chế độ review: nút X hủy và nút ✓ xác nhận
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          _ReviewActionButton(
+                            icon: Icons.close_rounded,
+                            primary: false,
+                            onTap: _discardReview,
                           ),
-                        ),
-                      ),
-                    ),
+                          _ReviewActionButton(
+                            icon: Icons.check_rounded,
+                            primary: true,
+                            onTap: _confirmReview,
+                          ),
+                        ],
+                      )
+                    // Chế độ live: 3 nút thư viện / shutter / lật camera
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          // Thư viện
+                          _OptionButton(
+                            icon: Icons.photo_library_rounded,
+                            onTap: _pickFromGallery,
+                          ),
 
-                    // Flip
-                    _OptionButton(
-                      icon: Icons.flip_camera_ios_outlined,
-                      label: 'Lật',
-                      onTap: _flipCamera,
-                    ),
-                  ],
-                ),
+                          // Shutter (nút chụp lớn hơn với vòng viền gradient)
+                          _ShutterButton(
+                            isBusy: _isBusy,
+                            onTap: _takePicture,
+                          ),
+
+                          // Lật/quay camera trước-sau
+                          _OptionButton(
+                            icon: Icons.cameraswitch_rounded,
+                            onTap: _flipCamera,
+                          ),
+                        ],
+                      ),
               ),
             ],
           ),
@@ -464,7 +491,7 @@ class _LivePreview extends StatelessWidget {
   }
 }
 
-// ─── Placeholder widgets ──────────────────────────────────────────────────────
+// ─── Placeholder widgets (tông sáng theo mockup) ─────────────────────────────
 
 class _LoadingPlaceholder extends StatelessWidget {
   const _LoadingPlaceholder();
@@ -475,20 +502,23 @@ class _LoadingPlaceholder extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          // Vòng tròn gradient bao quanh spinner
           Container(
             width: 80,
             height: 80,
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white30, width: 1.5),
+              gradient: _kPastelGradient,
             ),
             child: const Center(
               child: SizedBox(
-                width: 32,
-                height: 32,
+                width: 36,
+                height: 36,
                 child: CircularProgressIndicator(
-                  color: Colors.white54,
-                  strokeWidth: 2,
+                  // Dùng tím pastel khớp tông sáng
+                  color: Color(0xFF818CF8),
+                  strokeWidth: 2.5,
+                  backgroundColor: Colors.white38,
                 ),
               ),
             ),
@@ -518,16 +548,17 @@ class _PermissionDeniedPlaceholder extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            // Icon camera trên nền gradient pastel
             Container(
               width: 80,
               height: 80,
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white30, width: 1.5),
+                gradient: _kPastelGradient,
               ),
               child: const Icon(
                 Icons.camera_alt_outlined,
-                color: Colors.white54,
+                color: Colors.white,
                 size: 36,
               ),
             ),
@@ -542,15 +573,22 @@ class _PermissionDeniedPlaceholder extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
+            // Nút cấp quyền / mở cài đặt với gradient pastel
             GestureDetector(
               onTap: onRetry,
               child: Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 11),
                 decoration: BoxDecoration(
-                  color: Colors.white12,
+                  gradient: _kPastelGradient,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.white24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _kPastelStart.withValues(alpha: 0.35),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
                 child: Text(
                   permanent ? 'Mở Cài đặt' : 'Cấp quyền',
@@ -581,13 +619,13 @@ class _ErrorPlaceholder extends StatelessWidget {
             Container(
               width: 80,
               height: 80,
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white30, width: 1.5),
+                gradient: _kPastelGradient,
               ),
               child: const Icon(
                 Icons.camera_alt_outlined,
-                color: Colors.white54,
+                color: Colors.white,
                 size: 36,
               ),
             ),
@@ -606,16 +644,14 @@ class _ErrorPlaceholder extends StatelessWidget {
   }
 }
 
-// ─── Option Button (Thư viện / Lật) ──────────────────────────────────────────
+// ─── Nút tùy chọn tròn (Thư viện / Flash) ────────────────────────────────────
 
 class _OptionButton extends StatelessWidget {
   final IconData icon;
-  final String label;
   final VoidCallback onTap;
 
   const _OptionButton({
     required this.icon,
-    required this.label,
     required this.onTap,
   });
 
@@ -623,13 +659,228 @@ class _OptionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Column(
-        children: [
-          Icon(icon, color: Colors.white, size: 28),
-          const SizedBox(height: 4),
-          Text(label, style: _CS.buttonLabel),
-        ],
+      child: Container(
+        width: 52,
+        height: 52,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: _kPastelGradient,
+          boxShadow: [
+            BoxShadow(
+              color: _kPastelStart.withValues(alpha: 0.30),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Icon(icon, color: Colors.white, size: 24),
       ),
     );
   }
+}
+
+// ─── Nút shutter lớn ở giữa bottom bar ───────────────────────────────────────
+
+class _ShutterButton extends StatelessWidget {
+  final bool isBusy;
+  final VoidCallback onTap;
+
+  const _ShutterButton({required this.isBusy, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: isBusy ? null : onTap,
+      child: Opacity(
+        // Làm mờ khi đang bận
+        opacity: isBusy ? 0.5 : 1.0,
+        child: Container(
+          width: 84,
+          height: 84,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            // Vòng viền gradient bên ngoài
+            gradient: _kPastelGradient,
+            boxShadow: [
+              BoxShadow(
+                color: _kPastelMid.withValues(alpha: 0.40),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.all(5),
+          child: Container(
+            decoration: const BoxDecoration(
+              // Nút tròn bên trong với gradient pastel
+              shape: BoxShape.circle,
+              gradient: _kPastelGradient,
+            ),
+            child: const Icon(
+              Icons.camera_alt_rounded,
+              color: Colors.white,
+              size: 30,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Nút hành động trong chế độ review (X hủy / ✓ xác nhận) ─────────────────
+
+class _ReviewActionButton extends StatelessWidget {
+  final IconData icon;
+
+  /// true = nút xác nhận (gradient pastel, icon trắng)
+  /// false = nút hủy (nền sáng, icon tối)
+  final bool primary;
+  final VoidCallback onTap;
+
+  const _ReviewActionButton({
+    required this.icon,
+    required this.primary,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 64,
+        height: 64,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: primary ? _kPastelGradient : null,
+          color: primary ? null : const Color(0xFFEDEDF0),
+          border: primary
+              ? null
+              : Border.all(
+                  color: const Color(0xFF1F2937).withValues(alpha: 0.12),
+                  width: 1.5,
+                ),
+          boxShadow: [
+            BoxShadow(
+              color: primary
+                  ? _kPastelStart.withValues(alpha: 0.30)
+                  : const Color(0xFF1F2937).withValues(alpha: 0.08),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Icon(
+          icon,
+          color: primary ? Colors.white : const Color(0xFF1F2937),
+          size: 28,
+        ),
+      ),
+    );
+  }
+}
+
+// ─── CustomPainter: 4 góc khung chữ L bo tròn với gradient pastel ────────────
+
+class _CornerBracketOverlay extends StatelessWidget {
+  const _CornerBracketOverlay();
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _CornerBracketPainter(),
+      size: Size.infinite,
+    );
+  }
+}
+
+class _CornerBracketPainter extends CustomPainter {
+  static const double _armLength = 28.0; // chiều dài mỗi cạnh L
+  static const double _radius    = 12.0; // bán kính bo góc
+  static const double _stroke    = 4.0;  // độ dày nét
+  static const double _margin    = 20.0; // lề cách mép container
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Định nghĩa 4 góc với hướng vẽ
+    final corners = [
+      const _CornerSpec(
+        origin: Offset(_margin, _margin),
+        hDir: 1.0,  // sang phải
+        vDir: 1.0,  // xuống
+      ),
+      _CornerSpec(
+        origin: Offset(size.width - _margin, _margin),
+        hDir: -1.0, // sang trái
+        vDir: 1.0,  // xuống
+      ),
+      _CornerSpec(
+        origin: Offset(_margin, size.height - _margin),
+        hDir: 1.0,  // sang phải
+        vDir: -1.0, // lên
+      ),
+      _CornerSpec(
+        origin: Offset(size.width - _margin, size.height - _margin),
+        hDir: -1.0, // sang trái
+        vDir: -1.0, // lên
+      ),
+    ];
+
+    for (final corner in corners) {
+      _drawCorner(canvas, size, corner);
+    }
+  }
+
+  void _drawCorner(Canvas canvas, Size size, _CornerSpec c) {
+    final path = Path();
+
+    final hDir = c.hDir;
+    final vDir = c.vDir;
+    final o    = c.origin;
+
+    // Đầu ngoài cánh tay ngang
+    final hEnd = Offset(o.dx + hDir * _armLength, o.dy);
+    // Đầu ngoài cánh tay dọc
+    final vEnd = Offset(o.dx, o.dy + vDir * _armLength);
+
+    // Điểm tiếp tuyến trên cạnh ngang (cách gốc góc _radius về phía ngoài)
+    final hTan = Offset(o.dx + hDir * _radius, o.dy);
+    // Điểm tiếp tuyến trên cạnh dọc
+    final vTan = Offset(o.dx, o.dy + vDir * _radius);
+
+    // Vẽ: hEnd → hTan → (bo góc qua gốc) → vTan → vEnd
+    path.moveTo(hEnd.dx, hEnd.dy);
+    path.lineTo(hTan.dx, hTan.dy);
+    // quadraticBezierTo: điểm điều khiển = gốc góc thực (origin), đích = vTan
+    path.quadraticBezierTo(o.dx, o.dy, vTan.dx, vTan.dy);
+    path.lineTo(vEnd.dx, vEnd.dy);
+
+    // Shader gradient trải trên toàn kích thước overlay
+    final shaderRect = Rect.fromLTWH(0, 0, size.width, size.height);
+    final paint = Paint()
+      ..style       = PaintingStyle.stroke
+      ..strokeWidth = _stroke
+      ..strokeCap   = StrokeCap.round
+      ..shader      = _kPastelGradient.createShader(shaderRect);
+
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+// ─── Dữ liệu mô tả 1 góc bracket ────────────────────────────────────────────
+
+class _CornerSpec {
+  final Offset origin; // điểm góc ngoài cùng
+  final double hDir;   // +1 = phải, -1 = trái
+  final double vDir;   // +1 = xuống, -1 = lên
+
+  const _CornerSpec({
+    required this.origin,
+    required this.hDir,
+    required this.vDir,
+  });
 }

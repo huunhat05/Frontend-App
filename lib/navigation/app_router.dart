@@ -60,9 +60,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ...onboardingRoutes,
       // StatefulShellRoute for the 4 persistent tabs (home/stats/messages/profile).
       mainShellRoute,
-      // Camera is a standalone full-screen route outside the shell so its
-      // CameraController is not kept alive while other tabs are visible.
+      // Camera là route toàn màn hình ngoài shell — CameraController không
+      // bị giữ sống khi đang ở các tab khác.
       cameraRoute,
+      // Màn kết quả phân tích dinh dưỡng — navigate từ camera sau khi xác nhận ảnh.
+      nutritionRoute,
     ],
   );
 });
