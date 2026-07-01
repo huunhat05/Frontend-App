@@ -16,6 +16,8 @@ const _kPublicPaths = {
   '/auth/verify-otp',
   '/auth/resend-otp',
   '/auth/refresh',
+  '/auth/forgot-password',
+  '/auth/reset-password',
 };
 
 bool _isPublicPath(String path) {

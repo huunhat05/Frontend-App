@@ -23,6 +23,13 @@ abstract interface class AuthRepository {
   /// Authenticates the user, persists tokens. Throws [ApiException] on failure.
   Future<void> login(String email, String password);
 
+  /// Gửi yêu cầu quên mật khẩu — backend luôn trả 200 (anti-enumeration).
+  /// OTP sẽ được gửi qua email nếu tài khoản tồn tại và đang hoạt động.
+  Future<void> forgotPassword(String email);
+
+  /// Đặt lại mật khẩu bằng mã OTP đã nhận qua email. Ném [ApiException] nếu thất bại.
+  Future<void> resetPassword(String email, String otp, String newPassword);
+
   /// Calls the logout endpoint (best-effort) then clears all stored tokens.
   Future<void> logout();
 }
@@ -102,6 +109,38 @@ class DioAuthRepository implements AuthRepository {
         refreshToken: tokenResponse.refreshToken,
       );
       await _tokenStorage.saveEmail(email);
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  // ── forgotPassword ───────────────────────────────────────────────────────────
+
+  @override
+  Future<void> forgotPassword(String email) async {
+    try {
+      await _dio.post(
+        '/auth/forgot-password',
+        data: {'email': email},
+      );
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  // ── resetPassword ─────────────────────────────────────────────────────────────
+
+  @override
+  Future<void> resetPassword(
+    String email,
+    String otp,
+    String newPassword,
+  ) async {
+    try {
+      await _dio.post(
+        '/auth/reset-password',
+        data: {'email': email, 'otp': otp, 'newPassword': newPassword},
+      );
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);
     }

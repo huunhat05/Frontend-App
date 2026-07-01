@@ -69,6 +69,28 @@ class AuthNotifier extends _$AuthNotifier {
     await repo.resendOtp(email);
   }
 
+  // ── forgotPassword ───────────────────────────────────────────────────────────
+  // Không thay đổi auth state — chỉ kích hoạt gửi OTP qua backend.
+  // Ném ApiException để screen bắt và hiển thị lỗi.
+
+  Future<void> forgotPassword(String email) async {
+    final repo = ref.read(authRepositoryProvider);
+    await repo.forgotPassword(email);
+  }
+
+  // ── resetPassword ─────────────────────────────────────────────────────────────
+  // Không thay đổi auth state — user vẫn cần đăng nhập sau khi đặt lại mật khẩu.
+  // Ném ApiException để screen bắt và hiển thị lỗi.
+
+  Future<void> resetPassword(
+    String email,
+    String otp,
+    String newPassword,
+  ) async {
+    final repo = ref.read(authRepositoryProvider);
+    await repo.resetPassword(email, otp, newPassword);
+  }
+
   // ── login ────────────────────────────────────────────────────────────────────
   // Lưu token qua repo, sau đó đổi state sang true để router redirect về home.
 

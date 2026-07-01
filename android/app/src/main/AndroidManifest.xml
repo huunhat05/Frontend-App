@@ -52,5 +52,14 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- Required by url_launcher on Android 11+ (API 30, package-visibility
+             rules) so that launchUrl() can open https:// URLs.  Without this
+             block the OS will not resolve VIEW intents for https and the
+             update-dialog "Cập nhật ngay" button silently fails — which is
+             unrecoverable when forceUpdate=true (dialog is non-dismissible). -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 </manifest>

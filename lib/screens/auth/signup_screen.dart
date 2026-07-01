@@ -333,7 +333,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     );
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF9FFE3),
       body: SafeArea(
         // _SignupLayoutShell is the only widget that reads MediaQuery.viewInsets.
         // Isolating it here means the keyboard-animation rebuilds are confined

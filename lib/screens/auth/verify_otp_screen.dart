@@ -291,7 +291,7 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
     );
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF9FFE3),
       body: SafeArea(
         child: _OtpLayoutShell(topArea: topArea, card: card),
       ),
@@ -311,24 +311,21 @@ class _OtpLayoutShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     final keyboardOpen = mq.viewInsets.bottom > 0;
-    final fullHeight = mq.size.height - mq.padding.top - mq.padding.bottom;
 
+    // Bàn phím đóng: layout cố định, KHÔNG cuộn/nảy. Column bị giới hạn bởi
+    // chiều cao SafeArea, card lấp phần còn lại qua Expanded.
+    if (!keyboardOpen) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [topArea, Expanded(child: card)],
+      );
+    }
+
+    // Bàn phím mở: cho cuộn để ô đang nhập không bị bàn phím che.
     return SingleChildScrollView(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: keyboardOpen ? 0 : fullHeight,
-        ),
-        child: keyboardOpen
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [topArea, card],
-              )
-            : IntrinsicHeight(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [topArea, Expanded(child: card)],
-                ),
-              ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [topArea, card],
       ),
     );
   }

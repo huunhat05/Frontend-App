@@ -14,7 +14,10 @@ class ProfileScreen extends ConsumerWidget {
         slivers: [
           _ProfileHeader(),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            padding: EdgeInsets.fromLTRB(
+              20, 16, 20,
+              96 + MediaQuery.of(context).padding.bottom + 16,
+            ),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
                 // Stats row
@@ -40,7 +43,7 @@ class ProfileScreen extends ConsumerWidget {
                 ),
 
                 const SizedBox(height: 24),
-                _SectionLabel('Cài đặt tài khoản'),
+                const _SectionLabel('Cài đặt tài khoản'),
                 const SizedBox(height: 8),
                 _SettingsGroup(items: [
                   _SettingItem(
@@ -58,7 +61,7 @@ class ProfileScreen extends ConsumerWidget {
                 ]),
 
                 const SizedBox(height: 16),
-                _SectionLabel('Hỗ trợ'),
+                const _SectionLabel('Hỗ trợ'),
                 const SizedBox(height: 8),
                 _SettingsGroup(items: [
                   _SettingItem(
@@ -157,7 +160,7 @@ class _ProfileHeader extends ConsumerWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                      color: Colors.white.withOpacity(0.1), width: 1.5),
+                      color: Colors.white.withValues(alpha: 0.1), width: 1.5),
                 ),
               ),
             ),
@@ -212,7 +215,7 @@ class _ProfileHeader extends ConsumerWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.inter(
                                   fontSize: 13,
-                                  color: Colors.white.withOpacity(0.75),
+                                  color: Colors.white.withValues(alpha: 0.75),
                                 ),
                               ),
                               const SizedBox(height: 6),
@@ -220,7 +223,7 @@ class _ProfileHeader extends ConsumerWidget {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.2),
+                                  color: Colors.white.withValues(alpha: 0.2),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
@@ -240,7 +243,7 @@ class _ProfileHeader extends ConsumerWidget {
                               color: Colors.white, size: 20),
                           style: IconButton.styleFrom(
                             backgroundColor:
-                                Colors.white.withOpacity(0.2),
+                                Colors.white.withValues(alpha: 0.2),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10)),
                           ),
@@ -269,11 +272,11 @@ class _StatsRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _StatItem(value: '3', label: 'Dự án'),
+          const _StatItem(value: '3', label: 'Dự án'),
           _Vline(),
-          _StatItem(value: '128', label: 'Người theo dõi'),
+          const _StatItem(value: '128', label: 'Người theo dõi'),
           _Vline(),
-          _StatItem(value: '47', label: 'Đang theo dõi'),
+          const _StatItem(value: '47', label: 'Đang theo dõi'),
         ],
       ),
     );

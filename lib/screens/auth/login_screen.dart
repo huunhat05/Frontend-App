@@ -309,7 +309,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF9FFE3),
       body: SafeArea(
         // _LoginLayoutShell is the only widget that reads MediaQuery.viewInsets.
         // Isolating it here means the keyboard-animation rebuilds are confined
@@ -346,30 +346,23 @@ class _LoginLayoutShell extends StatelessWidget {
     // only widget that pays that rebuild cost.
     final mq = MediaQuery.of(context);
     final keyboardOpen = mq.viewInsets.bottom > 0;
-    final fullHeight = mq.size.height - mq.padding.top - mq.padding.bottom;
 
+    // Keyboard closed: fixed, non-scrollable layout. The Column is bounded by
+    // the SafeArea height and the card takes the remaining space via Expanded,
+    // so the screen sits still — no scroll, no overscroll bounce/drag.
+    if (!keyboardOpen) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [topArea, Expanded(child: card)],
+      );
+    }
+
+    // Keyboard open: allow scrolling so the focused field stays visible above
+    // the keyboard. The card sizes to its own content here.
     return SingleChildScrollView(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: keyboardOpen ? 0 : fullHeight,
-        ),
-        child: keyboardOpen
-            // Keyboard open: plain Column, no IntrinsicHeight — card
-            // sizes to its own content, which is fine because the
-            // keyboard is covering the bottom of the screen anyway.
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [topArea, card],
-              )
-            // Keyboard closed: full-height IntrinsicHeight layout so
-            // the card fills the remaining screen exactly, matching
-            // the original visual design.
-            : IntrinsicHeight(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [topArea, Expanded(child: card)],
-                ),
-              ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [topArea, card],
       ),
     );
   }
@@ -417,48 +410,47 @@ class _PillField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 50,
-      child: TextFormField(
-        controller: controller,
-        obscureText: obscureText,
-        validator: validator,
-        textInputAction: textInputAction,
-        keyboardType: keyboardType,
-        style: _PillFieldStyles.input,
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: _PillFieldStyles.hint,
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-          suffixIcon: suffixIcon,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(53),
-            borderSide: BorderSide.none,
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(53),
-            borderSide: BorderSide.none,
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(53),
-            borderSide: const BorderSide(
-              color: Color(0xFF5826A8),
-              width: 1.5,
-            ),
-          ),
-          errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(53),
-            borderSide: const BorderSide(color: Colors.red, width: 1),
-          ),
-          focusedErrorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(53),
-            borderSide: const BorderSide(color: Colors.red, width: 1.5),
-          ),
-          errorStyle: _PillFieldStyles.errorText,
+    return TextFormField(
+      controller: controller,
+      obscureText: obscureText,
+      validator: validator,
+      textInputAction: textInputAction,
+      keyboardType: keyboardType,
+      style: _PillFieldStyles.input,
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: _PillFieldStyles.hint,
+        filled: true,
+        fillColor: Colors.white,
+        isDense: true,
+        constraints: const BoxConstraints(minHeight: 50),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+        suffixIcon: suffixIcon,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(53),
+          borderSide: BorderSide.none,
         ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(53),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(53),
+          borderSide: const BorderSide(
+            color: Color(0xFF5826A8),
+            width: 1.5,
+          ),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(53),
+          borderSide: const BorderSide(color: Colors.red, width: 1),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(53),
+          borderSide: const BorderSide(color: Colors.red, width: 1.5),
+        ),
+        errorStyle: _PillFieldStyles.errorText,
       ),
     );
   }
@@ -515,7 +507,7 @@ class _OrDivider extends StatelessWidget {
         Expanded(
           child: Container(
             height: 1.5,
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               gradient: LinearGradient(
                 colors: [Colors.transparent, Colors.black26],
               ),
@@ -529,7 +521,7 @@ class _OrDivider extends StatelessWidget {
         Expanded(
           child: Container(
             height: 1.5,
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               gradient: LinearGradient(
                 colors: [Colors.black26, Colors.transparent],
               ),

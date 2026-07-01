@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'navigation_types.dart';
 import '../screens/auth/forgot_password_screen.dart';
 import '../screens/auth/login_screen.dart';
+import '../screens/auth/reset_password_screen.dart';
 import '../screens/auth/signup_screen.dart';
 import '../screens/auth/verify_otp_screen.dart';
 import '../screens/auth/welcome_screen.dart';
@@ -29,6 +30,14 @@ final authRoutes = <RouteBase>[
     builder: (_, state) {
       final email = state.uri.queryParameters['email'] ?? '';
       return VerifyOtpScreen(email: email);
+    },
+  ),
+  GoRoute(
+    // /auth/reset-password?email=user@example.com
+    path: AppRoutes.authResetPassword,
+    builder: (_, state) {
+      final email = state.uri.queryParameters['email'] ?? '';
+      return ResetPasswordScreen(email: email);
     },
   ),
 ];

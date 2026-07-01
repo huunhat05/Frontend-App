@@ -1,39 +1,68 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../navigation/navigation_types.dart';
-import '../../theme/app_colors.dart';
-import '../../widgets/app_button.dart';
-import '../../widgets/app_text_field.dart';
 
-// Static TextStyle cache.
+import '../../data/models/api_response.dart';
+import '../../navigation/navigation_types.dart';
+import '../../providers/auth_provider.dart';
+
+// ── Static TextStyle cache ─────────────────────────────────────────────────────
+// GoogleFonts.balooBhai2() thực hiện kiểm tra font mỗi lần gọi — hoisting sang
+// static field giúp chỉ resolve một lần trong toàn bộ vòng đời app.
 class _FPS {
-  static final heading = GoogleFonts.inter(
-    fontSize: 28, fontWeight: FontWeight.w700, color: AppColors.textPrimary,
+  static final appName = GoogleFonts.balooBhai2(
+    fontSize: 44,
+    fontWeight: FontWeight.w700,
+    color: Colors.black,
+    letterSpacing: -0.44,
+    height: 1.1,
   );
-  static final body = GoogleFonts.inter(
-    fontSize: 14, color: AppColors.textSecondary, height: 1.5,
+  static final heading = GoogleFonts.balooBhai2(
+    fontSize: 34,
+    fontWeight: FontWeight.w400,
+    color: Colors.black,
+    letterSpacing: -0.34,
+    height: 1.1,
   );
-  static final successTitle = GoogleFonts.inter(
-    fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.textPrimary,
+  static final subtitle = GoogleFonts.balooBhai2(
+    fontSize: 15,
+    fontWeight: FontWeight.w400,
+    color: const Color(0xFF808080),
+    letterSpacing: -0.15,
   );
-  static final successBody = GoogleFonts.inter(
-    fontSize: 14, color: AppColors.textSecondary, height: 1.5,
+  static final submitButton = GoogleFonts.balooBhai2(
+    fontSize: 19,
+    fontWeight: FontWeight.w500,
+    color: Colors.black,
+    letterSpacing: -0.19,
+  );
+  static final backToLogin = GoogleFonts.balooBhai2(
+    fontSize: 15,
+    fontWeight: FontWeight.w500,
+    color: const Color(0xFF5826A8),
+    letterSpacing: -0.15,
   );
 }
 
-class ForgotPasswordScreen extends StatefulWidget {
+// ── Screen ─────────────────────────────────────────────────────────────────────
+
+class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
 
   @override
-  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
+  ConsumerState<ForgotPasswordScreen> createState() =>
+      _ForgotPasswordScreenState();
 }
 
-class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
+// Regex kiểm tra định dạng email cơ bản.
+final _emailRegex =
+    RegExp(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$');
+
+class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailCtrl = TextEditingController();
   bool _isLoading = false;
-  bool _sent = false;
 
   @override
   void dispose() {
@@ -41,159 +70,295 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
+  // ── Submit ────────────────────────────────────────────────────────────────────
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
-    await Future.delayed(const Duration(seconds: 1)); // simulate API
-    setState(() {
-      _isLoading = false;
-      _sent = true;
-    });
+
+    final email = _emailCtrl.text.trim();
+
+    try {
+      await ref
+          .read(authNotifierProvider.notifier)
+          .forgotPassword(email);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Nếu email tồn tại, mã OTP đã được gửi. Vui lòng kiểm tra hộp thư.',
+          ),
+          backgroundColor: Color(0xFF5826A8),
+        ),
+      );
+      // Chuyển sang màn đặt lại mật khẩu, truyền email qua query param.
+      context.go(
+        '${AppRoutes.authResetPassword}?email=${Uri.encodeComponent(email)}',
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.friendlyMessage),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Có lỗi xảy ra, vui lòng thử lại.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
+
+  // ── Build ────────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      // Keep resizeToAvoidBottomInset true (default) so the system knows to
-      // inset the Scaffold.  The SingleChildScrollView inside _FormView
-      // handles the actual scrolling — this avoids the overflow/compression
-      // jank that occurs when a bare Column is squeezed by the keyboard.
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: _sent ? _SuccessView(email: _emailCtrl.text) : _FormView(
-            formKey: _formKey,
-            emailCtrl: _emailCtrl,
-            isLoading: _isLoading,
-            onSubmit: _submit,
-          ),
+    final card = Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: Color(0xFFD9D9D9),
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(74),
+          topRight: Radius.circular(74),
         ),
       ),
-    );
-  }
-}
-
-class _FormView extends StatelessWidget {
-  final GlobalKey<FormState> formKey;
-  final TextEditingController emailCtrl;
-  final bool isLoading;
-  final VoidCallback onSubmit;
-
-  const _FormView({
-    required this.formKey,
-    required this.emailCtrl,
-    required this.isLoading,
-    required this.onSubmit,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    // SingleChildScrollView prevents the Column from being compressed (causing
-    // overflow errors and relayout jank) when the keyboard opens.  The scroll
-    // view absorbs the inset and lets the content scroll up instead of being
-    // squeezed by Scaffold.resizeToAvoidBottomInset.
-    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(26, 36, 26, 40),
       child: Form(
-        key: formKey,
+        key: _formKey,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 16),
-            IconButton(
-              onPressed: () => context.go(AppRoutes.authLogin),
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-              style: IconButton.styleFrom(
-                backgroundColor: AppColors.surface,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-              ),
-            ),
-            const SizedBox(height: 40),
-
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: const Icon(Icons.lock_reset_rounded,
-                  color: AppColors.primary, size: 32),
-            ),
-            const SizedBox(height: 24),
-
-            Text('Quên mật khẩu?', style: _FPS.heading),
-            const SizedBox(height: 8),
-            Text(
-              'Nhập email để nhận link đặt lại\nmật khẩu của bạn.',
-              style: _FPS.body,
-            ),
-            const SizedBox(height: 36),
-
-            AppTextField(
-              label: 'Email',
-              hint: 'ten@example.com',
-              controller: emailCtrl,
+            // Email field
+            _PillField(
+              hint: 'Email của bạn',
+              controller: _emailCtrl,
               keyboardType: TextInputType.emailAddress,
-              prefixIcon: const Icon(Icons.mail_outline_rounded,
-                  color: AppColors.textHint, size: 20),
+              textInputAction: TextInputAction.done,
               validator: (v) {
-                if (v == null || v.isEmpty) return 'Vui lòng nhập email';
-                if (!v.contains('@')) return 'Email không hợp lệ';
+                if (v == null || v.trim().isEmpty) {
+                  return 'Vui lòng nhập email';
+                }
+                if (!_emailRegex.hasMatch(v.trim())) {
+                  return 'Email không hợp lệ';
+                }
                 return null;
               },
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 20),
 
-            AppButton(
-              label: 'Gửi link đặt lại',
-              onPressed: onSubmit,
-              isLoading: isLoading,
+            // Gửi OTP button
+            _SubmitButton(
+              label: 'Gửi mã OTP',
+              isLoading: _isLoading,
+              onPressed: _submit,
             ),
-            // Bottom padding so the button clears the keyboard when scrolled.
-            const SizedBox(height: 24),
+            const SizedBox(height: 18),
+
+            // Quay lại đăng nhập
+            GestureDetector(
+              onTap: () => context.go(AppRoutes.authLogin),
+              child: Text('Quay lại đăng nhập', style: _FPS.backToLogin),
+            ),
           ],
         ),
       ),
     );
+
+    final topArea = Padding(
+      padding: const EdgeInsets.fromLTRB(26, 14, 26, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          const SizedBox(height: 14),
+          Center(child: Text('Snaf', style: _FPS.appName)),
+          const SizedBox(height: 18),
+          Center(
+            child: Text(
+              'Quên mật khẩu',
+              textAlign: TextAlign.center,
+              style: _FPS.heading,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: Text(
+              'Nhập email đã đăng ký. Chúng tôi sẽ gửi\nmã OTP để đặt lại mật khẩu của bạn.',
+              textAlign: TextAlign.center,
+              style: _FPS.subtitle,
+            ),
+          ),
+          const SizedBox(height: 28),
+        ],
+      ),
+    );
+
+    return Scaffold(
+      // Màu nền kem xanh nhạt theo thiết kế mới.
+      backgroundColor: const Color(0xFFF9FFE3),
+      body: SafeArea(
+        child: _LayoutShell(topArea: topArea, card: card),
+      ),
+    );
   }
 }
 
-class _SuccessView extends StatelessWidget {
-  final String email;
+// ── Layout shell — isolated MediaQuery consumer ───────────────────────────────
 
-  const _SuccessView({required this.email});
+class _LayoutShell extends StatelessWidget {
+  final Widget topArea;
+  final Widget card;
+
+  const _LayoutShell({required this.topArea, required this.card});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          width: 88,
-          height: 88,
-          decoration: BoxDecoration(
-            color: AppColors.successLight,
-            shape: BoxShape.circle,
+    final mq = MediaQuery.of(context);
+    final keyboardOpen = mq.viewInsets.bottom > 0;
+
+    // Bàn phím đóng: layout cố định, KHÔNG cuộn/nảy. Column bị giới hạn bởi
+    // chiều cao SafeArea, card lấp phần còn lại qua Expanded.
+    if (!keyboardOpen) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [topArea, Expanded(child: card)],
+      );
+    }
+
+    // Bàn phím mở: cho cuộn để ô đang nhập không bị bàn phím che.
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [topArea, card],
+      ),
+    );
+  }
+}
+
+// ── Pill-shaped text field ─────────────────────────────────────────────────────
+
+class _PillFieldStyles {
+  static final input = GoogleFonts.balooBhai2(
+    fontSize: 18,
+    fontWeight: FontWeight.w500,
+    color: Colors.black,
+    letterSpacing: -0.18,
+  );
+  static final hint = GoogleFonts.balooBhai2(
+    fontSize: 18,
+    fontWeight: FontWeight.w500,
+    color: const Color(0xFF7A7A7A),
+    letterSpacing: -0.18,
+  );
+  static final errorText = GoogleFonts.balooBhai2(fontSize: 11);
+}
+
+class _PillField extends StatelessWidget {
+  final String hint;
+  final TextEditingController? controller;
+  final String? Function(String?)? validator;
+  final TextInputAction textInputAction;
+  final TextInputType keyboardType;
+
+  const _PillField({
+    required this.hint,
+    this.controller,
+    this.validator,
+    this.textInputAction = TextInputAction.next,
+    this.keyboardType = TextInputType.text,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      controller: controller,
+      validator: validator,
+      textInputAction: textInputAction,
+      keyboardType: keyboardType,
+      style: _PillFieldStyles.input,
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: _PillFieldStyles.hint,
+        filled: true,
+        fillColor: Colors.white,
+        isDense: true,
+        constraints: const BoxConstraints(minHeight: 50),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(53),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(53),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(53),
+          borderSide: const BorderSide(
+            color: Color(0xFF5826A8),
+            width: 1.5,
           ),
-          child: const Icon(Icons.check_circle_outline_rounded,
-              color: AppColors.success, size: 44),
         ),
-        const SizedBox(height: 28),
-        Text('Email đã được gửi!', style: _FPS.successTitle),
-        const SizedBox(height: 12),
-        Text(
-          'Chúng tôi đã gửi link đặt lại mật khẩu đến\n$email',
-          textAlign: TextAlign.center,
-          style: _FPS.successBody,
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(53),
+          borderSide: const BorderSide(color: Colors.red, width: 1),
         ),
-        const SizedBox(height: 40),
-        AppButton(
-          label: 'Quay lại đăng nhập',
-          onPressed: () => context.go(AppRoutes.authLogin),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(53),
+          borderSide: const BorderSide(color: Colors.red, width: 1.5),
         ),
-      ],
+        errorStyle: _PillFieldStyles.errorText,
+      ),
+    );
+  }
+}
+
+// ── Submit button ──────────────────────────────────────────────────────────────
+
+class _SubmitButton extends StatelessWidget {
+  final String label;
+  final bool isLoading;
+  final VoidCallback onPressed;
+
+  const _SubmitButton({
+    required this.label,
+    required this.isLoading,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 50,
+      child: ElevatedButton(
+        onPressed: isLoading ? null : onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: Colors.black,
+          shadowColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(53),
+          ),
+        ),
+        child: isLoading
+            ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Color(0xFF5826A8),
+                ),
+              )
+            : Text(label, style: _FPS.submitButton),
+      ),
     );
   }
 }

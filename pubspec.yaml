@@ -29,6 +29,12 @@ dependencies:
   # Utils
   intl: ^0.19.0
 
+  # App version — supplies currentVersion to /api/v1/app/status
+  package_info_plus: ^8.0.0
+
+  # URL launching — used by update dialog and announcement action URL
+  url_launcher: ^6.3.0
+
   # HTTP client (wired at seam only — real endpoints not active yet)
   dio: ^5.7.0
 
