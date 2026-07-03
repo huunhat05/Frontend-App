@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'token_storage.dart';
 
@@ -41,14 +43,40 @@ class ApiClient {
             },
           ),
         ) {
-    _dio.interceptors.add(_AuthInterceptor(_dio, _tokenStorage));
+    _dio.interceptors.add(
+      _AuthInterceptor(_dio, _tokenStorage, _emitForceLogout),
+    );
   }
 
   final Dio _dio;
   final TokenStorage _tokenStorage;
 
+  // Broadcast so that late/no listeners never throw; a force-logout event
+  // that fires while nothing is subscribed is safely dropped — by the time a
+  // 401-refresh-fail can happen the user is authenticated and AuthNotifier
+  // (which subscribes in build()) is already alive.
+  final StreamController<void> _forceLogoutController =
+      StreamController<void>.broadcast();
+
+  /// Emits an event whenever a token refresh fails (e.g. expired/invalid
+  /// refresh token), i.e. the user has been force-logged-out at the HTTP
+  /// layer. Listened to by [AuthNotifier] to sync app auth state.
+  Stream<void> get onForceLogout => _forceLogoutController.stream;
+
+  void _emitForceLogout() {
+    if (!_forceLogoutController.isClosed) {
+      _forceLogoutController.add(null);
+    }
+  }
+
   /// Exposed for repository implementations.
   Dio get dio => _dio;
+
+  /// Call when the owning scope is disposed (app-lifetime singleton in
+  /// practice, but kept for completeness/testability).
+  void dispose() {
+    _forceLogoutController.close();
+  }
 }
 
 // ── Auth interceptor ──────────────────────────────────────────────────────────
@@ -58,10 +86,11 @@ class ApiClient {
 //    If refresh fails → clear tokens and reject with the original error.
 
 class _AuthInterceptor extends Interceptor {
-  _AuthInterceptor(this._dio, this._storage);
+  _AuthInterceptor(this._dio, this._storage, this._onRefreshFailed);
 
   final Dio _dio;
   final TokenStorage _storage;
+  final void Function() _onRefreshFailed;
   bool _isRefreshing = false;
 
   @override
@@ -107,8 +136,11 @@ class _AuthInterceptor extends Interceptor {
         _isRefreshing = false;
       }
 
-      // Refresh failed: clear tokens so the user is logged out.
+      // Refresh failed: clear tokens and notify listeners (AuthNotifier) so
+      // the app-wide auth state — and go_router's redirect — reflect the
+      // logout immediately instead of leaving stale AsyncData(true) around.
       await _storage.clear();
+      _onRefreshFailed();
     }
 
     handler.next(err);

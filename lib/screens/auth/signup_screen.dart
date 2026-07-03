@@ -55,12 +55,15 @@ final _emailRegexSS = RegExp(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}
 
 class _SignupScreenState extends ConsumerState<SignupScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _lastNameCtrl = TextEditingController();
-  final _firstNameCtrl = TextEditingController();
+  final _fullNameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
+  DateTime? _dob;
+  String? _gender; // 'MALE' | 'FEMALE' | 'OTHER'
+  bool _dobTouched = false;
+  bool _genderTouched = false;
 
   // Figma-hosted asset (expires 7 days — replace with assets/images/welcome_logo.png)
   static const _logoUrl =
@@ -68,20 +71,60 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   @override
   void dispose() {
-    _lastNameCtrl.dispose();
-    _firstNameCtrl.dispose();
+    _fullNameCtrl.dispose();
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
     super.dispose();
   }
 
+  String? get _dobError {
+    if (_dob == null) return 'Vui lòng chọn ngày sinh';
+    if (!_dob!.isBefore(DateTime.now())) return 'Ngày sinh phải ở quá khứ';
+    return null;
+  }
+
+  String? get _genderError =>
+      _gender == null ? 'Vui lòng chọn giới tính' : null;
+
+  Future<void> _pickDob() async {
+    final now = DateTime.now();
+    final initial = _dob ?? DateTime(now.year - 18, now.month, now.day);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(1900),
+      lastDate: now,
+      helpText: 'Chọn ngày sinh',
+    );
+    if (picked != null) {
+      setState(() {
+        _dob = picked;
+        _dobTouched = true;
+      });
+    }
+  }
+
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _dobTouched = true;
+      _genderTouched = true;
+    });
+    final formValid = _formKey.currentState!.validate();
+    if (!formValid || _dobError != null || _genderError != null) return;
     setState(() => _isLoading = true);
     try {
-      await ref
-          .read(authNotifierProvider.notifier)
-          .register(_emailCtrl.text.trim(), _passwordCtrl.text);
+      final dobStr =
+          '${_dob!.year.toString().padLeft(4, '0')}-'
+          '${_dob!.month.toString().padLeft(2, '0')}-'
+          '${_dob!.day.toString().padLeft(2, '0')}';
+
+      await ref.read(authNotifierProvider.notifier).register(
+            _emailCtrl.text.trim(),
+            _passwordCtrl.text,
+            fullName: _fullNameCtrl.text.trim(),
+            dob: dobStr,
+            gender: _gender,
+          );
 
       if (!mounted) return;
       final email = _emailCtrl.text.trim();
@@ -144,29 +187,38 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         key: _formKey,
         child: Column(
           children: [
-            // Họ
+            // Họ và tên
             _PillField(
-              hint: 'Họ',
-              controller: _lastNameCtrl,
+              hint: 'Họ và tên',
+              controller: _fullNameCtrl,
               textInputAction: TextInputAction.next,
               validator: (v) => (v?.trim().isEmpty ?? true)
-                  ? 'Vui lòng nhập họ'
+                  ? 'Vui lòng nhập họ và tên'
                   : null,
             ),
             const SizedBox(height: 12),
 
-            // Tên
-            _PillField(
-              hint: 'Tên',
-              controller: _firstNameCtrl,
-              textInputAction: TextInputAction.next,
-              validator: (v) => (v?.trim().isEmpty ?? true)
-                  ? 'Vui lòng nhập tên'
-                  : null,
+            // Ngày sinh
+            _DatePillField(
+              hint: 'Ngày sinh',
+              date: _dob,
+              onTap: _pickDob,
+              errorText: _dobTouched ? _dobError : null,
             ),
             const SizedBox(height: 12),
 
-            // Email (sent to backend for register; Họ/Tên are UI-only)
+            // Giới tính
+            _GenderSelector(
+              value: _gender,
+              onChanged: (g) => setState(() {
+                _gender = g;
+                _genderTouched = true;
+              }),
+              errorText: _genderTouched ? _genderError : null,
+            ),
+            const SizedBox(height: 12),
+
+            // Email (sent to backend for register)
             _PillField(
               hint: 'Email',
               controller: _emailCtrl,
@@ -471,6 +523,161 @@ class _PillField extends StatelessWidget {
           errorStyle: _PillFieldStyles.errorText,
         ),
       ),
+    );
+  }
+}
+
+// ── Pill-shaped read-only date picker field ───────────────────────────────────
+
+class _DatePillField extends StatelessWidget {
+  final String hint;
+  final DateTime? date;
+  final VoidCallback onTap;
+  final String? errorText;
+
+  const _DatePillField({
+    required this.hint,
+    required this.date,
+    required this.onTap,
+    this.errorText,
+  });
+
+  String get _formatted {
+    final d = date!;
+    return '${d.day.toString().padLeft(2, '0')}/'
+        '${d.month.toString().padLeft(2, '0')}/'
+        '${d.year.toString().padLeft(4, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasError = errorText != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(53),
+          onTap: onTap,
+          child: Container(
+            height: 50,
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(53),
+              border: Border.all(
+                color: hasError
+                    ? Colors.red
+                    : Colors.transparent,
+                width: hasError ? 1 : 0,
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    date == null ? hint : _formatted,
+                    style: date == null
+                        ? _PillFieldStyles.hint
+                        : _PillFieldStyles.input,
+                  ),
+                ),
+                const Icon(
+                  Icons.calendar_today_outlined,
+                  color: Color(0xFF7A7A7A),
+                  size: 20,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (hasError)
+          Padding(
+            padding: const EdgeInsets.only(left: 22, top: 4),
+            child: Text(
+              errorText!,
+              style: _PillFieldStyles.errorText.copyWith(color: Colors.red),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+// ── Gender selector (pill chips: Nam / Nữ / Khác) ─────────────────────────────
+
+class _GenderSelector extends StatelessWidget {
+  final String? value;
+  final ValueChanged<String> onChanged;
+  final String? errorText;
+
+  const _GenderSelector({
+    required this.value,
+    required this.onChanged,
+    this.errorText,
+  });
+
+  static const _options = [
+    ('MALE', 'Nam'),
+    ('FEMALE', 'Nữ'),
+    ('OTHER', 'Khác'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final hasError = errorText != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(53),
+            border: Border.all(
+              color: hasError ? Colors.red : Colors.transparent,
+              width: hasError ? 1 : 0,
+            ),
+          ),
+          padding: const EdgeInsets.all(4),
+          child: Row(
+            children: _options.map((opt) {
+              final (code, label) = opt;
+              final selected = value == code;
+              return Expanded(
+                child: GestureDetector(
+                  onTap: () => onChanged(code),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    height: 42,
+                    alignment: Alignment.center,
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? const Color(0xFF5826A8)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(53),
+                    ),
+                    child: Text(
+                      label,
+                      style: _PillFieldStyles.input.copyWith(
+                        fontSize: 15,
+                        color: selected ? Colors.white : Colors.black,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        if (hasError)
+          Padding(
+            padding: const EdgeInsets.only(left: 22, top: 4),
+            child: Text(
+              errorText!,
+              style: _PillFieldStyles.errorText.copyWith(color: Colors.red),
+            ),
+          ),
+      ],
     );
   }
 }

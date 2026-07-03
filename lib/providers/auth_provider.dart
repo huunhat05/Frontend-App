@@ -43,6 +43,17 @@ class AuthNotifier extends _$AuthNotifier {
   @override
   Future<bool> build() async {
     final repo = ref.read(authRepositoryProvider);
+    final apiClient = ref.read(apiClientProvider);
+
+    // Bridge: khi ApiClient/interceptor xác định refresh token thất bại
+    // (401 → refresh fail), nó phát sự kiện forceLogout. Lắng nghe ở đây để
+    // đồng bộ auth state — mà go_router redirect dựa vào — thay vì để state
+    // treo ở AsyncData(true) trong khi token đã bị xoá.
+    final subscription = apiClient.onForceLogout.listen((_) {
+      state = const AsyncData(false);
+    });
+    ref.onDispose(subscription.cancel);
+
     return repo.isAuthenticated();
   }
 
@@ -50,9 +61,21 @@ class AuthNotifier extends _$AuthNotifier {
   // Không thay đổi state — sau register user cần verify OTP trước khi login.
   // Ném ApiException để screen bắt và hiển thị lỗi.
 
-  Future<void> register(String email, String password) async {
+  Future<void> register(
+    String email,
+    String password, {
+    String? fullName,
+    String? dob,
+    String? gender,
+  }) async {
     final repo = ref.read(authRepositoryProvider);
-    await repo.register(email, password);
+    await repo.register(
+      email,
+      password,
+      fullName: fullName,
+      dob: dob,
+      gender: gender,
+    );
   }
 
   // ── verifyOtp ────────────────────────────────────────────────────────────────

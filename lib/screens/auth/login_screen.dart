@@ -129,7 +129,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final card = Container(
       width: double.infinity,
       decoration: const BoxDecoration(
-        color: Color(0xFFD9D9D9),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: [0.31, 1.0],
+          colors: [Color(0xFFE8D0F2), Color(0xFFD7FDFE)],
+        ),
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(74),
           topRight: Radius.circular(74),

@@ -12,7 +12,17 @@ abstract interface class AuthRepository {
 
   /// Registers a new account. Throws [ApiException] on failure.
   /// On success the backend sends an OTP to [email].
-  Future<void> register(String email, String password);
+  ///
+  /// [fullName], [dob] (format `yyyy-MM-dd`) and [gender]
+  /// (`MALE`|`FEMALE`|`OTHER`) are optional at the backend level, but this
+  /// client only omits them from the request body when null.
+  Future<void> register(
+    String email,
+    String password, {
+    String? fullName,
+    String? dob,
+    String? gender,
+  });
 
   /// Verifies the OTP code sent to [email]. Throws [ApiException] on failure.
   Future<void> verifyOtp(String email, String otp);
@@ -52,12 +62,20 @@ class DioAuthRepository implements AuthRepository {
   // ── register ─────────────────────────────────────────────────────────────────
 
   @override
-  Future<void> register(String email, String password) async {
+  Future<void> register(
+    String email,
+    String password, {
+    String? fullName,
+    String? dob,
+    String? gender,
+  }) async {
     try {
-      await _dio.post(
-        '/auth/register',
-        data: {'email': email, 'password': password},
-      );
+      final data = <String, dynamic>{'email': email, 'password': password};
+      if (fullName != null) data['fullName'] = fullName;
+      if (dob != null) data['dob'] = dob;
+      if (gender != null) data['gender'] = gender;
+
+      await _dio.post('/auth/register', data: data);
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);
     }
