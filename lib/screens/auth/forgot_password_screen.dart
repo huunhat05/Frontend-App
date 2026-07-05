@@ -138,40 +138,55 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       padding: const EdgeInsets.fromLTRB(26, 36, 26, 40),
       child: Form(
         key: _formKey,
-        child: Column(
-          children: [
-            // Email field
-            _PillField(
-              hint: 'Email của bạn',
-              controller: _emailCtrl,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.done,
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) {
-                  return 'Vui lòng nhập email';
-                }
-                if (!_emailRegex.hasMatch(v.trim())) {
-                  return 'Email không hợp lệ';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 20),
+        // Bọc trong SingleChildScrollView: nếu nội dung card cao hơn không
+        // gian còn lại (Expanded phía trên), Column KHÔNG được phép cuộn sẽ
+        // bị RenderFlex overflow và đẩy "Quay lại đăng nhập" ra ngoài vùng
+        // hiển thị/chạm được trên màn hình nhỏ — khiến nút trông như "bấm
+        // không ăn". Cho phép cuộn ở đây đảm bảo mọi phần tử luôn có thể kéo
+        // tới và bấm được.
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              // Email field
+              _PillField(
+                hint: 'Email của bạn',
+                controller: _emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.done,
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) {
+                    return 'Vui lòng nhập email';
+                  }
+                  if (!_emailRegex.hasMatch(v.trim())) {
+                    return 'Email không hợp lệ';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 20),
 
-            // Gửi OTP button
-            _SubmitButton(
-              label: 'Gửi mã OTP',
-              isLoading: _isLoading,
-              onPressed: _submit,
-            ),
-            const SizedBox(height: 18),
+              // Gửi OTP button
+              _SubmitButton(
+                label: 'Gửi mã OTP',
+                isLoading: _isLoading,
+                onPressed: _submit,
+              ),
+              const SizedBox(height: 18),
 
-            // Quay lại đăng nhập
-            GestureDetector(
-              onTap: () => context.go(AppRoutes.authLogin),
-              child: Text('Quay lại đăng nhập', style: _FPS.backToLogin),
-            ),
-          ],
+              // Quay lại đăng nhập
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => context.go(AppRoutes.authLogin),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Text('Quay lại đăng nhập', style: _FPS.backToLogin),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -224,24 +239,13 @@ class _LayoutShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mq = MediaQuery.of(context);
-    final keyboardOpen = mq.viewInsets.bottom > 0;
-
-    // Bàn phím đóng: layout cố định, KHÔNG cuộn/nảy. Column bị giới hạn bởi
-    // chiều cao SafeArea, card lấp phần còn lại qua Expanded.
-    if (!keyboardOpen) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [topArea, Expanded(child: card)],
-      );
-    }
-
-    // Bàn phím mở: cho cuộn để ô đang nhập không bị bàn phím che.
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [topArea, card],
-      ),
+    // topArea chiếm chiều cao tự nhiên, card lấp phần còn lại qua Expanded.
+    // Cuộn (khi cần) đã được xử lý BÊN TRONG card — xem SingleChildScrollView
+    // bọc Form's Column ở trên — nên layout ở đây luôn có thể giữ nguyên bất
+    // kể bàn phím đóng/mở hay nội dung dài ngắn thế nào.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [topArea, Expanded(child: card)],
     );
   }
 }

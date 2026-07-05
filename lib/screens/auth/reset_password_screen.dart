@@ -234,128 +234,144 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       padding: const EdgeInsets.fromLTRB(26, 36, 26, 40),
       child: Form(
         key: _formKey,
-        child: Column(
-          children: [
-            // Hiển thị email đích (chỉ đọc) — như verify_otp_screen
-            Text(
-              widget.email,
-              style: _RPS.emailLabel,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
+        // Bọc trong SingleChildScrollView: đây là màn có NHIỀU trường nhất
+        // (OTP + mật khẩu mới + xác nhận + gợi ý + nút + resend + back-login)
+        // nên rất dễ vượt quá không gian còn lại (Expanded phía trên) trên
+        // màn hình nhỏ. Nếu Column không được phép cuộn, nó sẽ bị RenderFlex
+        // overflow và đẩy "Quay lại đăng nhập" ra ngoài vùng hiển thị/chạm
+        // được — khiến nút trông như "bấm không ăn" dù chữ vẫn render. Cho
+        // phép cuộn ở đây đảm bảo mọi phần tử luôn có thể kéo tới và bấm được.
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              // Hiển thị email đích (chỉ đọc) — như verify_otp_screen
+              Text(
+                widget.email,
+                style: _RPS.emailLabel,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
 
-            // Mã OTP
-            _PillField(
-              hint: 'Nhập mã OTP',
-              controller: _otpCtrl,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(10),
-              ],
-              textInputAction: TextInputAction.next,
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) {
-                  return 'Vui lòng nhập mã OTP';
-                }
-                if (v.trim().length < 4) {
-                  return 'Mã OTP không hợp lệ';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 12),
+              // Mã OTP
+              _PillField(
+                hint: 'Nhập mã OTP',
+                controller: _otpCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(10),
+                ],
+                textInputAction: TextInputAction.next,
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) {
+                    return 'Vui lòng nhập mã OTP';
+                  }
+                  if (v.trim().length < 4) {
+                    return 'Mã OTP không hợp lệ';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
 
-            // Mật khẩu mới
-            _PillField(
-              hint: 'Mật khẩu mới',
-              controller: _passwordCtrl,
-              obscureText: _obscurePassword,
-              textInputAction: TextInputAction.next,
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _obscurePassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                  color: const Color(0xFF7A7A7A),
-                  size: 22,
+              // Mật khẩu mới
+              _PillField(
+                hint: 'Mật khẩu mới',
+                controller: _passwordCtrl,
+                obscureText: _obscurePassword,
+                textInputAction: TextInputAction.next,
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    color: const Color(0xFF7A7A7A),
+                    size: 22,
+                  ),
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
                 ),
-                onPressed: () =>
-                    setState(() => _obscurePassword = !_obscurePassword),
+                validator: (v) {
+                  if (v == null || v.isEmpty) {
+                    return 'Vui lòng nhập mật khẩu mới';
+                  }
+                  if (v.length < 8 || v.length > 64) {
+                    return 'Mật khẩu phải từ 8 đến 64 ký tự';
+                  }
+                  if (!_passwordRegex.hasMatch(v)) {
+                    return 'Mật khẩu cần có chữ hoa, chữ thường và chữ số';
+                  }
+                  return null;
+                },
               ),
-              validator: (v) {
-                if (v == null || v.isEmpty) {
-                  return 'Vui lòng nhập mật khẩu mới';
-                }
-                if (v.length < 8 || v.length > 64) {
-                  return 'Mật khẩu phải từ 8 đến 64 ký tự';
-                }
-                if (!_passwordRegex.hasMatch(v)) {
-                  return 'Mật khẩu cần có chữ hoa, chữ thường và chữ số';
-                }
-                return null;
-              },
-            ),
-            // Gợi ý quy tắc mật khẩu
-            Padding(
-              padding: const EdgeInsets.only(left: 10, top: 4),
-              child: Text(
-                '8–64 ký tự, gồm chữ hoa, chữ thường và ít nhất 1 chữ số.',
-                style: _RPS.passwordHint,
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Xác nhận mật khẩu
-            _PillField(
-              hint: 'Xác nhận mật khẩu',
-              controller: _confirmCtrl,
-              obscureText: _obscureConfirm,
-              textInputAction: TextInputAction.done,
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _obscureConfirm
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                  color: const Color(0xFF7A7A7A),
-                  size: 22,
+              // Gợi ý quy tắc mật khẩu
+              Padding(
+                padding: const EdgeInsets.only(left: 10, top: 4),
+                child: Text(
+                  '8–64 ký tự, gồm chữ hoa, chữ thường và ít nhất 1 chữ số.',
+                  style: _RPS.passwordHint,
                 ),
-                onPressed: () =>
-                    setState(() => _obscureConfirm = !_obscureConfirm),
               ),
-              validator: (v) {
-                if (v == null || v.isEmpty) {
-                  return 'Vui lòng xác nhận mật khẩu';
-                }
-                if (v != _passwordCtrl.text) {
-                  return 'Mật khẩu xác nhận không khớp';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 20),
+              const SizedBox(height: 12),
 
-            // Đặt lại mật khẩu button
-            _SubmitButton(
-              isLoading: _isSubmitting,
-              onPressed: _submit,
-            ),
-            const SizedBox(height: 18),
+              // Xác nhận mật khẩu
+              _PillField(
+                hint: 'Xác nhận mật khẩu',
+                controller: _confirmCtrl,
+                obscureText: _obscureConfirm,
+                textInputAction: TextInputAction.done,
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _obscureConfirm
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    color: const Color(0xFF7A7A7A),
+                    size: 22,
+                  ),
+                  onPressed: () =>
+                      setState(() => _obscureConfirm = !_obscureConfirm),
+                ),
+                validator: (v) {
+                  if (v == null || v.isEmpty) {
+                    return 'Vui lòng xác nhận mật khẩu';
+                  }
+                  if (v != _passwordCtrl.text) {
+                    return 'Mật khẩu xác nhận không khớp';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 20),
 
-            // Gửi lại mã OTP với cooldown
-            _ResendRow(
-              isLoading: _isResending,
-              cooldownRemaining: _cooldownRemaining,
-              onResend: _resend,
-            ),
-            const SizedBox(height: 18),
+              // Đặt lại mật khẩu button
+              _SubmitButton(
+                isLoading: _isSubmitting,
+                onPressed: _submit,
+              ),
+              const SizedBox(height: 18),
 
-            // Quay lại đăng nhập
-            GestureDetector(
-              onTap: () => context.go(AppRoutes.authLogin),
-              child: Text('Quay lại đăng nhập', style: _RPS.backToLogin),
-            ),
-          ],
+              // Gửi lại mã OTP với cooldown
+              _ResendRow(
+                isLoading: _isResending,
+                cooldownRemaining: _cooldownRemaining,
+                onResend: _resend,
+              ),
+              const SizedBox(height: 18),
+
+              // Quay lại đăng nhập
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => context.go(AppRoutes.authLogin),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Text('Quay lại đăng nhập', style: _RPS.backToLogin),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -408,24 +424,13 @@ class _LayoutShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mq = MediaQuery.of(context);
-    final keyboardOpen = mq.viewInsets.bottom > 0;
-
-    // Bàn phím đóng: layout cố định, KHÔNG cuộn/nảy. Column bị giới hạn bởi
-    // chiều cao SafeArea, card lấp phần còn lại qua Expanded.
-    if (!keyboardOpen) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [topArea, Expanded(child: card)],
-      );
-    }
-
-    // Bàn phím mở: cho cuộn để ô đang nhập không bị bàn phím che.
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [topArea, card],
-      ),
+    // topArea chiếm chiều cao tự nhiên, card lấp phần còn lại qua Expanded.
+    // Cuộn (khi cần) đã được xử lý BÊN TRONG card — xem SingleChildScrollView
+    // bọc Form's Column ở trên — nên layout ở đây luôn có thể giữ nguyên bất
+    // kể bàn phím đóng/mở hay nội dung dài ngắn thế nào.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [topArea, Expanded(child: card)],
     );
   }
 }
@@ -581,10 +586,14 @@ class _ResendRow extends StatelessWidget {
             : 'Gửi lại mã';
 
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: disabled ? null : onResend,
-      child: Text(
-        label,
-        style: disabled ? _RPS.resendDisabled : _RPS.resendNormal,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Text(
+          label,
+          style: disabled ? _RPS.resendDisabled : _RPS.resendNormal,
+        ),
       ),
     );
   }
