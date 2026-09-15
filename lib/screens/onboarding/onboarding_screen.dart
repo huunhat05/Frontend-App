@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../providers/onboarding_provider.dart';
+import '../../widgets/neu/neu.dart';
 
 // Static TextStyle cache — same rationale as login_screen.dart.
 class _OS {
@@ -23,12 +24,12 @@ class _OS {
     color: Colors.black87, letterSpacing: -0.14, height: 1.5,
   );
   static final navPillGradient = GoogleFonts.balooBhai2(
-    fontSize: 15, fontWeight: FontWeight.w400,
+    fontSize: 15, fontWeight: FontWeight.w700,
     color: Colors.black, letterSpacing: -0.15,
   );
   static final navPillPlain = GoogleFonts.balooBhai2(
-    fontSize: 15, fontWeight: FontWeight.w400,
-    color: Colors.white, letterSpacing: -0.15,
+    fontSize: 15, fontWeight: FontWeight.w600,
+    color: const Color(0xFF5A5A5A), letterSpacing: -0.15,
   );
 }
 
@@ -430,7 +431,9 @@ class _BottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(40, 0, 40, 36),
+      // Lề ngang 40 → 28 để 2 pill neu (122) không chật ở 360w;
+      // bottom 36 → 32 vì pill đã chừa 4px lớp đáy.
+      padding: const EdgeInsets.fromLTRB(28, 0, 28, 32),
       child: Column(
         children: [
           // Dot indicators
@@ -499,46 +502,42 @@ class _NavPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textStyle = isGradient ? _OS.navPillGradient : _OS.navPillPlain;
+    final fg = isGradient ? Colors.black : const Color(0xFF5A5A5A);
 
-    Widget content = Row(
+    final content = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (showBackArrow) ...[
-          Icon(Icons.arrow_back_ios_new_rounded,
-              size: 13, color: Colors.white),
+          Icon(Icons.arrow_back_ios_new_rounded, size: 13, color: fg),
           const SizedBox(width: 4),
         ],
-        Text(label, style: textStyle),
+        Flexible(
+          child: Text(
+            label,
+            style: textStyle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
         if (showNextArrow) ...[
           const SizedBox(width: 4),
-          Icon(Icons.arrow_forward_ios_rounded,
-              size: 13,
-              color: isGradient ? Colors.black : Colors.white),
+          Icon(Icons.arrow_forward_ios_rounded, size: 13, color: fg),
         ],
       ],
     );
 
-    final decoration = isGradient
-        ? BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFE6D3F4), Color(0xFFCEE5FA)],
-            ),
-            borderRadius: BorderRadius.circular(28),
-          )
-        : BoxDecoration(
-            color: const Color(0xFF9F9F9F),
-            borderRadius: BorderRadius.circular(28),
-          );
-
-    return GestureDetector(
-      onTap: onPressed,
-      child: Container(
-        width: 108,
-        height: 38,
-        decoration: decoration,
-        alignment: Alignment.center,
-        child: content,
-      ),
+    // Neu pill: gradient (giữ tone E6D3F4→CEE5FA) cho nút chính,
+    // trắng neu chữ xám cho nút phụ. Nút < 48 → depth M (4).
+    return NeuButton(
+      onPressed: onPressed,
+      width: 122,
+      height: 42,
+      depth: NeuDepth.m,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      // Lệch spec (mainWhite → authWhite): trên nền trắng, lớp đáy EAE4F5
+      // của mainWhite gần như vô hình → nút trông phẳng.
+      tone: isGradient ? NeuTones.onboardingCta : NeuTones.authWhite,
+      child: content,
     );
   }
 }

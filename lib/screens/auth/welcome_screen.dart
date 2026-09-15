@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../navigation/navigation_types.dart';
+import '../../widgets/neu/neu.dart';
 
 // Static TextStyle cache — same rationale as login_screen.dart.
 class _WS {
@@ -15,7 +16,7 @@ class _WS {
     color: Colors.black, letterSpacing: -0.17, height: 1.55,
   );
   static final ctaButton = GoogleFonts.balooBhai2(
-    fontSize: 20, fontWeight: FontWeight.w400,
+    fontSize: 20, fontWeight: FontWeight.w700,
     color: Colors.black, letterSpacing: -0.21,
   );
 }
@@ -89,7 +90,8 @@ class WelcomeScreen extends StatelessWidget {
 
                 // ── Bottom card area ──────────────────────────────────
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(28, 0, 28, 44),
+                  // Bottom 44 → 38: CTA đã tự chừa 6px cho lớp đáy neu.
+                  padding: const EdgeInsets.fromLTRB(28, 0, 28, 38),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -127,29 +129,14 @@ class _GradientCta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 50,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            // lavender → baby-blue  (matches Figma)
-            colors: [Color(0xFFEACFF2), Color(0xFFCBE8FB)],
-          ),
-          borderRadius: BorderRadius.circular(58),
-        ),
-        child: ElevatedButton(
-          onPressed: onPressed,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.transparent,
-            shadowColor: Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(58),
-            ),
-          ),
-          child: Text('Bắt đầu', style: _WS.ctaButton),
-        ),
-      ),
+    // Neu CTA: giữ gradient lavender → baby-blue (Figma), thêm lớp đáy +
+    // glow cùng tông, nhấn = lún.
+    return NeuButton(
+      onPressed: onPressed,
+      tone: NeuTones.welcomeCta,
+      height: neuCompact(context) ? 50 : 54,
+      spinnerColor: Colors.black,
+      child: Text('Bắt đầu', style: _WS.ctaButton),
     );
   }
 }

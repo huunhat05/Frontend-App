@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../data/models/post.dart';
+import '../../widgets/neu/neu.dart';
 
 // ─── Cached text styles ───────────────────────────────────────────────────────
 // Hoisted to static fields so GoogleFonts is resolved once per process, not
@@ -48,12 +49,6 @@ class _HS {
 
 // ─── Color constants ──────────────────────────────────────────────────────────
 
-const _pillGradient = LinearGradient(
-  begin: Alignment.topCenter,
-  end: Alignment.bottomCenter,
-  colors: [Color(0xFFDEC3EC), Color(0xFFCAE7FC)],
-);
-
 const _storyRingGradient = SweepGradient(
   startAngle: 0,
   endAngle: 6.28,
@@ -93,15 +88,20 @@ class HomeScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
             sliver: SliverList(
               delegate: SliverChildBuilderDelegate(
+                // NeuCard tự chừa 6px lớp đáy → 10 + 6 ≈ gap cũ.
+                // RepaintBoundary: cô lập raster từng card (gradient + bóng).
                 (_, i) => Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: _PostCard(post: _mockPosts[i]),
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: RepaintBoundary(
+                    child: _PostCard(post: _mockPosts[i]),
+                  ),
                 ),
                 childCount: _mockPosts.length,
               ),
             ),
           ),
-          const SliverPadding(padding: EdgeInsets.only(bottom: 110)),
+          // +6 cho độ dày neu của thanh nav.
+          const SliverPadding(padding: EdgeInsets.only(bottom: 116)),
         ],
       ),
     );
@@ -181,24 +181,14 @@ class _MenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => HapticFeedback.lightImpact(),
-      child: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: const Color(0xFFF0EAF8),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFFCBB0E8).withValues(alpha: 0.4),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: const Icon(Icons.menu_rounded, size: 20, color: Color(0xFF5C3E7E)),
-      ),
+    // Neu icon button pastel.
+    return NeuIconButton(
+      icon: Icons.menu_rounded,
+      size: 42,
+      iconSize: 20,
+      iconColor: const Color(0xFF5C3E7E),
+      tone: NeuTones.pastelPill,
+      onPressed: () => HapticFeedback.lightImpact(),
     );
   }
 }
@@ -216,21 +206,14 @@ class _GradientPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // Neu chip pastel (không bấm được — giữ như bản gốc).
+    return NeuChip(
+      tone: NeuTones.pastelPill,
       width: width,
       height: height,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(34),
-        gradient: _pillGradient,
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF9EAEF8).withValues(alpha: 0.3),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Center(child: child),
+      radius: height / 2,
+      padding: EdgeInsets.zero,
+      child: child,
     );
   }
 }
@@ -274,54 +257,42 @@ class _AddStory extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () => HapticFeedback.lightImpact(),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Stack(
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: _pillGradient,
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF9EAEF8).withValues(alpha: 0.35),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+      child: Center(
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            // Nút tạo story — neu icon button 60 pastel.
+            NeuIconButton(
+              icon: Icons.person_rounded,
+              size: 60,
+              iconSize: 28,
+              iconColor: const Color(0xFF7B5EA7),
+              tone: NeuTones.pastelPill,
+              onPressed: () => HapticFeedback.lightImpact(),
+            ),
+            // Badge "+" — khối neu mauve, lớp đáy S.
+            Positioned(
+              right: -2,
+              bottom: 2,
+              child: IgnorePointer(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: NeuDepth.s),
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: neuDeco(
+                      NeuTones.mauve,
+                      r: 11,
+                      d: NeuDepth.s,
+                      glow: false,
                     ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.person_rounded,
-                  size: 28,
-                  color: Color(0xFF7B5EA7),
-                ),
-              ),
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  width: 20,
-                  height: 20,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Color(0xFF7B5EA7),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Color(0x30000000),
-                        blurRadius: 4,
-                        offset: Offset(0, 1),
-                      ),
-                    ],
+                    child: const Icon(Icons.add, size: 14, color: Colors.white),
                   ),
-                  child: const Icon(Icons.add, size: 14, color: Colors.white),
                 ),
               ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -578,19 +549,12 @@ class _PostCardState extends State<_PostCard>
   Widget build(BuildContext context) {
     final post = widget.post;
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: post.cardGradient,
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF9EAEF8).withValues(alpha: 0.2),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.hardEdge,
+    // Neu card r28: giữ gradient gốc của post; lớp đáy/glow tone pastel
+    // (lệch spec mainWhite → pastelPill: lớp đáy trắng quá nhạt dưới card
+    // nhiều màu). Không clip — nội dung đã có padding trong, không chạm mép.
+    return NeuCard(
+      tone: NeuTones.pastelPill,
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -604,7 +568,6 @@ class _PostCardState extends State<_PostCard>
                   height: 36,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: _pillGradient,
                     boxShadow: [
                       BoxShadow(
                         color: const Color(0xFF9EAEF8).withValues(alpha: 0.3),
@@ -877,7 +840,6 @@ class _HowToCookPill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
-          gradient: _pillGradient,
           boxShadow: [
             BoxShadow(
               color: const Color(0xFF9EAEF8).withValues(alpha: 0.3),

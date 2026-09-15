@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../data/models/api_response.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/neu/neu.dart';
 
 // ── Static TextStyle cache ─────────────────────────────────────────────────────
 class _OS {
@@ -40,8 +41,8 @@ class _OS {
   );
   static final submitButton = GoogleFonts.balooBhai2(
     fontSize: 19,
-    fontWeight: FontWeight.w500,
-    color: Colors.black,
+    fontWeight: FontWeight.w700,
+    color: Colors.white,
     letterSpacing: -0.19,
   );
   static final resendNormal = GoogleFonts.balooBhai2(
@@ -193,21 +194,17 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final compact = neuCompact(context);
     final card = Container(
       width: double.infinity,
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: [0.31, 1.0],
-          colors: [Color(0xFFE8D0F2), Color(0xFFD7FDFE)],
-        ),
+        color: NeuColors.authSheetBg,
         borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(74),
-          topRight: Radius.circular(74),
+          topLeft: Radius.circular(NeuRadius.authSheet),
+          topRight: Radius.circular(NeuRadius.authSheet),
         ),
+        boxShadow: NeuShadows.authSheet,
       ),
-      padding: const EdgeInsets.fromLTRB(26, 36, 26, 40),
       child: Form(
         key: _formKey,
         // Bọc trong SingleChildScrollView: nếu nội dung card (email + OTP +
@@ -216,7 +213,12 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
         // và đẩy "Quay lại đăng nhập" ra ngoài vùng hiển thị/chạm được trên
         // các màn hình nhỏ — khiến nút trông như "bấm không ăn". Cho phép
         // cuộn ở đây đảm bảo mọi phần tử luôn có thể kéo tới và bấm được.
+        //
+        // Padding đặt BÊN TRONG scroll view (không phải trên Container) để
+        // vùng clip của viewport rộng bằng cả card → glow/lớp đáy neu của
+        // nút & input không bị cắt ở mép.
         child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(26, compact ? 24 : 36, 26, 34),
           child: Column(
             children: [
               // Email label
@@ -230,6 +232,7 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
               // OTP field
               _PillField(
                 hint: 'Nhập mã OTP',
+                height: compact ? 48 : 52,
                 controller: _otpCtrl,
                 keyboardType: TextInputType.number,
                 inputFormatters: [
@@ -247,14 +250,15 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
                   return null;
                 },
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 22),
 
               // Xác thực button
               _SubmitButton(
                 isLoading: _isVerifying,
                 onPressed: _submit,
+                compact: compact,
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
 
               // Gửi lại mã
               _ResendRow(
@@ -365,6 +369,7 @@ class _PillField extends StatelessWidget {
   final TextInputAction textInputAction;
   final TextInputType keyboardType;
   final List<TextInputFormatter>? inputFormatters;
+  final double height;
 
   const _PillField({
     required this.hint,
@@ -373,52 +378,22 @@ class _PillField extends StatelessWidget {
     this.textInputAction = TextInputAction.next,
     this.keyboardType = TextInputType.text,
     this.inputFormatters,
+    this.height = 52,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 50,
-      child: TextFormField(
-        controller: controller,
-        validator: validator,
-        textInputAction: textInputAction,
-        keyboardType: keyboardType,
-        inputFormatters: inputFormatters,
-        style: _PillFieldStyles.input,
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: _PillFieldStyles.hint,
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(53),
-            borderSide: BorderSide.none,
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(53),
-            borderSide: BorderSide.none,
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(53),
-            borderSide: const BorderSide(
-              color: Color(0xFF5826A8),
-              width: 1.5,
-            ),
-          ),
-          errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(53),
-            borderSide: const BorderSide(color: Colors.red, width: 1),
-          ),
-          focusedErrorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(53),
-            borderSide: const BorderSide(color: Colors.red, width: 1.5),
-          ),
-          errorStyle: _PillFieldStyles.errorText,
-        ),
-      ),
+    return NeuTextField(
+      hint: hint,
+      height: height,
+      controller: controller,
+      validator: validator,
+      textInputAction: textInputAction,
+      keyboardType: keyboardType,
+      inputFormatters: inputFormatters,
+      style: _PillFieldStyles.input,
+      hintStyle: _PillFieldStyles.hint,
+      errorStyle: _PillFieldStyles.errorText,
     );
   }
 }
@@ -428,35 +403,24 @@ class _PillField extends StatelessWidget {
 class _SubmitButton extends StatelessWidget {
   final bool isLoading;
   final VoidCallback onPressed;
+  final bool compact;
 
-  const _SubmitButton({required this.isLoading, required this.onPressed});
+  const _SubmitButton({
+    required this.isLoading,
+    required this.onPressed,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 50,
-      child: ElevatedButton(
-        onPressed: isLoading ? null : onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.black,
-          shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(53),
-          ),
-        ),
-        child: isLoading
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Color(0xFF5826A8),
-                ),
-              )
-            : Text('Xác thực', style: _OS.submitButton),
-      ),
+    return NeuButton(
+      onPressed: onPressed,
+      loading: isLoading,
+      tone: NeuTones.authPurple,
+      height: compact ? 50 : 54,
+      depth: compact ? NeuDepth.m : NeuDepth.l,
+      semanticLabel: 'Xác thực',
+      child: Text('Xác thực', style: _OS.submitButton),
     );
   }
 }

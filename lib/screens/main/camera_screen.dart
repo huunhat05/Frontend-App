@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../navigation/navigation_types.dart';
+import '../../widgets/neu/neu.dart';
 
 // ─── Màu pastel cục bộ cho mockup sáng ───────────────────────────────────────
 
@@ -318,12 +319,14 @@ class _CameraScreenState extends State<CameraScreen>
                     // Nút X ở góc phải
                     Align(
                       alignment: Alignment.centerRight,
-                      child: IconButton(
-                        onPressed: () => context.go(from),
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          color: Color(0xFF1F2937),
-                          size: 26,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: NeuIconButton(
+                          icon: Icons.close_rounded,
+                          size: 44,
+                          iconSize: 24,
+                          iconColor: const Color(0xFF1F2937),
+                          onPressed: () => context.go(from),
                         ),
                       ),
                     ),
@@ -542,11 +545,14 @@ class _PermissionDeniedPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+    // Neu card trắng; cuộn được nếu vùng ngắm thấp (màn nhỏ).
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: NeuCard(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+          child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             // Icon camera trên nền gradient pastel
             Container(
@@ -573,30 +579,20 @@ class _PermissionDeniedPlaceholder extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
-            // Nút cấp quyền / mở cài đặt với gradient pastel
-            GestureDetector(
-              onTap: onRetry,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 11),
-                decoration: BoxDecoration(
-                  gradient: _kPastelGradient,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _kPastelStart.withValues(alpha: 0.35),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Text(
-                  permanent ? 'Mở Cài đặt' : 'Cấp quyền',
-                  style: _CS.settingsButton,
-                ),
+            // Nút cấp quyền / mở cài đặt — neu, giữ gradient pastel
+            NeuButton(
+              onPressed: onRetry,
+              tone: NeuTones.violet,
+              width: 170,
+              height: 44,
+              depth: NeuDepth.m,
+              child: Text(
+                permanent ? 'Mở Cài đặt' : 'Cấp quyền',
+                style: _CS.settingsButton,
               ),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -610,34 +606,37 @@ class _ErrorPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: _kPastelGradient,
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: NeuCard(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 80,
+                height: 80,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: _kPastelGradient,
+                ),
+                child: const Icon(
+                  Icons.camera_alt_outlined,
+                  color: Colors.white,
+                  size: 36,
+                ),
               ),
-              child: const Icon(
-                Icons.camera_alt_outlined,
-                color: Colors.white,
-                size: 36,
+              const SizedBox(height: 16),
+              Text('Camera chưa được kết nối', style: _CS.placeholder),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                style: _CS.placeholderDenied,
+                textAlign: TextAlign.center,
               ),
-            ),
-            const SizedBox(height: 16),
-            Text('Camera chưa được kết nối', style: _CS.placeholder),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              style: _CS.placeholderDenied,
-              textAlign: TextAlign.center,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -657,24 +656,14 @@ class _OptionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 52,
-        height: 52,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: _kPastelGradient,
-          boxShadow: [
-            BoxShadow(
-              color: _kPastelStart.withValues(alpha: 0.30),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Icon(icon, color: Colors.white, size: 24),
-      ),
+    // Lệch spec (mainWhite → giữ gradient pastel tím): yêu cầu giữ tone.
+    return NeuIconButton(
+      icon: icon,
+      size: 52,
+      iconSize: 24,
+      iconColor: Colors.white,
+      tone: NeuTones.violet,
+      onPressed: onTap,
     );
   }
 }
@@ -689,40 +678,19 @@ class _ShutterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: isBusy ? null : onTap,
-      child: Opacity(
-        // Làm mờ khi đang bận
-        opacity: isBusy ? 0.5 : 1.0,
-        child: Container(
-          width: 84,
-          height: 84,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            // Vòng viền gradient bên ngoài
-            gradient: _kPastelGradient,
-            boxShadow: [
-              BoxShadow(
-                color: _kPastelMid.withValues(alpha: 0.40),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.all(5),
-          child: Container(
-            decoration: const BoxDecoration(
-              // Nút tròn bên trong với gradient pastel
-              shape: BoxShape.circle,
-              gradient: _kPastelGradient,
-            ),
-            child: const Icon(
-              Icons.camera_alt_rounded,
-              color: Colors.white,
-              size: 30,
-            ),
-          ),
-        ),
+    // Shutter neu tròn: lớp đáy 6, nhấn còn 2. Giữ gradient pastel
+    // (lệch spec navFab xanh — yêu cầu giữ tone).
+    return Opacity(
+      // Làm mờ khi đang bận
+      opacity: isBusy ? 0.5 : 1.0,
+      child: NeuIconButton(
+        icon: Icons.camera_alt_rounded,
+        size: 76,
+        depth: NeuDepth.l,
+        iconSize: 30,
+        iconColor: Colors.white,
+        tone: NeuTones.violet,
+        onPressed: isBusy ? null : onTap,
       ),
     );
   }
@@ -746,37 +714,15 @@ class _ReviewActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 64,
-        height: 64,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: primary ? _kPastelGradient : null,
-          color: primary ? null : const Color(0xFFEDEDF0),
-          border: primary
-              ? null
-              : Border.all(
-                  color: const Color(0xFF1F2937).withValues(alpha: 0.12),
-                  width: 1.5,
-                ),
-          boxShadow: [
-            BoxShadow(
-              color: primary
-                  ? _kPastelStart.withValues(alpha: 0.30)
-                  : const Color(0xFF1F2937).withValues(alpha: 0.08),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Icon(
-          icon,
-          color: primary ? Colors.white : const Color(0xFF1F2937),
-          size: 28,
-        ),
-      ),
+    // Hủy = neu trắng; xác nhận = neu gradient pastel (giữ tone).
+    return NeuIconButton(
+      icon: icon,
+      size: 64,
+      depth: NeuDepth.l,
+      iconSize: 28,
+      iconColor: primary ? Colors.white : const Color(0xFF1F2937),
+      tone: primary ? NeuTones.violet : NeuTones.mainWhite,
+      onPressed: onTap,
     );
   }
 }

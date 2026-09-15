@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../data/models/api_response.dart';
+import '../../data/repositories/auth_repository.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/neu/neu.dart';
 
 // Static TextStyle cache — same rationale as login_screen.dart.
 class _SS {
@@ -34,12 +36,20 @@ class _SS {
     color: Colors.black54, letterSpacing: -0.17,
   );
   static final submitButton = GoogleFonts.balooBhai2(
-    fontSize: 19, fontWeight: FontWeight.w500,
-    color: Colors.black, letterSpacing: -0.19,
+    fontSize: 19, fontWeight: FontWeight.w700,
+    color: const Color(0xFF5826A8), letterSpacing: -0.19,
   );
   static final socialButton = GoogleFonts.balooBhai2(
-    fontSize: 17, fontWeight: FontWeight.w500,
+    fontSize: 17, fontWeight: FontWeight.w600,
     color: Colors.black, letterSpacing: -0.17,
+  );
+  static final genderSelected = GoogleFonts.balooBhai2(
+    fontSize: 16, fontWeight: FontWeight.w700,
+    color: const Color(0xFF5826A8), letterSpacing: -0.16,
+  );
+  static final genderUnselected = GoogleFonts.balooBhai2(
+    fontSize: 16, fontWeight: FontWeight.w600,
+    color: Colors.black, letterSpacing: -0.16,
   );
 }
 
@@ -53,6 +63,10 @@ class SignupScreen extends ConsumerStatefulWidget {
 // Simple email format regex (mirrors login_screen.dart).
 final _emailRegexSS = RegExp(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$');
 
+// Regex mật khẩu (mirrors reset_password_screen.dart + backend RegisterRequest):
+// ít nhất 1 chữ thường, 1 chữ hoa, 1 chữ số.
+final _passwordRegexSS = RegExp(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$');
+
 class _SignupScreenState extends ConsumerState<SignupScreen> {
   final _formKey = GlobalKey<FormState>();
   final _fullNameCtrl = TextEditingController();
@@ -60,6 +74,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   final _passwordCtrl = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
+  bool _isGoogleLoading = false;
   DateTime? _dob;
   String? _gender; // 'MALE' | 'FEMALE' | 'OTHER'
   bool _dobTouched = false;
@@ -105,6 +120,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   }
 
   Future<void> _submit() async {
+    if (_isLoading || _isGoogleLoading) return;
     setState(() {
       _dobTouched = true;
       _genderTouched = true;
@@ -156,6 +172,37 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     }
   }
 
+  // Google Sign-In ở màn đăng ký dùng chung luồng với login: backend tự tạo
+  // tài khoản nếu chưa có, sau đó GoRouter redirect về home.
+  Future<void> _signInWithGoogle() async {
+    if (_isLoading || _isGoogleLoading) return;
+    setState(() => _isGoogleLoading = true);
+    try {
+      await ref.read(authNotifierProvider.notifier).loginWithGoogle();
+      // Redirect handled by GoRouter auth listener — no navigation call needed.
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      // User tự huỷ account chooser — không hiện lỗi.
+      if (e.code == AuthRepository.googleCanceledCode) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.friendlyMessage),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Có lỗi xảy ra, vui lòng thử lại.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isGoogleLoading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Build the stable, non-inset-dependent subtrees here so they are
@@ -168,21 +215,21 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     // The card widget contains the form controls that depend on local state
     // (_obscurePassword, _isLoading), so it is rebuilt only when setState is
     // called for those — not on every inset frame.
+    final compact = neuCompact(context);
+    final fieldH = compact ? 48.0 : 52.0;
+    final gap = compact ? 10.0 : 14.0;
+
     final card = Container(
       width: double.infinity,
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: [0.31, 1.0],
-          colors: [Color(0xFFE8D0F2), Color(0xFFD7FDFE)],
-        ),
+        color: NeuColors.authSheetBg,
         borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(74),
-          topRight: Radius.circular(74),
+          topLeft: Radius.circular(NeuRadius.authSheet),
+          topRight: Radius.circular(NeuRadius.authSheet),
         ),
+        boxShadow: NeuShadows.authSheet,
       ),
-      padding: const EdgeInsets.fromLTRB(26, 36, 26, 40),
+      padding: EdgeInsets.fromLTRB(26, compact ? 24 : 36, 26, 34),
       child: Form(
         key: _formKey,
         child: Column(
@@ -190,37 +237,41 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             // Họ và tên
             _PillField(
               hint: 'Họ và tên',
+              height: fieldH,
               controller: _fullNameCtrl,
               textInputAction: TextInputAction.next,
               validator: (v) => (v?.trim().isEmpty ?? true)
                   ? 'Vui lòng nhập họ và tên'
                   : null,
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: gap),
 
             // Ngày sinh
             _DatePillField(
               hint: 'Ngày sinh',
+              height: fieldH,
               date: _dob,
               onTap: _pickDob,
               errorText: _dobTouched ? _dobError : null,
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: gap),
 
             // Giới tính
             _GenderSelector(
               value: _gender,
+              height: compact ? 50 : 54,
               onChanged: (g) => setState(() {
                 _gender = g;
                 _genderTouched = true;
               }),
               errorText: _genderTouched ? _genderError : null,
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: gap),
 
             // Email (sent to backend for register)
             _PillField(
               hint: 'Email',
+              height: fieldH,
               controller: _emailCtrl,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
@@ -234,11 +285,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 return null;
               },
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: gap),
 
             // Mật khẩu
             _PillField(
               hint: 'Mật khẩu',
+              height: fieldH,
               controller: _passwordCtrl,
               obscureText: _obscurePassword,
               textInputAction: TextInputAction.done,
@@ -260,17 +312,21 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 }
                 if (v.length < 8) return 'Tối thiểu 8 ký tự';
                 if (v.length > 64) return 'Tối đa 64 ký tự';
+                if (!_passwordRegexSS.hasMatch(v)) {
+                  return 'Mật khẩu cần có chữ hoa, chữ thường và chữ số';
+                }
                 return null;
               },
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: compact ? 18 : 22),
 
             // Đăng ký button
             _SignupButton(
               isLoading: _isLoading,
               onPressed: _submit,
+              compact: compact,
             ),
-            const SizedBox(height: 18),
+            SizedBox(height: compact ? 10 : 14),
 
             // "Bạn đã có tài khoản ?"
             // Wrapped in FittedBox(scaleDown) so the row
@@ -297,11 +353,11 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 28),
+            SizedBox(height: compact ? 18 : 26),
 
             // "— Hoặc đăng ký với —"
             const _OrDivider(),
-            const SizedBox(height: 20),
+            SizedBox(height: compact ? 14 : 18),
 
             // Social buttons
             Row(
@@ -310,7 +366,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   child: _SocialButton(
                     label: 'Google',
                     icon: Icons.g_mobiledata_rounded,
-                    onPressed: () {},
+                    onPressed: _signInWithGoogle,
+                    isLoading: _isGoogleLoading,
+                    compact: compact,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -319,6 +377,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     label: 'Facebook',
                     icon: Icons.facebook_rounded,
                     onPressed: () {},
+                    compact: compact,
                   ),
                 ),
               ],
@@ -467,6 +526,7 @@ class _PillField extends StatelessWidget {
   final String? Function(String?)? validator;
   final TextInputAction textInputAction;
   final TextInputType keyboardType;
+  final double height;
 
   const _PillField({
     required this.hint,
@@ -476,53 +536,24 @@ class _PillField extends StatelessWidget {
     this.validator,
     this.textInputAction = TextInputAction.next,
     this.keyboardType = TextInputType.text,
+    this.height = 52,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 50,
-      child: TextFormField(
-        controller: controller,
-        obscureText: obscureText,
-        validator: validator,
-        textInputAction: textInputAction,
-        keyboardType: keyboardType,
-        style: _PillFieldStyles.input,
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: _PillFieldStyles.hint,
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-          suffixIcon: suffixIcon,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(53),
-            borderSide: BorderSide.none,
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(53),
-            borderSide: BorderSide.none,
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(53),
-            borderSide: const BorderSide(
-              color: Color(0xFF5826A8),
-              width: 1.5,
-            ),
-          ),
-          errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(53),
-            borderSide: const BorderSide(color: Colors.red, width: 1),
-          ),
-          focusedErrorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(53),
-            borderSide: const BorderSide(color: Colors.red, width: 1.5),
-          ),
-          errorStyle: _PillFieldStyles.errorText,
-        ),
-      ),
+    // Neu input lõm; error text nằm ngoài khối (FormField).
+    return NeuTextField(
+      hint: hint,
+      height: height,
+      controller: controller,
+      obscureText: obscureText,
+      validator: validator,
+      textInputAction: textInputAction,
+      keyboardType: keyboardType,
+      suffixIcon: suffixIcon,
+      style: _PillFieldStyles.input,
+      hintStyle: _PillFieldStyles.hint,
+      errorStyle: _PillFieldStyles.errorText,
     );
   }
 }
@@ -534,12 +565,14 @@ class _DatePillField extends StatelessWidget {
   final DateTime? date;
   final VoidCallback onTap;
   final String? errorText;
+  final double height;
 
   const _DatePillField({
     required this.hint,
     required this.date,
     required this.onTap,
     this.errorText,
+    this.height = 52,
   });
 
   String get _formatted {
@@ -551,54 +584,17 @@ class _DatePillField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasError = errorText != null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        InkWell(
-          borderRadius: BorderRadius.circular(53),
-          onTap: onTap,
-          child: Container(
-            height: 50,
-            padding: const EdgeInsets.symmetric(horizontal: 22),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(53),
-              border: Border.all(
-                color: hasError
-                    ? Colors.red
-                    : Colors.transparent,
-                width: hasError ? 1 : 0,
-              ),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    date == null ? hint : _formatted,
-                    style: date == null
-                        ? _PillFieldStyles.hint
-                        : _PillFieldStyles.input,
-                  ),
-                ),
-                const Icon(
-                  Icons.calendar_today_outlined,
-                  color: Color(0xFF7A7A7A),
-                  size: 20,
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (hasError)
-          Padding(
-            padding: const EdgeInsets.only(left: 22, top: 4),
-            child: Text(
-              errorText!,
-              style: _PillFieldStyles.errorText.copyWith(color: Colors.red),
-            ),
-          ),
-      ],
+    return NeuTapField(
+      text: date == null ? hint : _formatted,
+      isPlaceholder: date == null,
+      onTap: onTap,
+      height: height,
+      errorText: errorText,
+      style: _PillFieldStyles.input,
+      hintStyle: _PillFieldStyles.hint,
+      errorStyle: _PillFieldStyles.errorText.copyWith(
+        color: NeuColors.errorRing,
+      ),
     );
   }
 }
@@ -609,11 +605,13 @@ class _GenderSelector extends StatelessWidget {
   final String? value;
   final ValueChanged<String> onChanged;
   final String? errorText;
+  final double height;
 
   const _GenderSelector({
     required this.value,
     required this.onChanged,
     this.errorText,
+    this.height = 54,
   });
 
   static const _options = [
@@ -624,60 +622,19 @@ class _GenderSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasError = errorText != null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(53),
-            border: Border.all(
-              color: hasError ? Colors.red : Colors.transparent,
-              width: hasError ? 1 : 0,
-            ),
-          ),
-          padding: const EdgeInsets.all(4),
-          child: Row(
-            children: _options.map((opt) {
-              final (code, label) = opt;
-              final selected = value == code;
-              return Expanded(
-                child: GestureDetector(
-                  onTap: () => onChanged(code),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    height: 42,
-                    alignment: Alignment.center,
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? const Color(0xFF5826A8)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(53),
-                    ),
-                    child: Text(
-                      label,
-                      style: _PillFieldStyles.input.copyWith(
-                        fontSize: 15,
-                        color: selected ? Colors.white : Colors.black,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ),
-        if (hasError)
-          Padding(
-            padding: const EdgeInsets.only(left: 22, top: 4),
-            child: Text(
-              errorText!,
-              style: _PillFieldStyles.errorText.copyWith(color: Colors.red),
-            ),
-          ),
-      ],
+    // Rãnh lõm + thumb tím phồng trượt (AnimatedAlign).
+    return NeuSegmented<String>(
+      options: _options,
+      value: value,
+      onChanged: onChanged,
+      height: height,
+      errorText: errorText,
+      thumbTone: NeuTones.authPurple,
+      selectedStyle: _SS.genderSelected,
+      unselectedStyle: _SS.genderUnselected,
+      errorStyle: _PillFieldStyles.errorText.copyWith(
+        color: NeuColors.errorRing,
+      ),
     );
   }
 }
@@ -687,35 +644,24 @@ class _GenderSelector extends StatelessWidget {
 class _SignupButton extends StatelessWidget {
   final bool isLoading;
   final VoidCallback onPressed;
+  final bool compact;
 
-  const _SignupButton({required this.isLoading, required this.onPressed});
+  const _SignupButton({
+    required this.isLoading,
+    required this.onPressed,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 50,
-      child: ElevatedButton(
-        onPressed: isLoading ? null : onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.black,
-          shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(53),
-          ),
-        ),
-        child: isLoading
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Color(0xFF5826A8),
-                ),
-              )
-            : Text('Đăng ký', style: _SS.submitButton),
-      ),
+    return NeuButton(
+      onPressed: onPressed,
+      loading: isLoading,
+      tone: NeuTones.authPurple,
+      height: compact ? 50 : 54,
+      depth: compact ? NeuDepth.m : NeuDepth.l,
+      semanticLabel: 'Đăng ký',
+      child: Text('Đăng ký', style: _SS.submitButton),
     );
   }
 }
@@ -764,28 +710,28 @@ class _SocialButton extends StatelessWidget {
   final String label;
   final IconData icon;
   final VoidCallback onPressed;
+  final bool isLoading;
+
+  final bool compact;
 
   const _SocialButton({
     required this.label,
     required this.icon,
     required this.onPressed,
+    this.isLoading = false,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 52,
-      child: ElevatedButton(
+    return NeuButton(
         onPressed: onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.black,
-          shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(60),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-        ),
+        loading: isLoading,
+        semanticLabel: label,
+        tone: NeuTones.authWhite,
+        height: compact ? 48 : 52,
+        depth: compact ? NeuDepth.m : NeuDepth.l,
+        spinnerColor: const Color(0xFF5826A8),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
@@ -802,7 +748,6 @@ class _SocialButton extends StatelessWidget {
             ),
           ],
         ),
-      ),
     );
   }
 }

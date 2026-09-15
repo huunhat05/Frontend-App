@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../neu/neu.dart';
 import 'nav_bar_painter.dart';
 
 // ─── Inline SVG icons ─────────────────────────────────────────────────────────
@@ -99,6 +100,10 @@ class CurvedNavBar extends StatelessWidget {
   // Inset the icon row so edge tabs clear the bar's rounded corners — this is
   // what keeps the active-tab notch from overrunning the corner (the old bug).
   static const double _sidePad = 24.0;
+  // Neu: độ dày lớp đáy của thanh (vẽ bởi NavBarPainter bên dưới thanh).
+  // Tổng chiều cao tăng thêm đúng _depth để lớp đáy không bị đè/cắt.
+  static const double _depth = NavBarPainter.depth;
+  static const double _fabDepth = 6.0;
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +112,7 @@ class CurvedNavBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
         child: SizedBox(
-          height: _barH + _extraH,
+          height: _barH + _extraH + _depth,
           child: LayoutBuilder(
             builder: (ctx, constraints) {
               final w = constraints.maxWidth;
@@ -131,7 +136,7 @@ class CurvedNavBar extends StatelessWidget {
                   Positioned(
                     left: 0,
                     right: 0,
-                    bottom: 0,
+                    bottom: _depth,
                     height: _barH,
                     child: RepaintBoundary(
                       child: _AnimatedNotchBar(
@@ -148,9 +153,11 @@ class CurvedNavBar extends StatelessWidget {
                     if (slot != 2) _buildNavItem(slot, cx(slot)),
 
                   // 3. Camera FAB — always at center slot 2
+                  // NeuIconButton tự chừa _fabDepth px phía dưới cho lớp đáy
+                  // → trừ ra để tâm FAB giữ nguyên vị trí cũ.
                   Positioned(
                     left: cx(2) - _fabSize / 2,
-                    bottom: _barH - _fabSize / 2 - 8,
+                    bottom: _depth + _barH - _fabSize / 2 - 8 - _fabDepth,
                     child: _buildFab(),
                   ),
                 ],
@@ -174,9 +181,10 @@ class CurvedNavBar extends StatelessWidget {
       curve: Curves.easeOut,
       // Keep icon horizontally centred in its slot as it resizes.
       left: centerX - size / 2,
-      bottom: isActive
-          ? _barH - _activeSize / 2 - 4 // float above bar into notch
-          : (_barH - _inactiveSize) / 2, // sit vertically centred in bar
+      bottom: _depth +
+          (isActive
+              ? _barH - _activeSize / 2 - 4 // float above bar into notch
+              : (_barH - _inactiveSize) / 2), // sit vertically centred in bar
       child: ExcludeFocus(
         excluding: true,
         child: Semantics(
@@ -189,23 +197,24 @@ class CurvedNavBar extends StatelessWidget {
               onTap(slot);
             },
             behavior: HitTestBehavior.opaque,
+            // Active: vòng tròn neu trắng (lớp đáy M=4 + glow) ôm icon.
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 260),
               curve: Curves.easeOut,
               width: size,
               height: size,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: isActive
-                    ? [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.15),
-                          blurRadius: 12,
-                          offset: const Offset(0, 5),
-                        ),
-                      ]
-                    : null,
-              ),
+              padding: EdgeInsets.all(isActive ? 4 : 0),
+              decoration: isActive
+                  ? neuDeco(
+                      NeuTones.mainWhite,
+                      r: _activeSize / 2,
+                      d: NeuDepth.m,
+                    )
+                  : const BoxDecoration(
+                      shape: BoxShape.rectangle,
+                      borderRadius:
+                          BorderRadius.all(Radius.circular(_activeSize / 2)),
+                    ),
               child: AnimatedOpacity(
                 duration: const Duration(milliseconds: 200),
                 opacity: isActive ? 1.0 : 0.65,
@@ -229,32 +238,26 @@ class CurvedNavBar extends StatelessWidget {
         label: 'Camera',
         button: true,
         selected: isActive,
-        child: GestureDetector(
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap(2);
-          },
-          behavior: HitTestBehavior.opaque,
-          child: AnimatedScale(
-            scale: isActive ? 1.08 : 1.0,
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOut,
-            child: Container(
+        child: AnimatedScale(
+          scale: isActive ? 1.08 : 1.0,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOut,
+          // Neu FAB: khối tròn navFab (lớp đáy 6, nhấn còn 2) + gloss.
+          child: NeuIconButton(
+            size: _fabSize,
+            tone: NeuTones.navFab,
+            depth: _fabDepth,
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              onTap(2);
+            },
+            // The camera SVG carries its own circle (#C7E0FB = navFab base);
+            // render it edge-to-edge so it reads as the largest, primary action.
+            child: SvgPicture.string(
+              _kFabSvg,
               width: _fabSize,
               height: _fabSize,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.22),
-                    blurRadius: 14,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
-              ),
-              // The camera SVG carries its own circle (#C7E0FB); render it
-              // edge-to-edge so it reads as the largest, primary action.
-              child: SvgPicture.string(_kFabSvg, fit: BoxFit.contain),
+              fit: BoxFit.contain,
             ),
           ),
         ),

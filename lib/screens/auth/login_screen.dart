@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../data/models/api_response.dart';
+import '../../data/repositories/auth_repository.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/neu/neu.dart';
 
 // Static TextStyle cache for the login screen.
 // Resolving GoogleFonts.balooBhai2() on every widget rebuild triggers an
@@ -41,12 +43,16 @@ class _LS {
     fontSize: 17, fontWeight: FontWeight.w700,
     color: Colors.black54, letterSpacing: -0.17,
   );
+  static final headingCompact = GoogleFonts.balooBhai2(
+    fontSize: 34, fontWeight: FontWeight.w400,
+    color: Colors.black, letterSpacing: -0.34, height: 0.9,
+  );
   static final submitButton = GoogleFonts.balooBhai2(
-    fontSize: 19, fontWeight: FontWeight.w500,
-    color: Colors.black, letterSpacing: -0.19,
+    fontSize: 19, fontWeight: FontWeight.w700,
+    color: const Color(0xFF5826A8), letterSpacing: -0.19,
   );
   static final socialButton = GoogleFonts.balooBhai2(
-    fontSize: 17, fontWeight: FontWeight.w500,
+    fontSize: 17, fontWeight: FontWeight.w600,
     color: Colors.black, letterSpacing: -0.17,
   );
 }
@@ -67,6 +73,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordCtrl = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
+  bool _isGoogleLoading = false;
 
   // Figma-hosted asset (expires 7 days — replace with assets/images/welcome_logo.png)
   static const _logoUrl =
@@ -80,6 +87,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    if (_isLoading || _isGoogleLoading) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
     try {
@@ -114,6 +122,35 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  Future<void> _signInWithGoogle() async {
+    if (_isLoading || _isGoogleLoading) return;
+    setState(() => _isGoogleLoading = true);
+    try {
+      await ref.read(authNotifierProvider.notifier).loginWithGoogle();
+      // Redirect handled by GoRouter auth listener — no navigation call needed.
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      // User tự huỷ account chooser — không hiện lỗi.
+      if (e.code == AuthRepository.googleCanceledCode) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.friendlyMessage),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Có lỗi xảy ra, vui lòng thử lại.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isGoogleLoading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Build the stable, non-inset-dependent subtrees here so they are
@@ -126,21 +163,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // The card widget contains the form controls that depend on local state
     // (_obscurePassword, _isLoading), so it is rebuilt only when setState is
     // called for those — not on every inset frame.
+    // Màn thấp (vd 360x640): thu nhỏ CTA/input/khoảng cách để không phải
+    // cuộn khi bàn phím đóng. sizeOf không phụ thuộc viewInsets.
+    final compact = neuCompact(context);
+    final fieldH = compact ? 48.0 : 52.0;
+    final gap = compact ? 10.0 : 14.0;
+
     final card = Container(
       width: double.infinity,
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: [0.31, 1.0],
-          colors: [Color(0xFFE8D0F2), Color(0xFFD7FDFE)],
-        ),
+        color: NeuColors.authSheetBg,
         borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(74),
-          topRight: Radius.circular(74),
+          topLeft: Radius.circular(NeuRadius.authSheet),
+          topRight: Radius.circular(NeuRadius.authSheet),
         ),
+        boxShadow: NeuShadows.authSheet,
       ),
-      padding: const EdgeInsets.fromLTRB(26, 36, 26, 40),
+      padding: EdgeInsets.fromLTRB(26, compact ? 24 : 36, 26, compact ? 20 : 34),
       child: Form(
         key: _formKey,
         child: Column(
@@ -148,6 +187,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             // Email
             _PillField(
               hint: 'Email',
+              height: fieldH,
               controller: _emailCtrl,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
@@ -161,11 +201,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 return null;
               },
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: gap),
 
             // Mật khẩu
             _PillField(
               hint: 'Mật khẩu',
+              height: fieldH,
               controller: _passwordCtrl,
               obscureText: _obscurePassword,
               textInputAction: TextInputAction.done,
@@ -202,14 +243,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: compact ? 10 : 14),
 
             // Đăng nhập button
             _LoginButton(
               isLoading: _isLoading,
               onPressed: _submit,
+              compact: compact,
             ),
-            const SizedBox(height: 18),
+            SizedBox(height: compact ? 10 : 14),
 
             // "Chưa có tài khoản?"
             // Wrapped in FittedBox(scaleDown) to prevent
@@ -235,11 +277,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 28),
+            SizedBox(height: compact ? 16 : 26),
 
             // "— Hoặc đăng nhập với —"
             const _OrDivider(label: 'Hoặc đăng nhập với'),
-            const SizedBox(height: 20),
+            SizedBox(height: compact ? 12 : 18),
 
             // Social buttons
             Row(
@@ -248,7 +290,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   child: _SocialButton(
                     label: 'Google',
                     icon: Icons.g_mobiledata_rounded,
-                    onPressed: () {},
+                    onPressed: _signInWithGoogle,
+                    isLoading: _isGoogleLoading,
+                    compact: compact,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -257,6 +301,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     label: 'Facebook',
                     icon: Icons.facebook_rounded,
                     onPressed: () {},
+                    compact: compact,
                   ),
                 ),
               ],
@@ -282,20 +327,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             errorWidget: (_, __, ___) =>
                 const SizedBox(width: 52, height: 34),
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: compact ? 6 : 14),
 
           // App name — centered
           Center(
             child: Text('Snaf', style: _LS.appName),
           ),
-          const SizedBox(height: 18),
+          SizedBox(height: compact ? 8 : 18),
 
           // "chào mừng" — plain black (không có gradient như signup)
           Center(
             child: Text(
               'chào mừng',
               textAlign: TextAlign.center,
-              style: _LS.heading,
+              style: compact ? _LS.headingCompact : _LS.heading,
             ),
           ),
           const SizedBox(height: 8),
@@ -308,7 +353,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               style: _LS.subtitle,
             ),
           ),
-          const SizedBox(height: 28),
+          SizedBox(height: compact ? 20 : 28),
         ],
       ),
     );
@@ -351,23 +396,31 @@ class _LoginLayoutShell extends StatelessWidget {
     // only widget that pays that rebuild cost.
     final mq = MediaQuery.of(context);
     final keyboardOpen = mq.viewInsets.bottom > 0;
+    final fullHeight = mq.size.height - mq.padding.top - mq.padding.bottom;
 
-    // Keyboard closed: fixed, non-scrollable layout. The Column is bounded by
-    // the SafeArea height and the card takes the remaining space via Expanded,
-    // so the screen sits still — no scroll, no overscroll bounce/drag.
-    if (!keyboardOpen) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [topArea, Expanded(child: card)],
-      );
-    }
-
-    // Keyboard open: allow scrolling so the focused field stays visible above
-    // the keyboard. The card sizes to its own content here.
+    // Cùng pattern với signup_screen.dart: luôn bọc trong
+    // SingleChildScrollView + ConstrainedBox(minHeight). Layout cũ
+    // (Column + Expanded không cuộn) có thể RenderFlex overflow ở màn
+    // 360x640 sau khi thêm độ dày/bóng neu. Khi nội dung vừa màn hình thì
+    // maxScrollExtent = 0 nên màn vẫn đứng yên.
     return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [topArea, card],
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: keyboardOpen ? 0 : fullHeight,
+        ),
+        child: keyboardOpen
+            // Keyboard open: card sizes to its own content.
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [topArea, card],
+              )
+            // Keyboard closed: card fills the remaining screen.
+            : IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [topArea, Expanded(child: card)],
+                ),
+              ),
       ),
     );
   }
@@ -402,6 +455,7 @@ class _PillField extends StatelessWidget {
   final String? Function(String?)? validator;
   final TextInputAction textInputAction;
   final TextInputType keyboardType;
+  final double height;
 
   const _PillField({
     required this.hint,
@@ -411,52 +465,24 @@ class _PillField extends StatelessWidget {
     this.validator,
     this.textInputAction = TextInputAction.next,
     this.keyboardType = TextInputType.text,
+    this.height = 52,
   });
 
   @override
   Widget build(BuildContext context) {
-    return TextFormField(
+    // Neu input lõm — viền focus/error là BoxShadow ôm pill (không Border).
+    return NeuTextField(
+      hint: hint,
+      height: height,
       controller: controller,
       obscureText: obscureText,
       validator: validator,
       textInputAction: textInputAction,
       keyboardType: keyboardType,
+      suffixIcon: suffixIcon,
       style: _PillFieldStyles.input,
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: _PillFieldStyles.hint,
-        filled: true,
-        fillColor: Colors.white,
-        isDense: true,
-        constraints: const BoxConstraints(minHeight: 50),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-        suffixIcon: suffixIcon,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(53),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(53),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(53),
-          borderSide: const BorderSide(
-            color: Color(0xFF5826A8),
-            width: 1.5,
-          ),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(53),
-          borderSide: const BorderSide(color: Colors.red, width: 1),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(53),
-          borderSide: const BorderSide(color: Colors.red, width: 1.5),
-        ),
-        errorStyle: _PillFieldStyles.errorText,
-      ),
+      hintStyle: _PillFieldStyles.hint,
+      errorStyle: _PillFieldStyles.errorText,
     );
   }
 }
@@ -466,35 +492,24 @@ class _PillField extends StatelessWidget {
 class _LoginButton extends StatelessWidget {
   final bool isLoading;
   final VoidCallback onPressed;
+  final bool compact;
 
-  const _LoginButton({required this.isLoading, required this.onPressed});
+  const _LoginButton({
+    required this.isLoading,
+    required this.onPressed,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 50,
-      child: ElevatedButton(
-        onPressed: isLoading ? null : onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.black,
-          shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(53),
-          ),
-        ),
-        child: isLoading
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Color(0xFF5826A8),
-                ),
-              )
-            : Text('Đăng nhập', style: _LS.submitButton),
-      ),
+    return NeuButton(
+      onPressed: onPressed,
+      loading: isLoading,
+      tone: NeuTones.authPurple,
+      height: compact ? 50 : 54,
+      depth: compact ? NeuDepth.m : NeuDepth.l,
+      semanticLabel: 'Đăng nhập',
+      child: Text('Đăng nhập', style: _LS.submitButton),
     );
   }
 }
@@ -544,28 +559,28 @@ class _SocialButton extends StatelessWidget {
   final String label;
   final IconData icon;
   final VoidCallback onPressed;
+  final bool isLoading;
+
+  final bool compact;
 
   const _SocialButton({
     required this.label,
     required this.icon,
     required this.onPressed,
+    this.isLoading = false,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 52,
-      child: ElevatedButton(
+    return NeuButton(
         onPressed: onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.black,
-          shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(60),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-        ),
+        loading: isLoading,
+        semanticLabel: label,
+        tone: NeuTones.authWhite,
+        height: compact ? 48 : 52,
+        depth: compact ? NeuDepth.m : NeuDepth.l,
+        spinnerColor: const Color(0xFF5826A8),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
@@ -582,7 +597,6 @@ class _SocialButton extends StatelessWidget {
             ),
           ],
         ),
-      ),
     );
   }
 }

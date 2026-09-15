@@ -123,6 +123,16 @@ class AuthNotifier extends _$AuthNotifier {
     state = const AsyncData(true);
   }
 
+  // ── loginWithGoogle ──────────────────────────────────────────────────────────
+  // Giống login: repo lưu token, đổi state sang true để router redirect về home.
+  // Ném ApiException để screen bắt (code google_sign_in_canceled = user huỷ).
+
+  Future<void> loginWithGoogle() async {
+    final repo = ref.read(authRepositoryProvider);
+    await repo.loginWithGoogle();
+    state = const AsyncData(true);
+  }
+
   // ── logout ───────────────────────────────────────────────────────────────────
 
   Future<void> logout() async {

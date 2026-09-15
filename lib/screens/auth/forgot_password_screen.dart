@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../data/models/api_response.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/neu/neu.dart';
 
 // ── Static TextStyle cache ─────────────────────────────────────────────────────
 // GoogleFonts.balooBhai2() thực hiện kiểm tra font mỗi lần gọi — hoisting sang
@@ -33,8 +34,8 @@ class _FPS {
   );
   static final submitButton = GoogleFonts.balooBhai2(
     fontSize: 19,
-    fontWeight: FontWeight.w500,
-    color: Colors.black,
+    fontWeight: FontWeight.w700,
+    color: Colors.white,
     letterSpacing: -0.19,
   );
   static final backToLogin = GoogleFonts.balooBhai2(
@@ -121,21 +122,17 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final compact = neuCompact(context);
     final card = Container(
       width: double.infinity,
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: [0.31, 1.0],
-          colors: [Color(0xFFE8D0F2), Color(0xFFD7FDFE)],
-        ),
+        color: NeuColors.authSheetBg,
         borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(74),
-          topRight: Radius.circular(74),
+          topLeft: Radius.circular(NeuRadius.authSheet),
+          topRight: Radius.circular(NeuRadius.authSheet),
         ),
+        boxShadow: NeuShadows.authSheet,
       ),
-      padding: const EdgeInsets.fromLTRB(26, 36, 26, 40),
       child: Form(
         key: _formKey,
         // Bọc trong SingleChildScrollView: nếu nội dung card cao hơn không
@@ -144,12 +141,17 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         // hiển thị/chạm được trên màn hình nhỏ — khiến nút trông như "bấm
         // không ăn". Cho phép cuộn ở đây đảm bảo mọi phần tử luôn có thể kéo
         // tới và bấm được.
+        //
+        // Padding đặt BÊN TRONG scroll view để vùng clip rộng bằng cả card →
+        // glow/lớp đáy neu không bị cắt ở mép.
         child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(26, compact ? 24 : 36, 26, 34),
           child: Column(
             children: [
               // Email field
               _PillField(
                 hint: 'Email của bạn',
+                height: compact ? 48 : 52,
                 controller: _emailCtrl,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.done,
@@ -163,15 +165,16 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   return null;
                 },
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 22),
 
               // Gửi OTP button
               _SubmitButton(
                 label: 'Gửi mã OTP',
                 isLoading: _isLoading,
                 onPressed: _submit,
+                compact: compact,
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
 
               // Quay lại đăng nhập
               GestureDetector(
@@ -274,6 +277,7 @@ class _PillField extends StatelessWidget {
   final String? Function(String?)? validator;
   final TextInputAction textInputAction;
   final TextInputType keyboardType;
+  final double height;
 
   const _PillField({
     required this.hint,
@@ -281,50 +285,21 @@ class _PillField extends StatelessWidget {
     this.validator,
     this.textInputAction = TextInputAction.next,
     this.keyboardType = TextInputType.text,
+    this.height = 52,
   });
 
   @override
   Widget build(BuildContext context) {
-    return TextFormField(
+    return NeuTextField(
+      hint: hint,
+      height: height,
       controller: controller,
       validator: validator,
       textInputAction: textInputAction,
       keyboardType: keyboardType,
       style: _PillFieldStyles.input,
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: _PillFieldStyles.hint,
-        filled: true,
-        fillColor: Colors.white,
-        isDense: true,
-        constraints: const BoxConstraints(minHeight: 50),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(53),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(53),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(53),
-          borderSide: const BorderSide(
-            color: Color(0xFF5826A8),
-            width: 1.5,
-          ),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(53),
-          borderSide: const BorderSide(color: Colors.red, width: 1),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(53),
-          borderSide: const BorderSide(color: Colors.red, width: 1.5),
-        ),
-        errorStyle: _PillFieldStyles.errorText,
-      ),
+      hintStyle: _PillFieldStyles.hint,
+      errorStyle: _PillFieldStyles.errorText,
     );
   }
 }
@@ -335,39 +310,25 @@ class _SubmitButton extends StatelessWidget {
   final String label;
   final bool isLoading;
   final VoidCallback onPressed;
+  final bool compact;
 
   const _SubmitButton({
     required this.label,
     required this.isLoading,
     required this.onPressed,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 50,
-      child: ElevatedButton(
-        onPressed: isLoading ? null : onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.black,
-          shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(53),
-          ),
-        ),
-        child: isLoading
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Color(0xFF5826A8),
-                ),
-              )
-            : Text(label, style: _FPS.submitButton),
-      ),
+    return NeuButton(
+      onPressed: onPressed,
+      loading: isLoading,
+      tone: NeuTones.authPurple,
+      height: compact ? 50 : 54,
+      depth: compact ? NeuDepth.m : NeuDepth.l,
+      semanticLabel: label,
+      child: Text(label, style: _FPS.submitButton),
     );
   }
 }

@@ -1,6 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/neu/neu.dart';
+
+// Static TextStyle cache (GoogleFonts resolve một lần mỗi process).
+class _MS {
+  static final search = GoogleFonts.inter(fontSize: 14, color: AppColors.textHint);
+  static final initial = GoogleFonts.baloo2(
+      fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.primary, height: 1.1);
+  static final nameUnread = GoogleFonts.inter(
+      fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary);
+  static final nameRead = GoogleFonts.inter(
+      fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.textPrimary);
+  static final timeUnread = GoogleFonts.inter(fontSize: 12, color: AppColors.primary);
+  static final timeRead = GoogleFonts.inter(fontSize: 12, color: AppColors.textHint);
+  static final msgUnread = GoogleFonts.inter(fontSize: 13, color: AppColors.textPrimary);
+  static final msgRead = GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary);
+}
 
 class MessagesScreen extends StatelessWidget {
   const MessagesScreen({super.key});
@@ -19,41 +35,43 @@ class MessagesScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 20,
-        title: Text('Tin nhắn', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 18)),
+        title: Text('Tin nhắn', style: NeuText.heading18),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.edit_outlined),
+          NeuIconButton(
+            icon: Icons.edit_outlined,
+            size: 40,
+            iconSize: 20,
+            iconColor: AppColors.textPrimary,
             onPressed: () {},
-            color: AppColors.textPrimary,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 16),
         ],
       ),
       body: Column(
         children: [
+          // Ô tìm kiếm — vỏ neu lõm.
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-            child: Container(
-              height: 44,
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+            child: NeuInsetShell(
+              height: 48,
+              main: true,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
                   const Icon(Icons.search_rounded, color: AppColors.textHint, size: 18),
                   const SizedBox(width: 8),
-                  Text('Tìm kiếm tin nhắn...', style: GoogleFonts.inter(fontSize: 14, color: AppColors.textHint)),
+                  Text('Tìm kiếm tin nhắn...', style: _MS.search),
                 ],
               ),
             ),
           ),
           Expanded(
             child: ListView.separated(
+              // Bottom padding chừa chỗ cho thanh nav nổi (extendBody).
+              padding: const EdgeInsets.fromLTRB(20, 2, 20, 132),
               itemCount: _chats.length,
-              separatorBuilder: (_, __) => const Divider(height: 1, indent: 76, endIndent: 20),
+              // List item đã tự chừa 5px lớp đáy → 7 + 5 = gap 12.
+              separatorBuilder: (_, __) => const SizedBox(height: 7),
               itemBuilder: (_, i) => _ChatTile(chat: _chats[i]),
             ),
           ),
@@ -70,49 +88,80 @@ class _ChatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-      leading: CircleAvatar(
-        radius: 26,
-        backgroundColor: AppColors.primaryLight,
-        child: Text(
-          chat.initial,
-          style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.primary),
+    final unread = chat.unread > 0;
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {},
+        child: NeuCard.listItem(
+          child: Row(
+            children: [
+              // Avatar — khối neu pastel tròn 48.
+              Padding(
+                padding: const EdgeInsets.only(bottom: NeuDepth.m),
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: neuDeco(
+                    NeuTones.pastelPill,
+                    r: 24,
+                    d: NeuDepth.m,
+                    glow: false,
+                  ),
+                  child: Text(chat.initial, style: _MS.initial),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            chat.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: unread ? _MS.nameUnread : _MS.nameRead,
+                          ),
+                        ),
+                        Text(chat.time, style: unread ? _MS.timeUnread : _MS.timeRead),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            chat.msg,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: unread ? _MS.msgUnread : _MS.msgRead,
+                          ),
+                        ),
+                        if (unread) ...[
+                          const SizedBox(width: 8),
+                          // Badge unread — chip neu S tone primary.
+                          NeuChip(
+                            tone: NeuTones.primary,
+                            radius: 10,
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            child: Text('${chat.unread}', style: NeuText.chip12Ink),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-      title: Row(
-        children: [
-          Expanded(
-            child: Text(
-              chat.name,
-              style: GoogleFonts.inter(fontSize: 15, fontWeight: chat.unread > 0 ? FontWeight.w700 : FontWeight.w500, color: AppColors.textPrimary),
-            ),
-          ),
-          Text(chat.time, style: GoogleFonts.inter(fontSize: 12, color: chat.unread > 0 ? AppColors.primary : AppColors.textHint)),
-        ],
-      ),
-      subtitle: Row(
-        children: [
-          Expanded(
-            child: Text(
-              chat.msg,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(fontSize: 13, color: chat.unread > 0 ? AppColors.textPrimary : AppColors.textSecondary),
-            ),
-          ),
-          if (chat.unread > 0)
-            Container(
-              width: 20,
-              height: 20,
-              decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
-              child: Center(
-                child: Text('${chat.unread}', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
-              ),
-            ),
-        ],
-      ),
-      onTap: () {},
     );
   }
 }

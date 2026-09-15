@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
-// ─── NavBar CustomPainter ─────────────────────────────────────────────────────
+// ─── NavBar CustomPainter (neumorphism) ────────────────────────────────────
 // Pill-shaped bar (rounded-rect) with an optional smooth cubic-bezier notch
-// at `notchCenterX`. Fill is a horizontal gradient matching the Figma palette.
+// at `notchCenterX`. Fill is now a SINGLE flat base color (no multi-color
+// gradient) — the bar "floats" above the page purely via 2 symmetric,
+// same-hue shadows: light top-left, dark bottom-right.
 
 class NavBarPainter extends CustomPainter {
   final double notchCenterX;
@@ -11,6 +13,16 @@ class NavBarPainter extends CustomPainter {
   static const double _notchW = 60.0; // total width of notch opening
   static const double _notchD = 24.0; // depth of the notch from bar top
   static const double _radius = 20.0; // rounded-rect corner (not full pill)
+
+  /// Biên độ bóng (không còn là lớp đáy chiếm layout — chỉ là khoảng chừa
+  /// cho bóng đổ tràn ra ngoài widget).
+  static const double depth = 6.0;
+
+  /// Nền phẳng — cùng tông với [NeuTones.mainWhite] để thanh nav "nổi" lên
+  /// từ chính mặt phẳng nền, không lệch màu.
+  static const _base = Color(0xFFF4F2F8);
+  static const _light = Color(0xFFFFFFFF);
+  static const _dark = Color(0xFFCFCAD9);
 
   const NavBarPainter({required this.notchCenterX, required this.showNotch});
 
@@ -21,44 +33,32 @@ class NavBarPainter extends CustomPainter {
 
     final path = _buildPath(w, h);
 
-    // Soft shadow
-    canvas.drawShadow(path, const Color(0x45000000), 10, false);
+    // (1) Bóng sáng trên-trái + bóng tối dưới-phải — cùng sắc nền, mềm.
+    canvas.drawPath(
+      path.shift(const Offset(-depth, -depth)),
+      Paint()
+        ..color = _light.withValues(alpha: .8)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+    );
+    canvas.drawPath(
+      path.shift(const Offset(depth, depth)),
+      Paint()
+        ..color = _dark.withValues(alpha: .55)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+    );
 
-    // Gradient fill: pink → lavender → light blue
-    final fillPaint = Paint()
-      ..shader = const LinearGradient(
-        colors: [
-          Color(0xFFF8DAEC), // soft pink
-          Color(0xFFF2ECF6), // light lavender
-          Color(0xFFD8E7FB), // light blue
-        ],
-        begin: Alignment.centerLeft,
-        end: Alignment.centerRight,
-      ).createShader(Rect.fromLTWH(0, 0, w, h));
-    canvas.drawPath(path, fillPaint);
-
-    // Subtle violet glow around the FAB zone
-    canvas.save();
-    canvas.clipPath(path);
-    final glowCenter = Offset(w * 0.60, h * 0.80);
-    final glowPaint = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          const Color(0xFF9CA8F2).withOpacity(0.45),
-          Colors.transparent,
-        ],
-      ).createShader(Rect.fromCircle(center: glowCenter, radius: 65));
-    canvas.drawCircle(glowCenter, 65, glowPaint);
-    canvas.restore();
+    // (2) Thân phẳng — MÀU DUY NHẤT.
+    canvas.drawPath(path, Paint()..color = _base);
   }
 
   Path _buildPath(double w, double h) {
-    final r = _radius; // rounded-rect corner
+    const r = _radius; // rounded-rect corner
 
     if (!showNotch) {
       return Path()
         ..addRRect(
-          RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, w, h), Radius.circular(r)),
+          RRect.fromRectAndRadius(
+              Rect.fromLTWH(0, 0, w, h), const Radius.circular(r)),
         );
     }
 

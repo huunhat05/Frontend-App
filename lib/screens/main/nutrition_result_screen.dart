@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../navigation/navigation_types.dart';
+import '../../widgets/neu/neu.dart';
 
 // ─── Màu cục bộ cho màn dinh dưỡng ───────────────────────────────────────────
 
@@ -13,12 +14,6 @@ const _kCardGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
   colors: [Color(0xFFE9D5FF), Color(0xFFFBCFE8)],
-);
-
-const _kButtonGradient = LinearGradient(
-  begin: Alignment.centerLeft,
-  end: Alignment.centerRight,
-  colors: [Color(0xFFA78BFA), Color(0xFFF0ABFC)],
 );
 
 const _kPurpleGradient = LinearGradient(
@@ -137,21 +132,25 @@ class NutritionResultScreen extends StatelessWidget {
         const SizedBox(width: 16),
 
         // Bên phải: thumbnail ảnh vừa chụp
-        Container(
-          width: 110,
-          height: 140,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: const Color(0xFFA78BFA).withValues(alpha: 0.45),
-              width: 1.5,
+        // Thumb neu S: khung gradient lavender + lớp đáy thay viền mảnh.
+        Padding(
+          padding: const EdgeInsets.only(bottom: NeuDepth.s),
+          child: Container(
+            width: 110,
+            height: 140,
+            padding: const EdgeInsets.all(3),
+            decoration: neuDeco(
+              NeuTones.lavenderCard,
+              r: 18,
+              d: NeuDepth.s,
+              g: _kCardGradient,
             ),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(17),
-            child: Image.file(
-              File(imagePath),
-              fit: BoxFit.cover,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(15),
+              child: Image.file(
+                File(imagePath),
+                fit: BoxFit.cover,
+              ),
             ),
           ),
         ),
@@ -184,11 +183,8 @@ class NutritionResultScreen extends StatelessWidget {
   // ── 4. Card calo & dinh dưỡng ────────────────────────────────────────────────
 
   Widget _buildNutritionCard() {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: _kCardGradient,
-        borderRadius: BorderRadius.circular(24),
-      ),
+    return NeuCard(
+      tone: NeuTones.lavenderCard,
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -224,19 +220,10 @@ class NutritionResultScreen extends StatelessWidget {
   }
 
   Widget _buildCalorieCard() {
-    return Container(
+    return NeuCard(
+      radius: 20,
+      depth: NeuDepth.m,
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFA78BFA).withValues(alpha: 0.15),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
       child: Column(
         children: [
           // Vòng tròn viền gradient + icon bolt
@@ -528,30 +515,12 @@ class NutritionResultScreen extends StatelessWidget {
 
   Widget _buildContinueButton(BuildContext context) {
     return Center(
-      child: GestureDetector(
-        onTap: () => context.go(AppRoutes.mainHome),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 16),
-          decoration: BoxDecoration(
-            gradient: _kButtonGradient,
-            borderRadius: BorderRadius.circular(50),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFFA78BFA).withValues(alpha: 0.35),
-                blurRadius: 14,
-                offset: const Offset(0, 5),
-              ),
-            ],
-          ),
-          child: Text(
-            'Tiếp tục',
-            style: GoogleFonts.inter(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
-          ),
-        ),
+      child: NeuButton(
+        onPressed: () => context.go(AppRoutes.mainHome),
+        tone: NeuTones.violetPink,
+        width: 220,
+        height: 54,
+        child: Text('Tiếp tục', style: NeuText.button16Ink),
       ),
     );
   }

@@ -11,9 +11,20 @@ const String kApiBaseUrl = String.fromEnvironment(
   defaultValue: 'https://snaf.xemtruyen.live/api/v1',
 );
 
+// ── Google Sign-In ─────────────────────────────────────────────────────────────
+// Client ID của OAuth client loại "Web" (không phải Android) — cần để Google
+// trả về idToken cho backend verify. Client ID là public, override khi build:
+//   flutter run --dart-define=GOOGLE_SERVER_CLIENT_ID=xxx.apps.googleusercontent.com
+const String kGoogleServerClientId = String.fromEnvironment(
+  'GOOGLE_SERVER_CLIENT_ID',
+  defaultValue:
+      '692409467167-44553lqf629u02pfddgi1ts1htr6udr9.apps.googleusercontent.com',
+);
+
 // ── Public auth endpoints — excluded from auth-header injection & 401-refresh ──
 const _kPublicPaths = {
   '/auth/login',
+  '/auth/google',
   '/auth/register',
   '/auth/verify-otp',
   '/auth/resend-otp',

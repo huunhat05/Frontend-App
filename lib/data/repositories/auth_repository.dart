@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../api_client.dart';
 import '../models/api_response.dart';
 import '../models/token_response.dart';
@@ -32,6 +33,14 @@ abstract interface class AuthRepository {
 
   /// Authenticates the user, persists tokens. Throws [ApiException] on failure.
   Future<void> login(String email, String password);
+
+  /// Đăng nhập bằng Google: mở account chooser, lấy idToken rồi đổi lấy token
+  /// của backend qua `/auth/google`. Ném [ApiException] nếu thất bại; nếu user
+  /// huỷ chọn tài khoản thì code là [AuthRepository.googleCanceledCode].
+  Future<void> loginWithGoogle();
+
+  /// ApiException.code khi user tự huỷ Google Sign-In — UI nên bỏ qua im lặng.
+  static const googleCanceledCode = 'google_sign_in_canceled';
 
   /// Gửi yêu cầu quên mật khẩu — backend luôn trả 200 (anti-enumeration).
   /// OTP sẽ được gửi qua email nếu tài khoản tồn tại và đang hoạt động.
@@ -132,6 +141,91 @@ class DioAuthRepository implements AuthRepository {
     }
   }
 
+  // ── loginWithGoogle ──────────────────────────────────────────────────────────
+
+  // GoogleSignIn.instance.initialize() chỉ được gọi đúng một lần mỗi process.
+  // Lưu Future để các lần gọi sau (login/logout) dùng lại; reset nếu lỗi.
+  static Future<void>? _googleInit;
+
+  Future<void> _ensureGoogleInitialized() async {
+    try {
+      await (_googleInit ??= GoogleSignIn.instance.initialize(
+        serverClientId:
+            kGoogleServerClientId.isEmpty ? null : kGoogleServerClientId,
+      ));
+    } catch (_) {
+      _googleInit = null;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> loginWithGoogle() async {
+    if (kGoogleServerClientId.isEmpty) {
+      throw const ApiException(
+        code: 'google_not_configured',
+        message: 'Đăng nhập Google chưa được cấu hình '
+            '(thiếu GOOGLE_SERVER_CLIENT_ID).',
+      );
+    }
+
+    final GoogleSignInAccount account;
+    try {
+      await _ensureGoogleInitialized();
+      account = await GoogleSignIn.instance.authenticate();
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        throw const ApiException(
+          code: AuthRepository.googleCanceledCode,
+          message: 'Đã huỷ đăng nhập Google.',
+        );
+      }
+      throw ApiException(
+        code: 'google_sign_in_failed',
+        message: 'Đăng nhập Google thất bại, vui lòng thử lại.'
+            '${e.description != null ? '\n(${e.description})' : ''}',
+      );
+    }
+
+    final idToken = account.authentication.idToken;
+    if (idToken == null) {
+      throw const ApiException(
+        code: 'google_sign_in_failed',
+        message: 'Không lấy được Google ID token, vui lòng thử lại.',
+      );
+    }
+
+    try {
+      final resp = await _dio.post(
+        '/auth/google',
+        data: {'idToken': idToken},
+      );
+      final data = resp.data as Map<String, dynamic>;
+      final tokenResponse = TokenResponse.fromJson(
+        data['result'] as Map<String, dynamic>,
+      );
+      await _tokenStorage.saveTokens(
+        accessToken: tokenResponse.accessToken,
+        refreshToken: tokenResponse.refreshToken,
+      );
+      await _tokenStorage.saveEmail(account.email);
+    } on DioException catch (e) {
+      // Backend từ chối → sign out Google để lần sau account chooser hiện lại.
+      await _signOutGoogle();
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  /// Best-effort: không bao giờ ném lỗi.
+  Future<void> _signOutGoogle() async {
+    try {
+      await _ensureGoogleInitialized();
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {
+      // Ignore — sign out Google không được chặn luồng chính.
+    }
+  }
+
   // ── forgotPassword ───────────────────────────────────────────────────────────
 
   @override
@@ -187,6 +281,9 @@ class DioAuthRepository implements AuthRepository {
         // Ignore errors — we always clear local tokens.
       }
     }
+
+    // Sign out Google (nếu có) để lần đăng nhập sau hiện account chooser.
+    await _signOutGoogle();
 
     await _tokenStorage.clear();
   }
