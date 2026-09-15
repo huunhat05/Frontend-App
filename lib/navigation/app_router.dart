@@ -4,11 +4,13 @@ import 'package:go_router/go_router.dart';
 import '../providers/app_status_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/onboarding_provider.dart';
+import '../providers/profile_provider.dart';
 import '../screens/app_status/maintenance_screen.dart';
 import 'auth_flow.dart';
 import 'main_shell.dart';
 import 'navigation_types.dart';
 import 'onboarding_flow.dart';
+import 'profile_flow.dart';
 
 // ── Root navigator key ─────────────────────────────────────────────────────────
 // A single GlobalKey shared between GoRouter and the app-status dialog logic in
@@ -30,6 +32,9 @@ class _RouterNotifier extends ChangeNotifier {
     // Listening to appStatusNotifierProvider keeps it alive for the lifetime
     // of the router and triggers re-evaluation on maintenance state changes.
     _ref.listen(appStatusNotifierProvider, (_, __) => notifyListeners());
+    // Profile completion gate (B1) — re-evaluate when GET /profile
+    // resolves/refreshes (incl. after login-as-another-account refetch).
+    _ref.listen(profileNotifierProvider, (_, __) => notifyListeners());
   }
 
   String? redirect(_, GoRouterState state) {
@@ -92,6 +97,25 @@ class _RouterNotifier extends ChangeNotifier {
       return path.startsWith('/onboarding') ? null : AppRoutes.onboarding;
     }
 
+    // ── Profile completion gate (B1) ────────────────────────────────────────
+    // Sau login + onboarding, GET /profile phải hoàn tất trước khi vào main.
+    // - Đang tải (chưa có value) → đứng yên ở route hiện tại; router tự chạy
+    //   lại redirect khi profile resolve. (Không đẩy về /onboarding — sẽ làm
+    //   flash màn onboarding mỗi lần mở app / login / refetch.)
+    // - Lỗi mạng (AsyncError, không có value) → KHÔNG khoá user, cho vào main.
+    // - completed == false → bắt buộc màn Hoàn thiện hồ sơ.
+    // - Đã completed mà đang ở màn setup → để màn setup tự điều hướng sau khi
+    //   hiển thị mục tiêu kcal (không redirect ở đây).
+    final profileAsync = _ref.read(profileNotifierProvider);
+    if (profileAsync.isLoading && !profileAsync.hasValue) {
+      return null;
+    }
+    final profile = profileAsync.valueOrNull;
+    if (profile != null && !profile.completed) {
+      return path == AppRoutes.profileSetup ? null : AppRoutes.profileSetup;
+    }
+    if (path == AppRoutes.profileSetup) return null;
+
     // Authenticated and onboarded → kick off auth/onboarding pages to home.
     if (path.startsWith('/auth') || path.startsWith('/onboarding')) {
       return AppRoutes.mainHome;
@@ -118,6 +142,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       ...authRoutes,
       ...onboardingRoutes,
+      ...profileRoutes,
       // StatefulShellRoute for the 4 persistent tabs (home/stats/messages/profile).
       mainShellRoute,
       // Camera là route toàn màn hình ngoài shell — CameraController không

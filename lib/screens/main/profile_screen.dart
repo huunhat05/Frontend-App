@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/profile_provider.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/app_status/neu_dialog_shell.dart';
+import '../../widgets/neu/neu.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -16,7 +21,8 @@ class ProfileScreen extends ConsumerWidget {
           SliverPadding(
             padding: EdgeInsets.fromLTRB(
               20, 16, 20,
-              96 + MediaQuery.of(context).padding.bottom + 16,
+              // +6: độ dày neu của thanh nav.
+              102 + MediaQuery.of(context).padding.bottom + 16,
             ),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
@@ -25,13 +31,12 @@ class ProfileScreen extends ConsumerWidget {
                 const SizedBox(height: 24),
 
                 // Bio
-                Container(
+                // Info card — neu trắng.
+                NeuCard(
+                  radius: NeuRadius.listItem,
+                  depth: 5,
+                  width: double.infinity,
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.border),
-                  ),
                   child: Text(
                     'Sinh viên năm 4 ngành CNTT tại FPT University. Đam mê xây dựng sản phẩm công nghệ và khởi nghiệp.',
                     style: GoogleFonts.inter(
@@ -49,7 +54,7 @@ class ProfileScreen extends ConsumerWidget {
                   _SettingItem(
                       icon: Icons.person_outline_rounded,
                       label: 'Chỉnh sửa hồ sơ',
-                      onTap: () {}),
+                      onTap: () => context.push(AppRoutes.profileEdit)),
                   _SettingItem(
                       icon: Icons.notifications_outlined,
                       label: 'Thông báo',
@@ -78,15 +83,22 @@ class ProfileScreen extends ConsumerWidget {
                       onTap: () {}),
                 ]),
 
-                const SizedBox(height: 16),
-                _SettingsGroup(items: [
-                  _SettingItem(
-                    icon: Icons.logout_rounded,
-                    label: 'Đăng xuất',
-                    onTap: () => _showLogoutDialog(context, ref),
-                    isDestructive: true,
+                const SizedBox(height: 20),
+                // Nút đăng xuất — NeuButton tone error.
+                NeuButton(
+                  onPressed: () => _showLogoutDialog(context, ref),
+                  tone: NeuTones.error,
+                  height: 52,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.logout_rounded,
+                          size: 20, color: Colors.white),
+                      const SizedBox(width: 8),
+                      Text('Đăng xuất', style: NeuText.button16Ink),
+                    ],
                   ),
-                ]),
+                ),
 
                 const SizedBox(height: 32),
               ]),
@@ -100,31 +112,30 @@ class ProfileScreen extends ConsumerWidget {
   void _showLogoutDialog(BuildContext context, WidgetRef ref) {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20)),
-        title: Text('Đăng xuất?',
-            style: GoogleFonts.inter(
-                fontWeight: FontWeight.w700, fontSize: 18)),
-        content: Text(
-          'Bạn có chắc chắn muốn đăng xuất khỏi tài khoản?',
-          style: GoogleFonts.inter(
-              fontSize: 14, color: AppColors.textSecondary),
-        ),
+      builder: (ctx) => NeuDialogShell(
+        icon: Icons.logout_rounded,
+        iconTone: NeuTones.errorSoft,
+        iconColor: AppColors.error,
+        title: 'Đăng xuất?',
+        message: 'Bạn có chắc chắn muốn đăng xuất khỏi tài khoản?',
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Hủy',
-                style: GoogleFonts.inter(color: AppColors.textSecondary)),
-          ),
-          TextButton(
+          NeuButton(
             onPressed: () {
               Navigator.pop(ctx);
               ref.read(authNotifierProvider.notifier).logout();
             },
-            child: Text('Đăng xuất',
-                style: GoogleFonts.inter(
-                    color: AppColors.error, fontWeight: FontWeight.w600)),
+            tone: NeuTones.error,
+            height: 48,
+            child: Text('Đăng xuất', style: NeuText.button16Ink),
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(double.infinity, 44),
+            ),
+            child: Text('Hủy',
+                style: GoogleFonts.inter(color: AppColors.textSecondary)),
           ),
         ],
       ),
@@ -137,10 +148,15 @@ class _ProfileHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final email = ref.watch(currentUserEmailProvider).value;
     final displayEmail = (email != null && email.isNotEmpty) ? email : '—';
-    // Backend chưa lưu tên → tạm suy tên hiển thị từ phần trước @ của email.
+    // Ưu tiên fullName từ hồ sơ sức khỏe; fallback về phần trước @ của email
+    // khi hồ sơ chưa có tên (vd mới hoàn thiện hồ sơ nhưng bỏ trống họ tên).
+    final profile = ref.watch(profileNotifierProvider).valueOrNull;
+    final fullName = profile?.fullName?.trim();
     final localPart =
         (email != null && email.contains('@')) ? email.split('@').first : '';
-    final displayName = localPart.isNotEmpty ? localPart : 'Người dùng Snaf';
+    final displayName = (fullName != null && fullName.isNotEmpty)
+        ? fullName
+        : (localPart.isNotEmpty ? localPart : 'Người dùng Snaf');
     final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'S';
     return SliverAppBar(
       expandedHeight: 200,
@@ -173,14 +189,16 @@ class _ProfileHeader extends ConsumerWidget {
                     Row(
                       children: [
                         // Avatar
+                        // Avatar — khối neu trắng tròn (lớp đáy M).
                         Container(
                           width: 72,
                           height: 72,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                                color: Colors.white, width: 3),
+                          margin:
+                              const EdgeInsets.only(bottom: NeuDepth.m),
+                          decoration: neuDeco(
+                            NeuTones.mainWhite,
+                            r: 36,
+                            d: NeuDepth.m,
                           ),
                           child: Center(
                             child: Text(
@@ -238,7 +256,7 @@ class _ProfileHeader extends ConsumerWidget {
                           ),
                         ),
                         IconButton(
-                          onPressed: () {},
+                          onPressed: () => context.push(AppRoutes.profileEdit),
                           icon: const Icon(Icons.edit_outlined,
                               color: Colors.white, size: 20),
                           style: IconButton.styleFrom(
@@ -264,12 +282,10 @@ class _ProfileHeader extends ConsumerWidget {
 class _StatsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return NeuCard(
+      radius: NeuRadius.listItem,
+      depth: 5,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(16),
-      ),
       child: Row(
         children: [
           const _StatItem(value: '3', label: 'Dự án'),
@@ -348,20 +364,27 @@ class _SettingsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        children: List.generate(items.length * 2 - 1, (i) {
-          if (i.isOdd) {
-            return const Divider(
-                height: 1, indent: 52, endIndent: 0);
-          }
-          return items[i ~/ 2];
-        }),
+    // Nhóm cài đặt — neu card trắng r24. Material trong suốt bo góc để
+    // ripple của ListTile hiện trên nền card (không bị card che).
+    return NeuCard(
+      radius: NeuRadius.listItem,
+      depth: 5,
+      padding: EdgeInsets.zero,
+      child: Material(
+        type: MaterialType.transparency,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(NeuRadius.listItem),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: List.generate(items.length * 2 - 1, (i) {
+            if (i.isOdd) {
+              return const Divider(
+                  height: 1, indent: 52, endIndent: 0);
+            }
+            return items[i ~/ 2];
+          }),
+        ),
       ),
     );
   }
@@ -371,25 +394,25 @@ class _SettingItem extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final bool isDestructive;
 
+  // `isDestructive` đã bỏ: mục "Đăng xuất" giờ là NeuButton tone error
+  // riêng, không còn _SettingItem nào dạng destructive.
   const _SettingItem({
     required this.icon,
     required this.label,
     required this.onTap,
-    this.isDestructive = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final color = isDestructive ? AppColors.error : AppColors.textPrimary;
+    const color = AppColors.textPrimary;
     return ListTile(
       onTap: onTap,
       leading: Container(
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: isDestructive ? AppColors.errorLight : AppColors.surface,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Icon(icon, size: 18, color: color),
@@ -402,10 +425,8 @@ class _SettingItem extends StatelessWidget {
           color: color,
         ),
       ),
-      trailing: isDestructive
-          ? null
-          : const Icon(Icons.chevron_right_rounded,
-              color: AppColors.textHint, size: 18),
+      trailing: const Icon(Icons.chevron_right_rounded,
+          color: AppColors.textHint, size: 18),
       contentPadding:
           const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
       minLeadingWidth: 0,

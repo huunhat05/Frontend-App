@@ -1,17 +1,18 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../data/models/daily_nutrition.dart';
+import '../data/models/meal_entry.dart';
 import '../data/repositories/nutrition_repository.dart';
+import 'auth_provider.dart';
 
 part 'nutrition_provider.g.dart';
 
 // ── Repository provider ────────────────────────────────────────────────────────
-// Để nối backend thật: thay `MockNutritionRepository()` bằng impl HTTP mới.
-// Không cần sửa notifier hay widget.
 
-final nutritionRepositoryProvider = Provider<NutritionRepository>(
-  (_) => MockNutritionRepository(),
-);
+final nutritionRepositoryProvider = Provider<NutritionRepository>((ref) {
+  final apiClient = ref.read(apiClientProvider);
+  return DioNutritionRepository(apiClient);
+});
 
 // ── State cho màn tracking dinh dưỡng ─────────────────────────────────────────
 
@@ -58,5 +59,53 @@ class NutritionDayNotifier extends _$NutritionDayNotifier {
     state = AsyncData(
       NutritionDayState(selectedDate: date, dayData: dayData),
     );
+  }
+
+  /// Tải lại ngày đang chọn — gọi sau mọi thay đổi (thêm/sửa/xoá món).
+  Future<void> refreshSelectedDate() async {
+    final current = state.valueOrNull;
+    final date = current?.selectedDate ?? DateTime.now();
+    final repo = ref.read(nutritionRepositoryProvider);
+    final dayData = await repo.getDayData(date);
+    state = AsyncData(NutritionDayState(selectedDate: date, dayData: dayData));
+  }
+
+  /// Thêm 1 món vào bữa [mealType] của ngày đang chọn, rồi refresh ngày đó.
+  /// [eatenTime] chỉ nên truyền khi bữa chưa có giờ VÀ ngày đang chọn là hôm
+  /// nay (theo "Luồng Flutter" trong contract) — quyết định này do caller làm.
+  Future<void> addMealItem({
+    required MealType mealType,
+    String? eatenTime,
+    required MealItemInput item,
+  }) async {
+    final current = state.valueOrNull;
+    final date = current?.selectedDate ?? DateTime.now();
+    final repo = ref.read(nutritionRepositoryProvider);
+    await repo.addMealItem(
+      date: date,
+      mealType: mealType,
+      eatenTime: eatenTime,
+      item: item,
+    );
+    await refreshSelectedDate();
+  }
+
+  Future<void> updateMealItem({
+    required String mealId,
+    required String itemId,
+    required MealItemInput item,
+  }) async {
+    final repo = ref.read(nutritionRepositoryProvider);
+    await repo.updateMealItem(mealId: mealId, itemId: itemId, item: item);
+    await refreshSelectedDate();
+  }
+
+  Future<void> deleteMealItem({
+    required String mealId,
+    required String itemId,
+  }) async {
+    final repo = ref.read(nutritionRepositoryProvider);
+    await repo.deleteMealItem(mealId: mealId, itemId: itemId);
+    await refreshSelectedDate();
   }
 }

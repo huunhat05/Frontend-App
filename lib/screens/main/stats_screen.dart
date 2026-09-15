@@ -3,37 +3,39 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../data/models/api_response.dart';
 import '../../data/models/daily_nutrition.dart';
+import '../../data/models/health_profile.dart';
 import '../../data/models/meal_entry.dart';
 import '../../providers/nutrition_provider.dart';
+import '../../providers/profile_provider.dart';
+import '../../widgets/neu/neu.dart';
+import '../../widgets/nutrition/meal_item_form_sheet.dart';
+
+// Static TextStyle cache cho các phần neu (heading/nút/chip = Baloo 2).
+class _StS {
+  static final header = GoogleFonts.baloo2(
+    fontSize: 19, fontWeight: FontWeight.w700, color: const Color(0xFF1F2937),
+  );
+  static final toggleOn = GoogleFonts.baloo2(
+    fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white,
+  );
+  static final toggleOff = GoogleFonts.baloo2(
+    fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF9CA3AF),
+  );
+  static final button = GoogleFonts.baloo2(
+    fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white,
+  );
+}
 
 // ─── Màu pastel cục bộ cho màn nutrition tracking ────────────────────────────
 // Giữ riêng ở đây — không import từ nutrition_result_screen (private) để tránh
 // tạo coupling; nhân bản vài hằng là ổn hơn là export file-private consts.
 
-const _kCardGradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFFE9D5FF), Color(0xFFFBCFE8)],
-);
-
 const _kPurpleGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
   colors: [Color(0xFFA78BFA), Color(0xFF818CF8)],
-);
-
-const _kButtonGradient = LinearGradient(
-  begin: Alignment.centerLeft,
-  end: Alignment.centerRight,
-  colors: [Color(0xFFA78BFA), Color(0xFFF0ABFC)],
-);
-
-// Chip ngày được chọn — tím đậm hơn một chút
-const _kDaySelectedGradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFF8B5CF6), Color(0xFFA78BFA)],
 );
 
 // Gradient cho label tab bữa ăn trong timeline
@@ -58,8 +60,7 @@ const _kSnackGradient = LinearGradient(
   colors: [Color(0xFF6EE7B7), Color(0xFF34D399)],
 );
 
-// Chip ngày chưa chọn — lavender nhạt
-const _kDayChipColor = Color(0xFFF3E8FF);
+// Chip ngày chưa chọn — lavender nhạt F3E8FF = NeuTones.dayChip.base
 const _kTimelineLineColor = Color(0xFFE9D5FF);
 const _kTimelineNodeColor = Color(0xFFA78BFA);
 
@@ -88,6 +89,12 @@ const _kChipWeekday = {
   7: 'CN',
 };
 
+bool _isSameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+String _fmtNum(double v) =>
+    v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
 // ─── Chế độ xem ───────────────────────────────────────────────────────────────
 
 enum _ViewMode { day, month }
@@ -104,11 +111,71 @@ class StatsScreen extends ConsumerStatefulWidget {
 class _StatsScreenState extends ConsumerState<StatsScreen> {
   _ViewMode _viewMode = _ViewMode.day;
   final _weightController = TextEditingController();
+  DateTime? _weightLoadedForDate;
+  bool _savingWeight = false;
 
   @override
   void dispose() {
     _weightController.dispose();
     super.dispose();
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
+    );
+  }
+
+  void _syncWeightController(NutritionDayState state) {
+    final loadedFor = _weightLoadedForDate;
+    if (loadedFor != null && _isSameDay(loadedFor, state.selectedDate)) return;
+    _weightLoadedForDate = state.selectedDate;
+    final w = state.dayData.weightKg;
+    _weightController.text = w != null ? _fmtNum(w) : '';
+  }
+
+  Future<void> _saveWeight(String text, DateTime date) async {
+    final trimmed = text.trim().replaceAll(',', '.');
+    if (trimmed.isEmpty || _savingWeight) return;
+    final value = double.tryParse(trimmed);
+    if (value == null || value < 30 || value > 300) {
+      _showError('Cân nặng phải từ 30 đến 300 kg.');
+      return;
+    }
+    setState(() => _savingWeight = true);
+    try {
+      await ref.read(profileRepositoryProvider).updateWeight(date, value);
+      // Refresh cả hồ sơ (health_profiles.weight_kg có thể đổi) lẫn ngày đang
+      // xem (weight_logs của ngày đó).
+      await Future.wait([
+        ref.read(profileNotifierProvider.notifier).refresh(),
+        ref.read(nutritionDayNotifierProvider.notifier).refreshSelectedDate(),
+      ]);
+    } on ApiException catch (e) {
+      _showError(e.friendlyMessage);
+    } catch (_) {
+      _showError('Có lỗi xảy ra, vui lòng thử lại.');
+    } finally {
+      if (mounted) setState(() => _savingWeight = false);
+    }
+  }
+
+  Future<void> _openAddItemSheet(MealEntry meal, DateTime selectedDate) {
+    return showMealItemFormSheet(context, meal: meal, selectedDate: selectedDate);
+  }
+
+  Future<void> _openEditItemSheet(
+    MealEntry meal,
+    MealItem item,
+    DateTime selectedDate,
+  ) {
+    return showMealItemFormSheet(
+      context,
+      meal: meal,
+      selectedDate: selectedDate,
+      existingItem: item,
+    );
   }
 
   @override
@@ -122,14 +189,16 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           loading: () => const Center(
             child: CircularProgressIndicator(color: Color(0xFFA78BFA)),
           ),
-          error: (e, _) => Center(
-            child: Text(
-              'Không tải được dữ liệu.\n$e',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(color: Colors.red, fontSize: 14),
-            ),
+          error: (e, _) => _ErrorView(
+            message: e is ApiException
+                ? e.friendlyMessage
+                : 'Không tải được dữ liệu, vui lòng thử lại.',
+            onRetry: () => ref.invalidate(nutritionDayNotifierProvider),
           ),
-          data: (state) => _buildContent(state),
+          data: (state) {
+            _syncWeightController(state);
+            return _buildContent(state);
+          },
         ),
       ),
     );
@@ -161,7 +230,10 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           // 3. Card tóm tắt dinh dưỡng ngày
           _DailySummaryCard(
             summary: state.dayData.summary,
+            targets: state.dayData.targets,
             weightController: _weightController,
+            savingWeight: _savingWeight,
+            onWeightSubmitted: (v) => _saveWeight(v, state.selectedDate),
           ),
           const SizedBox(height: 16),
 
@@ -170,8 +242,51 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           const SizedBox(height: 28),
 
           // 5. Timeline bữa ăn
-          _MealTimeline(meals: state.dayData.meals),
+          _MealTimeline(
+            meals: state.dayData.meals,
+            selectedDate: state.selectedDate,
+            onAddItem: _openAddItemSheet,
+            onEditItem: _openEditItemSheet,
+          ),
         ],
+      ),
+    );
+  }
+}
+
+// ─── Trạng thái lỗi (có nút thử lại) ─────────────────────────────────────────
+
+class _ErrorView extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _ErrorView({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off_rounded, size: 40, color: Color(0xFF9CA3AF)),
+            const SizedBox(height: 12),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(color: const Color(0xFF6B7280), fontSize: 14),
+            ),
+            const SizedBox(height: 16),
+            NeuButton(
+              onPressed: onRetry,
+              tone: NeuTones.violetPink,
+              width: 160,
+              height: 46,
+              child: Text('Thử lại', style: _StS.button),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -198,14 +313,15 @@ class _HeaderRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          '$weekdayLabel, $dateLabel',
-          style: GoogleFonts.inter(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: const Color(0xFF1F2937),
+        Flexible(
+          child: Text(
+            '$weekdayLabel, $dateLabel',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _StS.header,
           ),
         ),
+        const SizedBox(width: 8),
         _ViewToggle(
           current: viewMode,
           onChanged: onViewModeChanged,
@@ -222,75 +338,26 @@ class _ViewToggle extends StatelessWidget {
 
   const _ViewToggle({required this.current, required this.onChanged});
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 34,
-      decoration: BoxDecoration(
-        color: const Color(0xFFF3E8FF),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      padding: const EdgeInsets.all(3),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _ToggleSegment(
-            label: 'Ngày',
-            selected: current == _ViewMode.day,
-            onTap: () => onChanged(_ViewMode.day),
-          ),
-          _ToggleSegment(
-            label: 'Tháng',
-            selected: current == _ViewMode.month,
-            onTap: () => onChanged(_ViewMode.month),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ToggleSegment extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _ToggleSegment({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+  static const _options = [
+    (_ViewMode.day, 'Ngày'),
+    (_ViewMode.month, 'Tháng'),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: const Color(0xFFA78BFA).withValues(alpha: 0.18),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.inter(
-            fontSize: 13,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            color: selected
-                ? const Color(0xFF7C3AED)
-                : const Color(0xFF9CA3AF),
-          ),
-        ),
+    // Neu segmented: rãnh lõm + thumb violet trượt. Cao 38 (spec 54 dành
+    // cho form auth — quá lớn cho header này).
+    return SizedBox(
+      width: 132,
+      child: NeuSegmented<_ViewMode>(
+        options: _options,
+        value: current,
+        onChanged: onChanged,
+        height: 38,
+        main: true,
+        thumbTone: NeuTones.violet,
+        selectedStyle: _StS.toggleOn,
+        unselectedStyle: _StS.toggleOff,
       ),
     );
   }
@@ -359,18 +426,15 @@ class _DayChip extends StatelessWidget {
     final weekdayAbbr = _kChipWeekday[day.weekday] ?? '';
     final dayNum = day.day.toString();
 
-    return GestureDetector(
+    // Neu chip: chưa chọn = dayChip, chọn = violet (giữ gradient gốc).
+    return NeuChip(
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        width: 40,
-        height: 58,
-        decoration: BoxDecoration(
-          gradient: isSelected ? _kDaySelectedGradient : null,
-          color: isSelected ? null : _kDayChipColor,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
+      selected: isSelected,
+      width: 40,
+      height: 58,
+      radius: NeuRadius.tag,
+      padding: EdgeInsets.zero,
+      child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
@@ -398,7 +462,6 @@ class _DayChip extends StatelessWidget {
             ),
           ],
         ),
-      ),
     );
   }
 }
@@ -407,20 +470,25 @@ class _DayChip extends StatelessWidget {
 
 class _DailySummaryCard extends StatelessWidget {
   final DailyNutrition summary;
+  final NutritionTargets? targets;
   final TextEditingController weightController;
+  final bool savingWeight;
+  final ValueChanged<String> onWeightSubmitted;
 
   const _DailySummaryCard({
     required this.summary,
+    required this.targets,
     required this.weightController,
+    required this.savingWeight,
+    required this.onWeightSubmitted,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: _kCardGradient,
-        borderRadius: BorderRadius.circular(24),
-      ),
+    // Neu card lớn r28, giữ gradient gốc. Padding giữ 18 (spec 20) để
+    // hàng 3 cột không chật ở màn 360w.
+    return NeuCard(
+      tone: NeuTones.lavenderCard,
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -440,19 +508,26 @@ class _DailySummaryCard extends StatelessWidget {
               // Trái: thẻ trắng calo
               Expanded(
                 flex: 3,
-                child: _CalorieCard(calories: summary.calories),
+                child: _CalorieCard(
+                  calories: summary.calories,
+                  targetCalories: targets?.calories,
+                ),
               ),
               const SizedBox(width: 10),
               // Giữa: 3 chỉ số macro
               Expanded(
                 flex: 4,
-                child: _MacroColumn(summary: summary),
+                child: _MacroColumn(summary: summary, targets: targets),
               ),
               const SizedBox(width: 10),
               // Phải: cân nặng
               Expanded(
                 flex: 3,
-                child: _WeightSection(controller: weightController),
+                child: _WeightSection(
+                  controller: weightController,
+                  saving: savingWeight,
+                  onSubmitted: onWeightSubmitted,
+                ),
               ),
             ],
           ),
@@ -464,24 +539,16 @@ class _DailySummaryCard extends StatelessWidget {
 
 class _CalorieCard extends StatelessWidget {
   final double calories;
+  final double? targetCalories;
 
-  const _CalorieCard({required this.calories});
+  const _CalorieCard({required this.calories, this.targetCalories});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return NeuCard(
+      radius: 20,
+      depth: NeuDepth.m,
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFA78BFA).withValues(alpha: 0.15),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
       child: Column(
         children: [
           // Vòng tròn gradient tím với bolt
@@ -509,9 +576,11 @@ class _CalorieCard extends StatelessWidget {
                   ),
                 ),
                 TextSpan(
-                  text: '\nkcal',
+                  text: targetCalories != null
+                      ? ' / ${targetCalories!.toStringAsFixed(0)}'
+                      : '\nkcal',
                   style: GoogleFonts.inter(
-                    fontSize: 10,
+                    fontSize: targetCalories != null ? 12 : 10,
                     color: const Color(0xFF6B7280),
                   ),
                 ),
@@ -520,7 +589,7 @@ class _CalorieCard extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            'Calo',
+            targetCalories != null ? 'kcal · Calo' : 'Calo',
             style: GoogleFonts.inter(
               fontSize: 11,
               color: const Color(0xFF6B7280),
@@ -534,8 +603,9 @@ class _CalorieCard extends StatelessWidget {
 
 class _MacroColumn extends StatelessWidget {
   final DailyNutrition summary;
+  final NutritionTargets? targets;
 
-  const _MacroColumn({required this.summary});
+  const _MacroColumn({required this.summary, this.targets});
 
   @override
   Widget build(BuildContext context) {
@@ -547,7 +617,8 @@ class _MacroColumn extends StatelessWidget {
           gradient: const LinearGradient(
             colors: [Color(0xFFFCD34D), Color(0xFFFBBF24)],
           ),
-          value: '${summary.fatG}g',
+          value: summary.fatG,
+          target: targets?.fatG,
           label: 'Chất béo',
         ),
         const SizedBox(height: 10),
@@ -556,14 +627,16 @@ class _MacroColumn extends StatelessWidget {
           gradient: const LinearGradient(
             colors: [Color(0xFF34D399), Color(0xFF22C55E)],
           ),
-          value: '${summary.carbsG}g',
+          value: summary.carbsG,
+          target: targets?.carbsG,
           label: 'Tinh bột',
         ),
         const SizedBox(height: 10),
         _MacroRow(
           icon: Icons.fitness_center_rounded,
           gradient: _kPurpleGradient,
-          value: '${summary.proteinG}g',
+          value: summary.proteinG,
+          target: targets?.proteinG,
           label: 'Protein',
         ),
       ],
@@ -574,7 +647,8 @@ class _MacroColumn extends StatelessWidget {
 class _MacroRow extends StatelessWidget {
   final IconData icon;
   final LinearGradient gradient;
-  final String value;
+  final double value;
+  final double? target;
   final String label;
 
   const _MacroRow({
@@ -582,10 +656,14 @@ class _MacroRow extends StatelessWidget {
     required this.gradient,
     required this.value,
     required this.label,
+    this.target,
   });
 
   @override
   Widget build(BuildContext context) {
+    final valueText = target != null
+        ? '${value.toStringAsFixed(0)}/${target!.toStringAsFixed(0)}g'
+        : '${value.toStringAsFixed(0)}g';
     return Row(
       children: [
         Container(
@@ -600,7 +678,7 @@ class _MacroRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                value,
+                valueText,
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -624,24 +702,21 @@ class _MacroRow extends StatelessWidget {
 
 class _WeightSection extends StatelessWidget {
   final TextEditingController controller;
+  final bool saving;
+  final ValueChanged<String> onSubmitted;
 
-  const _WeightSection({required this.controller});
+  const _WeightSection({
+    required this.controller,
+    required this.saving,
+    required this.onSubmitted,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return NeuCard(
+      radius: 20,
+      depth: NeuDepth.m,
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFA78BFA).withValues(alpha: 0.12),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -654,42 +729,41 @@ class _WeightSection extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          TextField(
+          // Neu input lõm (viền focus = BoxShadow ôm pill).
+          NeuTextField(
+            hint: 'Cập nhật',
             controller: controller,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            textInputAction: TextInputAction.done,
+            onSubmitted: onSubmitted,
+            main: true,
+            height: 34,
+            horizontalPadding: 8,
             style: GoogleFonts.inter(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: const Color(0xFF1F2937),
             ),
-            decoration: InputDecoration(
-              hintText: 'Cập nhật',
-              hintStyle: GoogleFonts.inter(
-                fontSize: 11,
-                color: const Color(0xFFD1D5DB),
-              ),
-              suffixText: 'kg',
-              suffixStyle: GoogleFonts.inter(
-                fontSize: 11,
-                color: const Color(0xFF9CA3AF),
-              ),
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 8,
-                vertical: 6,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Color(0xFFE9D5FF)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(
-                  color: Color(0xFFA78BFA),
-                  width: 1.5,
-                ),
-              ),
+            hintStyle: GoogleFonts.inter(
+              fontSize: 11,
+              color: const Color(0xFFB8BEC8),
             ),
+            suffixIcon: saving
+                ? const SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 1.6,
+                      color: Color(0xFFA78BFA),
+                    ),
+                  )
+                : Text(
+                    'kg',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      color: const Color(0xFF9CA3AF),
+                    ),
+                  ),
           ),
         ],
       ),
@@ -705,32 +779,14 @@ class _SuggestionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: GestureDetector(
-        onTap: () {
+      child: NeuButton(
+        onPressed: () {
           // TODO: navigate to suggestions screen khi backend sẵn sàng
         },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
-          decoration: BoxDecoration(
-            gradient: _kButtonGradient,
-            borderRadius: BorderRadius.circular(50),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFFA78BFA).withValues(alpha: 0.30),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Text(
-            'Xem đề xuất',
-            style: GoogleFonts.inter(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
-        ),
+        tone: NeuTones.violetPink,
+        width: 200,
+        height: 48,
+        child: Text('Xem đề xuất', style: _StS.button),
       ),
     );
   }
@@ -745,8 +801,17 @@ class _SuggestionButton extends StatelessWidget {
 
 class _MealTimeline extends StatelessWidget {
   final List<MealEntry> meals;
+  final DateTime selectedDate;
+  final Future<void> Function(MealEntry meal, DateTime date) onAddItem;
+  final Future<void> Function(MealEntry meal, MealItem item, DateTime date)
+      onEditItem;
 
-  const _MealTimeline({required this.meals});
+  const _MealTimeline({
+    required this.meals,
+    required this.selectedDate,
+    required this.onAddItem,
+    required this.onEditItem,
+  });
 
   static LinearGradient _labelGradient(MealType type) {
     return switch (type) {
@@ -765,6 +830,9 @@ class _MealTimeline extends StatelessWidget {
         _MealTimelineRow(
           meal: meals[i],
           labelGradient: _labelGradient(meals[i].type),
+          selectedDate: selectedDate,
+          onAddItem: onAddItem,
+          onEditItem: onEditItem,
         ),
       );
       // Đường kẻ nối giữa các bữa (không thêm sau bữa cuối)
@@ -810,34 +878,44 @@ class _TimelineConnector extends StatelessWidget {
 class _MealTimelineRow extends StatelessWidget {
   final MealEntry meal;
   final LinearGradient labelGradient;
+  final DateTime selectedDate;
+  final Future<void> Function(MealEntry meal, DateTime date) onAddItem;
+  final Future<void> Function(MealEntry meal, MealItem item, DateTime date)
+      onEditItem;
 
   const _MealTimelineRow({
     required this.meal,
     required this.labelGradient,
+    required this.selectedDate,
+    required this.onAddItem,
+    required this.onEditItem,
   });
 
   @override
   Widget build(BuildContext context) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Cột trái: label tab bữa ăn
         _MealLabelTab(name: meal.name, gradient: labelGradient),
         const SizedBox(width: 10),
 
         // Nút tròn timeline
-        Container(
-          width: 12,
-          height: 12,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: meal.isFilled ? _kTimelineNodeColor : Colors.white,
-            border: Border.all(color: _kTimelineNodeColor, width: 2),
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: meal.isFilled ? _kTimelineNodeColor : Colors.white,
+              border: Border.all(color: _kTimelineNodeColor, width: 2),
+            ),
           ),
         ),
         const SizedBox(width: 12),
 
-        // Cột phải: giờ + pill dinh dưỡng
+        // Cột phải: giờ + pill dinh dưỡng + danh sách món + nút thêm
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -854,6 +932,21 @@ class _MealTimelineRow extends StatelessWidget {
                 const SizedBox(height: 4),
               ],
               _NutritionPill(meal: meal),
+              if (meal.items.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                ...meal.items.map(
+                  (item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: _MealItemRow(
+                      item: item,
+                      onTap: () => onEditItem(meal, item, selectedDate),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
+              _AddItemButton(onTap: () => onAddItem(meal, selectedDate)),
+              const SizedBox(height: 8),
             ],
           ),
         ),
@@ -906,27 +999,15 @@ class _NutritionPill extends StatelessWidget {
     final kcalStr = meal.isFilled
         ? '${meal.calories.toStringAsFixed(0)} kcal'
         : '000 kcal';
-    final fatStr = meal.isFilled ? '${meal.fatG}g' : '0g';
-    final carbsStr = meal.isFilled ? '${meal.carbsG}g' : '0g';
-    final proteinStr = meal.isFilled ? '${meal.proteinG}g' : '0g';
+    final fatStr = meal.isFilled ? '${_fmtNum(meal.fatG)}g' : '0g';
+    final carbsStr = meal.isFilled ? '${_fmtNum(meal.carbsG)}g' : '0g';
+    final proteinStr = meal.isFilled ? '${_fmtNum(meal.proteinG)}g' : '0g';
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFFE9D5FF),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFA78BFA).withValues(alpha: 0.08),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    // Pill neu M: thân trắng + lớp đáy lavender thay cho viền.
+    return NeuCard(
+      radius: 20,
+      depth: NeuDepth.m,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Wrap(
         spacing: 8,
         runSpacing: 4,
@@ -982,6 +1063,89 @@ class _PillChip extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+// ─── Món ăn trong bữa — chạm để sửa/xoá ──────────────────────────────────────
+
+class _MealItemRow extends StatelessWidget {
+  final MealItem item;
+  final VoidCallback onTap;
+
+  const _MealItemRow({required this.item, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final qtyLabel = (item.quantity != null)
+        ? ' · ${_fmtNum(item.quantity!)}${item.unit != null ? ' ${item.unit}' : ''}'
+        : '';
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${item.name}$qtyLabel',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFF374151),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${item.calories.toStringAsFixed(0)} kcal',
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF6B7280),
+                ),
+              ),
+              const SizedBox(width: 2),
+              const Icon(Icons.chevron_right_rounded, size: 16, color: Color(0xFFB8BEC8)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AddItemButton extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _AddItemButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return NeuChip(
+      onTap: onTap,
+      radius: 14,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.add_rounded, size: 15, color: Color(0xFF5826A8)),
+          const SizedBox(width: 4),
+          Text(
+            'Thêm món',
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF5826A8),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -17,6 +17,13 @@ abstract final class AppRoutes {
 
   static const onboarding = '/onboarding';
 
+  /// Màn "Hoàn thiện hồ sơ" bắt buộc sau login+onboarding khi
+  /// `GET /profile` trả `completed == false`. Ngoài shell (không có nav bar).
+  static const profileSetup = '/profile/setup';
+
+  /// Màn chỉnh sửa hồ sơ — mở từ tab Profile ("Chỉnh sửa hồ sơ"), điền sẵn.
+  static const profileEdit = '/profile/edit';
+
   static const mainHome = '/main/home';
   static const mainStats = '/main/stats';
   static const mainCamera = '/main/camera';
