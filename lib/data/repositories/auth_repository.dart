@@ -49,6 +49,12 @@ abstract interface class AuthRepository {
   /// Đặt lại mật khẩu bằng mã OTP đã nhận qua email. Ném [ApiException] nếu thất bại.
   Future<void> resetPassword(String email, String otp, String newPassword);
 
+  /// Đổi mật khẩu khi đã đăng nhập (yêu cầu mật khẩu hiện tại đúng). Ném
+  /// [ApiException] nếu thất bại (vd sai mật khẩu hiện tại, mật khẩu mới không
+  /// hợp lệ). Backend thu hồi TOÀN BỘ phiên đăng nhập sau khi đổi thành công —
+  /// caller (AuthNotifier) chịu trách nhiệm tự logout cục bộ để đồng bộ.
+  Future<void> changePassword(String currentPassword, String newPassword);
+
   /// Calls the logout endpoint (best-effort) then clears all stored tokens.
   Future<void> logout();
 }
@@ -252,6 +258,20 @@ class DioAuthRepository implements AuthRepository {
       await _dio.post(
         '/auth/reset-password',
         data: {'email': email, 'otp': otp, 'newPassword': newPassword},
+      );
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  // ── changePassword ───────────────────────────────────────────────────────────
+
+  @override
+  Future<void> changePassword(String currentPassword, String newPassword) async {
+    try {
+      await _dio.post(
+        '/auth/change-password',
+        data: {'currentPassword': currentPassword, 'newPassword': newPassword},
       );
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);

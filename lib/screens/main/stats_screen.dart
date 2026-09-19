@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -932,6 +933,10 @@ class _MealTimelineRow extends StatelessWidget {
                 const SizedBox(height: 4),
               ],
               _NutritionPill(meal: meal),
+              if (meal.imageUrl != null) ...[
+                const SizedBox(height: 8),
+                _MealPhoto(url: meal.imageUrl!),
+              ],
               if (meal.items.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 ...meal.items.map(
@@ -951,6 +956,62 @@ class _MealTimelineRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Ảnh bữa ăn (URL ký tạm, query đổi mỗi lần tải) — cacheKey bỏ query để không tải lại ảnh cũ.
+/// Chạm để xem toàn màn hình. Lỗi/hết hạn thì ẩn đi.
+class _MealPhoto extends StatelessWidget {
+  final String url;
+
+  const _MealPhoto({required this.url});
+
+  String get _cacheKey => Uri.parse(url).replace(query: '').toString();
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => _openFullScreen(context),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: CachedNetworkImage(
+          imageUrl: url,
+          cacheKey: _cacheKey,
+          height: 120,
+          width: double.infinity,
+          fit: BoxFit.cover,
+          placeholder: (_, __) => Container(
+            height: 120,
+            color: const Color(0xFFF3F4F6),
+          ),
+          errorWidget: (_, __, ___) => const SizedBox.shrink(),
+        ),
+      ),
+    );
+  }
+
+  void _openFullScreen(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (ctx) => GestureDetector(
+        onTap: () => Navigator.of(ctx).pop(),
+        child: InteractiveViewer(
+          child: Center(
+            child: CachedNetworkImage(
+              imageUrl: url,
+              cacheKey: _cacheKey,
+              fit: BoxFit.contain,
+              errorWidget: (_, __, ___) => const Icon(
+                Icons.broken_image_outlined,
+                color: Colors.white54,
+                size: 48,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

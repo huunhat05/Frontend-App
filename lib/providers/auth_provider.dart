@@ -114,6 +114,19 @@ class AuthNotifier extends _$AuthNotifier {
     await repo.resetPassword(email, otp, newPassword);
   }
 
+  // ── changePassword ───────────────────────────────────────────────────────────
+  // Backend thu hồi mọi phiên đăng nhập ngay khi đổi mật khẩu thành công → tự
+  // logout cục bộ ở đây (xoá token, đổi state sang false) để đồng bộ ngay thay
+  // vì chờ request kế tiếp bị 401 rồi mới phát hiện. go_router redirect (dựa
+  // trên state này) sẽ tự đưa người dùng về màn đăng nhập.
+
+  Future<void> changePassword(String currentPassword, String newPassword) async {
+    final repo = ref.read(authRepositoryProvider);
+    await repo.changePassword(currentPassword, newPassword);
+    await repo.logout();
+    state = const AsyncData(false);
+  }
+
   // ── login ────────────────────────────────────────────────────────────────────
   // Lưu token qua repo, sau đó đổi state sang true để router redirect về home.
 

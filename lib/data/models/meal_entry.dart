@@ -120,6 +120,9 @@ class MealEntry {
   /// Danh sách món ăn trong bữa — rỗng nếu slot trống.
   final List<MealItem> items;
 
+  /// Link ảnh bữa ăn (URL ký tạm từ R2, hết hạn sau ~60 phút) — null nếu không có ảnh.
+  final String? imageUrl;
+
   const MealEntry({
     this.id,
     required this.type,
@@ -131,6 +134,7 @@ class MealEntry {
     required this.proteinG,
     required this.isFilled,
     this.items = const [],
+    this.imageUrl,
   });
 
   static const _nameByType = {
@@ -158,6 +162,7 @@ class MealEntry {
       proteinG: (totals?['proteinG'] as num?)?.toDouble() ?? 0,
       isFilled: items.isNotEmpty,
       items: items,
+      imageUrl: json['imageUrl'] as String?,
     );
   }
 

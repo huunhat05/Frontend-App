@@ -24,6 +24,9 @@ abstract final class AppRoutes {
   /// Màn chỉnh sửa hồ sơ — mở từ tab Profile ("Chỉnh sửa hồ sơ"), điền sẵn.
   static const profileEdit = '/profile/edit';
 
+  /// Màn đổi mật khẩu — mở từ tab Profile ("Đổi mật khẩu"), yêu cầu đăng nhập.
+  static const profileChangePassword = '/profile/change-password';
+
   static const mainHome = '/main/home';
   static const mainStats = '/main/stats';
   static const mainCamera = '/main/camera';

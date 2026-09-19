@@ -108,4 +108,19 @@ class NutritionDayNotifier extends _$NutritionDayNotifier {
     await repo.deleteMealItem(mealId: mealId, itemId: itemId);
     await refreshSelectedDate();
   }
+
+  /// Refresh ngày [date] nếu đó đúng là ngày đang được xem — dùng sau khi
+  /// một màn khác (vd kết quả phân tích AI) lưu dữ liệu cho ngày này, để
+  /// tránh tải lại nhầm ngày đang hiển thị.
+  Future<void> refreshIfSelected(DateTime date) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final selected = current.selectedDate;
+    final isSameDay = selected.year == date.year &&
+        selected.month == date.month &&
+        selected.day == date.day;
+    if (isSameDay) {
+      await refreshSelectedDate();
+    }
+  }
 }

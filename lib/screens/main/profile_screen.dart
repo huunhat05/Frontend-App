@@ -56,6 +56,11 @@ class ProfileScreen extends ConsumerWidget {
                       label: 'Chỉnh sửa hồ sơ',
                       onTap: () => context.push(AppRoutes.profileEdit)),
                   _SettingItem(
+                      icon: Icons.lock_outline_rounded,
+                      label: 'Đổi mật khẩu',
+                      onTap: () =>
+                          context.push(AppRoutes.profileChangePassword)),
+                  _SettingItem(
                       icon: Icons.notifications_outlined,
                       label: 'Thông báo',
                       onTap: () {}),

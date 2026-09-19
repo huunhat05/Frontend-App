@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:intl/intl.dart';
 
 import '../api_client.dart';
 import '../models/api_response.dart';
 import '../models/daily_nutrition.dart';
+import '../models/food_analysis.dart';
 import '../models/meal_entry.dart';
 
 // ── Abstract interface ─────────────────────────────────────────────────────────
@@ -11,6 +14,14 @@ import '../models/meal_entry.dart';
 abstract interface class NutritionRepository {
   /// GET /nutrition?date=yyyy-MM-dd — trả dữ liệu dinh dưỡng của ngày [date].
   Future<NutritionDayData> getDayData(DateTime date);
+
+  /// POST /meals/analyze — gửi ảnh món ăn (multipart, field `image`) để AI
+  /// phân tích. Có thể mất 5-15s nên dùng receiveTimeout riêng, dài hơn mặc
+  /// định của [ApiClient]. Ném [ApiException] nếu thất bại (xem các mã lỗi
+  /// trong contract: invalid_image, ai_daily_limit_exceeded,
+  /// ai_not_configured, ai_analysis_failed).
+  /// [note]: ghi chú tùy chọn của user cho AI (tối đa 200 ký tự), null/rỗng thì không gửi.
+  Future<FoodAnalysisResult> analyzeImage(String path, {String? note});
 
   /// POST /meals — thêm 1 món vào bữa [mealType] của ngày [date] (tạo bữa nếu
   /// chưa có). [eatenTime] định dạng `HH:mm`, chỉ gửi khi cần set/ghi đè giờ ăn.
@@ -20,6 +31,21 @@ abstract interface class NutritionRepository {
     String? eatenTime,
     String? note,
     required MealItemInput item,
+    String? source,
+    String? imageKey,
+  });
+
+  /// POST /meals — thêm nhiều món cùng lúc vào bữa [mealType] của ngày [date]
+  /// (tạo bữa nếu chưa có). Dùng cho luồng lưu kết quả phân tích AI.
+  /// [source] ('MANUAL'|'AI') và [imageKey] là optional theo contract.
+  Future<MealEntry> addMealItems({
+    required DateTime date,
+    required MealType mealType,
+    String? eatenTime,
+    String? note,
+    required List<MealItemInput> items,
+    String? source,
+    String? imageKey,
   });
 
   /// PATCH /meals/{mealId} — cập nhật giờ ăn/ghi chú của một bữa đã tồn tại.
@@ -79,12 +105,60 @@ class DioNutritionRepository implements NutritionRepository {
   }
 
   @override
+  Future<FoodAnalysisResult> analyzeImage(String path, {String? note}) async {
+    try {
+      final fileName = path.split(Platform.pathSeparator).last;
+      final formData = FormData.fromMap({
+        'image': await MultipartFile.fromFile(path, filename: fileName),
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      });
+      final resp = await _dio.post(
+        '/meals/analyze',
+        data: formData,
+        // AI có thể mất 5-15s để phân tích — dài hơn timeout mặc định 15s.
+        options: Options(receiveTimeout: const Duration(seconds: 60)),
+      );
+      final data = resp.data as Map<String, dynamic>;
+      final apiResponse = ApiResponse.fromJson(
+        data,
+        (json) => FoodAnalysisResult.fromJson(json as Map<String, dynamic>),
+      );
+      return apiResponse.result!;
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  @override
   Future<MealEntry> addMealItem({
     required DateTime date,
     required MealType mealType,
     String? eatenTime,
     String? note,
     required MealItemInput item,
+    String? source,
+    String? imageKey,
+  }) {
+    return addMealItems(
+      date: date,
+      mealType: mealType,
+      eatenTime: eatenTime,
+      note: note,
+      items: [item],
+      source: source,
+      imageKey: imageKey,
+    );
+  }
+
+  @override
+  Future<MealEntry> addMealItems({
+    required DateTime date,
+    required MealType mealType,
+    String? eatenTime,
+    String? note,
+    required List<MealItemInput> items,
+    String? source,
+    String? imageKey,
   }) async {
     try {
       final resp = await _dio.post(
@@ -94,7 +168,9 @@ class DioNutritionRepository implements NutritionRepository {
           'mealType': mealType.apiValue,
           if (eatenTime != null) 'eatenTime': eatenTime,
           if (note != null) 'note': note,
-          'items': [item.toJson()],
+          if (source != null) 'source': source,
+          if (imageKey != null) 'imageKey': imageKey,
+          'items': items.map((e) => e.toJson()).toList(),
         },
       );
       return _mealFromResponse(resp);
@@ -185,12 +261,32 @@ class MockNutritionRepository implements NutritionRepository {
   }
 
   @override
+  Future<FoodAnalysisResult> analyzeImage(String path, {String? note}) async {
+    throw UnimplementedError('MockNutritionRepository không hỗ trợ phân tích ảnh.');
+  }
+
+  @override
   Future<MealEntry> addMealItem({
     required DateTime date,
     required MealType mealType,
     String? eatenTime,
     String? note,
     required MealItemInput item,
+    String? source,
+    String? imageKey,
+  }) async {
+    throw UnimplementedError('MockNutritionRepository không hỗ trợ ghi dữ liệu.');
+  }
+
+  @override
+  Future<MealEntry> addMealItems({
+    required DateTime date,
+    required MealType mealType,
+    String? eatenTime,
+    String? note,
+    required List<MealItemInput> items,
+    String? source,
+    String? imageKey,
   }) async {
     throw UnimplementedError('MockNutritionRepository không hỗ trợ ghi dữ liệu.');
   }
