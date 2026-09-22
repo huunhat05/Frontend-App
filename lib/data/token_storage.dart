@@ -1,5 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'demo/demo_store.dart' show kDemoLoginEnabled;
+
 // ── Token storage (flutter_secure_storage backed) ─────────────────────────────
 // Stores JWT tokens securely on the device keychain / keystore.
 // All methods are safe to call from any isolate context.
@@ -51,6 +53,23 @@ class TokenStorage {
       _storage.delete(key: _kEmail),
     ]);
   }
+
+  /// Token giả lưu khi đăng nhập tài khoản demo (xem data/demo/demo_store.dart).
+  static const demoAccessToken = 'snaf-demo-access-token';
+
+  /// Lưu phiên demo: token giả (để isAuthenticated/khởi động lại vẫn giữ đăng
+  /// nhập) + email hiển thị ở profile.
+  Future<void> saveDemoSession(String email) async {
+    await saveTokens(
+        accessToken: demoAccessToken, refreshToken: demoAccessToken);
+    await saveEmail(email);
+  }
+
+  /// true khi token đang lưu là của tài khoản demo và build cho phép demo.
+  /// Build tắt demo mà còn token cũ → coi như phiên thường; request đầu tiên
+  /// bị 401 → refresh thất bại → tự đăng xuất.
+  Future<bool> isDemoSession() async =>
+      kDemoLoginEnabled && await readAccessToken() == demoAccessToken;
 
   /// Returns true when an access token is present (does not validate expiry).
   Future<bool> hasToken() async {

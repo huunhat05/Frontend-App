@@ -1,0 +1,137 @@
+import '../models/app_status.dart';
+import '../models/daily_nutrition.dart';
+import '../models/food_analysis.dart';
+import '../models/health_profile.dart';
+import '../models/meal_entry.dart';
+import '../repositories/app_status_repository.dart';
+import '../repositories/nutrition_repository.dart';
+import '../repositories/profile_repository.dart';
+import 'demo_store.dart';
+
+// ── Repository cho tài khoản demo ─────────────────────────────────────────────
+// Cài đặt đầy đủ các interface repository trên DemoStore, không gọi backend.
+// Provider tương ứng chọn Demo* thay cho Dio* khi demoSessionProvider == true
+// (xem providers/demo_provider.dart).
+
+const _fakeLatency = Duration(milliseconds: 250);
+
+Future<T> _fake<T>(T Function() compute) async {
+  await Future.delayed(_fakeLatency);
+  return compute();
+}
+
+// ── Nutrition ─────────────────────────────────────────────────────────────────
+
+class DemoNutritionRepository implements NutritionRepository {
+  DemoNutritionRepository(this._store);
+
+  final DemoStore _store;
+
+  @override
+  Future<NutritionDayData> getDayData(DateTime date) =>
+      _fake(() => _store.dayData(date));
+
+  @override
+  Future<FoodAnalysisResult> analyzeImage(String path, {String? note}) async {
+    // Giả lập AI phân tích mất vài giây
+    await Future.delayed(const Duration(milliseconds: 1500));
+    return _store.analyzeImage();
+  }
+
+  @override
+  Future<MealEntry> addMealItem({
+    required DateTime date,
+    required MealType mealType,
+    String? eatenTime,
+    String? note,
+    required MealItemInput item,
+    String? source,
+    String? imageKey,
+  }) {
+    return addMealItems(
+      date: date,
+      mealType: mealType,
+      eatenTime: eatenTime,
+      note: note,
+      items: [item],
+      source: source,
+      imageKey: imageKey,
+    );
+  }
+
+  @override
+  Future<MealEntry> addMealItems({
+    required DateTime date,
+    required MealType mealType,
+    String? eatenTime,
+    String? note,
+    required List<MealItemInput> items,
+    String? source,
+    String? imageKey,
+  }) {
+    return _fake(() => _store.addItems(
+          date: date,
+          mealType: mealType,
+          eatenTime: eatenTime,
+          note: note,
+          items: items,
+        ));
+  }
+
+  @override
+  Future<MealEntry> updateMeal({
+    required String mealId,
+    String? eatenTime,
+    String? note,
+  }) =>
+      _fake(() => _store.updateMeal(mealId, eatenTime: eatenTime, note: note));
+
+  @override
+  Future<MealEntry> updateMealItem({
+    required String mealId,
+    required String itemId,
+    required MealItemInput item,
+  }) =>
+      _fake(() => _store.updateItem(mealId, itemId, item));
+
+  @override
+  Future<MealEntry> deleteMealItem({
+    required String mealId,
+    required String itemId,
+  }) =>
+      _fake(() => _store.deleteItem(mealId, itemId));
+
+  @override
+  Future<void> deleteMeal(String mealId) =>
+      _fake(() => _store.deleteMeal(mealId));
+}
+
+// ── Profile ───────────────────────────────────────────────────────────────────
+
+class DemoProfileRepository implements ProfileRepository {
+  DemoProfileRepository(this._store);
+
+  final DemoStore _store;
+
+  @override
+  Future<HealthProfile> getProfile() => _fake(() => _store.profile);
+
+  @override
+  Future<HealthProfile> updateProfile(ProfileUpdateInput input) =>
+      _fake(() => _store.updateProfile(input));
+
+  @override
+  Future<WeightLogEntry> updateWeight(DateTime date, double weightKg) =>
+      _fake(() => _store.updateWeight(date, weightKg));
+}
+
+// ── App status ────────────────────────────────────────────────────────────────
+
+/// Demo: không bảo trì, không update, không thông báo.
+class DemoAppStatusRepository implements AppStatusRepository {
+  const DemoAppStatusRepository();
+
+  @override
+  Future<AppStatus> fetchStatus({String? currentVersion}) async =>
+      AppStatus.benign();
+}

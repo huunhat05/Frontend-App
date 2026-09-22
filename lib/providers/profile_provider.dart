@@ -1,14 +1,19 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../data/demo/demo_repositories.dart';
 import '../data/models/health_profile.dart';
 import '../data/repositories/profile_repository.dart';
 import 'auth_provider.dart';
+import 'demo_provider.dart';
 
 part 'profile_provider.g.dart';
 
 // ── Repository provider ───────────────────────────────────────────────────────
 
 final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
+  if (ref.watch(demoSessionProvider)) {
+    return DemoProfileRepository(ref.watch(demoStoreProvider));
+  }
   final apiClient = ref.read(apiClientProvider);
   return DioProfileRepository(apiClient);
 });

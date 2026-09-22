@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../data/api_client.dart';
+import '../data/demo/demo_store.dart';
+import '../data/models/api_response.dart';
 import '../data/token_storage.dart';
 import '../data/repositories/auth_repository.dart';
+import 'demo_provider.dart';
 
 part 'auth_provider.g.dart';
 
@@ -19,6 +22,7 @@ final apiClientProvider = Provider<ApiClient>((ref) {
 
 // ── Repository provider ───────────────────────────────────────────────────────
 // Trỏ sang DioAuthRepository (real backend).  Thay giá trị này để mock khi test.
+// Tài khoản demo không đi qua repository này — AuthNotifier tự xử lý.
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final apiClient = ref.read(apiClientProvider);
@@ -53,6 +57,11 @@ class AuthNotifier extends _$AuthNotifier {
       state = const AsyncData(false);
     });
     ref.onDispose(subscription.cancel);
+
+    // Khôi phục phiên demo (nếu token đang lưu là token demo) trước khi báo
+    // đã đăng nhập, để các repository provider chọn đúng Demo* ngay từ đầu.
+    final isDemo = await ref.read(tokenStorageProvider).isDemoSession();
+    ref.read(demoSessionProvider.notifier).set(isDemo);
 
     return repo.isAuthenticated();
   }
@@ -120,7 +129,14 @@ class AuthNotifier extends _$AuthNotifier {
   // vì chờ request kế tiếp bị 401 rồi mới phát hiện. go_router redirect (dựa
   // trên state này) sẽ tự đưa người dùng về màn đăng nhập.
 
-  Future<void> changePassword(String currentPassword, String newPassword) async {
+  Future<void> changePassword(
+      String currentPassword, String newPassword) async {
+    if (ref.read(demoSessionProvider)) {
+      throw const ApiException(
+        code: 'demo_mode',
+        message: 'Tài khoản demo không đổi được mật khẩu.',
+      );
+    }
     final repo = ref.read(authRepositoryProvider);
     await repo.changePassword(currentPassword, newPassword);
     await repo.logout();
@@ -131,6 +147,13 @@ class AuthNotifier extends _$AuthNotifier {
   // Lưu token qua repo, sau đó đổi state sang true để router redirect về home.
 
   Future<void> login(String email, String password) async {
+    // Tài khoản demo: không gọi backend, dùng dữ liệu giả (xem demo_store.dart).
+    if (isDemoCredentials(email, password)) {
+      await ref.read(tokenStorageProvider).saveDemoSession(kDemoEmail);
+      ref.read(demoSessionProvider.notifier).set(true);
+      state = const AsyncData(true);
+      return;
+    }
     final repo = ref.read(authRepositoryProvider);
     await repo.login(email, password);
     state = const AsyncData(true);
@@ -149,8 +172,14 @@ class AuthNotifier extends _$AuthNotifier {
   // ── logout ───────────────────────────────────────────────────────────────────
 
   Future<void> logout() async {
-    final repo = ref.read(authRepositoryProvider);
-    await repo.logout();
+    if (ref.read(demoSessionProvider)) {
+      await ref.read(tokenStorageProvider).clear();
+      ref.read(demoSessionProvider.notifier).set(false);
+      ref.invalidate(demoStoreProvider); // lần demo sau về lại dữ liệu mẫu
+    } else {
+      final repo = ref.read(authRepositoryProvider);
+      await repo.logout();
+    }
     state = const AsyncData(false);
   }
 }
