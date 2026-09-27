@@ -65,7 +65,7 @@ const _kSvgProfile = '''<svg width="38" height="38" viewBox="0 0 38 38" fill="no
 
 const _kSlotSvgs = [_kSvgHome, _kSvgStats, _kSvgChat, _kSvgProfile];
 const _kFabSvg = _kSvgCamera;
-const _kA11yLabels = ['Home', 'Stats', 'Camera', 'Messages', 'Profile'];
+const _kA11yLabels = ['Home', 'Stats', 'Camera', 'AI Coach', 'Profile'];
 
 // ─── CurvedNavBar ─────────────────────────────────────────────────────────────
 //

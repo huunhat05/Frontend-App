@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'navigation_types.dart';
+import '../screens/main/ai_coach_screen.dart';
 import '../screens/main/camera_screen.dart';
 import '../screens/main/home_screen.dart';
 import '../screens/main/nutrition_result_screen.dart';
-import '../screens/main/messages_screen.dart';
 import '../screens/main/profile_screen.dart';
 import '../screens/main/stats_screen.dart';
 import '../widgets/nav_bar/curved_nav_bar.dart';
@@ -54,7 +54,7 @@ final mainShellRoute = StatefulShellRoute.indexedStack(
       routes: [
         GoRoute(
           path: AppRoutes.mainMessages,
-          pageBuilder: (_, __) => const NoTransitionPage(child: MessagesScreen()),
+          pageBuilder: (_, __) => const NoTransitionPage(child: AiCoachScreen()),
         ),
       ],
     ),
