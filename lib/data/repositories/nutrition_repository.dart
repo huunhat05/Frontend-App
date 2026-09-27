@@ -8,6 +8,7 @@ import '../models/api_response.dart';
 import '../models/daily_nutrition.dart';
 import '../models/food_analysis.dart';
 import '../models/meal_entry.dart';
+import '../models/suggestion.dart';
 
 // ── Abstract interface ─────────────────────────────────────────────────────────
 
@@ -21,7 +22,32 @@ abstract interface class NutritionRepository {
   /// trong contract: invalid_image, ai_daily_limit_exceeded,
   /// ai_not_configured, ai_analysis_failed).
   /// [note]: ghi chú tùy chọn của user cho AI (tối đa 200 ký tự), null/rỗng thì không gửi.
-  Future<FoodAnalysisResult> analyzeImage(String path, {String? note});
+  /// [mealType]: loại bữa tùy chọn — thiếu thì backend tự suy theo giờ VN.
+  Future<FoodAnalysisResult> analyzeImage(
+    String path, {
+    String? note,
+    MealType? mealType,
+  });
+
+  /// POST /meals/score — chấm lại điểm bữa ăn khi user sửa/xoá/thêm món hoặc
+  /// đổi loại bữa ở màn kết quả phân tích (không tốn lượt AI, deterministic).
+  /// Trả null nếu user chưa có targets (hồ sơ chưa đủ).
+  /// [aiQuality]: điểm chất lượng (0-15) AI chấm lúc phân tích ảnh — truyền
+  /// lại để QUALITY dùng điểm AI thay vì suy từ flags (xem contract §4).
+  Future<MealScore?> scoreMeal({
+    required MealType mealType,
+    required List<MealItemInput> items,
+    List<MealFlag>? flags,
+    int? aiQuality,
+  });
+
+  /// GET /nutrition/suggestions — gợi ý món còn thiếu cho bữa [mealType] của
+  /// ngày [date]. [refresh]=true bỏ qua cache (tốn lượt AI).
+  Future<SuggestionsResult> getSuggestions({
+    required DateTime date,
+    MealType? mealType,
+    bool refresh = false,
+  });
 
   /// POST /meals — thêm 1 món vào bữa [mealType] của ngày [date] (tạo bữa nếu
   /// chưa có). [eatenTime] định dạng `HH:mm`, chỉ gửi khi cần set/ghi đè giờ ăn.
@@ -38,6 +64,9 @@ abstract interface class NutritionRepository {
   /// POST /meals — thêm nhiều món cùng lúc vào bữa [mealType] của ngày [date]
   /// (tạo bữa nếu chưa có). Dùng cho luồng lưu kết quả phân tích AI.
   /// [source] ('MANUAL'|'AI') và [imageKey] là optional theo contract.
+  /// [flags] = nhãn AI từ kết quả phân tích — lưu theo món để chấm điểm bữa đã lưu.
+  /// [aiQuality] = điểm chất lượng (0-15) AI chấm — gán cho MỌI món trong
+  /// request (giống [flags]), null thì không gửi.
   Future<MealEntry> addMealItems({
     required DateTime date,
     required MealType mealType,
@@ -46,6 +75,8 @@ abstract interface class NutritionRepository {
     required List<MealItemInput> items,
     String? source,
     String? imageKey,
+    List<MealFlag> flags = const [],
+    int? aiQuality,
   });
 
   /// PATCH /meals/{mealId} — cập nhật giờ ăn/ghi chú của một bữa đã tồn tại.
@@ -105,12 +136,17 @@ class DioNutritionRepository implements NutritionRepository {
   }
 
   @override
-  Future<FoodAnalysisResult> analyzeImage(String path, {String? note}) async {
+  Future<FoodAnalysisResult> analyzeImage(
+    String path, {
+    String? note,
+    MealType? mealType,
+  }) async {
     try {
       final fileName = path.split(Platform.pathSeparator).last;
       final formData = FormData.fromMap({
         'image': await MultipartFile.fromFile(path, filename: fileName),
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        if (mealType != null) 'mealType': mealType.apiValue,
       });
       final resp = await _dio.post(
         '/meals/analyze',
@@ -122,6 +158,60 @@ class DioNutritionRepository implements NutritionRepository {
       final apiResponse = ApiResponse.fromJson(
         data,
         (json) => FoodAnalysisResult.fromJson(json as Map<String, dynamic>),
+      );
+      return apiResponse.result!;
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  @override
+  Future<MealScore?> scoreMeal({
+    required MealType mealType,
+    required List<MealItemInput> items,
+    List<MealFlag>? flags,
+    int? aiQuality,
+  }) async {
+    try {
+      final resp = await _dio.post(
+        '/meals/score',
+        data: {
+          'mealType': mealType.apiValue,
+          'items': items.map((e) => e.toJson()).toList(),
+          if (flags != null) 'flags': flags.map((e) => e.apiValue).toList(),
+          if (aiQuality != null) 'aiQuality': aiQuality,
+        },
+      );
+      final data = resp.data as Map<String, dynamic>;
+      final apiResponse = ApiResponse.fromJson(
+        data,
+        (json) => MealScore.fromJson(json as Map<String, dynamic>),
+      );
+      return apiResponse.result;
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  @override
+  Future<SuggestionsResult> getSuggestions({
+    required DateTime date,
+    MealType? mealType,
+    bool refresh = false,
+  }) async {
+    try {
+      final resp = await _dio.get(
+        '/nutrition/suggestions',
+        queryParameters: {
+          'date': formatApiDate(date),
+          if (mealType != null) 'mealType': mealType.apiValue,
+          if (refresh) 'refresh': true,
+        },
+      );
+      final data = resp.data as Map<String, dynamic>;
+      final apiResponse = ApiResponse.fromJson(
+        data,
+        (json) => SuggestionsResult.fromJson(json as Map<String, dynamic>),
       );
       return apiResponse.result!;
     } on DioException catch (e) {
@@ -159,6 +249,8 @@ class DioNutritionRepository implements NutritionRepository {
     required List<MealItemInput> items,
     String? source,
     String? imageKey,
+    List<MealFlag> flags = const [],
+    int? aiQuality,
   }) async {
     try {
       final resp = await _dio.post(
@@ -170,6 +262,8 @@ class DioNutritionRepository implements NutritionRepository {
           if (note != null) 'note': note,
           if (source != null) 'source': source,
           if (imageKey != null) 'imageKey': imageKey,
+          if (flags.isNotEmpty) 'flags': flags.map((f) => f.apiValue).toList(),
+          if (aiQuality != null) 'aiQuality': aiQuality,
           'items': items.map((e) => e.toJson()).toList(),
         },
       );

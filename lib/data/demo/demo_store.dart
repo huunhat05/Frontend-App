@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/api_response.dart';
+import '../models/coach_message.dart';
 import '../models/daily_nutrition.dart';
 import '../models/food_analysis.dart';
 import '../models/health_profile.dart';
 import '../models/meal_entry.dart';
+import '../models/suggestion.dart';
 import '../repositories/nutrition_repository.dart' show formatApiDate;
 
 // ── Tài khoản demo ─────────────────────────────────────────────────────────────
@@ -176,6 +178,21 @@ class DemoStore {
       proteinG: meal.items.fold(0.0, (s, i) => s + i.proteinG),
       isFilled: true,
       items: List.unmodifiable(meal.items),
+      score: computeDemoScore(
+        mealType: type,
+        items: [
+          for (final i in meal.items)
+            MealItemInput(
+              name: i.name,
+              calories: i.calories,
+              proteinG: i.proteinG,
+              fatG: i.fatG,
+              carbsG: i.carbsG,
+            ),
+        ],
+        flags: meal.flags.toList(),
+        aiQuality: meal.aiQuality,
+      ),
     );
   }
 
@@ -202,6 +219,8 @@ class DemoStore {
     String? eatenTime,
     String? note,
     required List<MealItemInput> items,
+    List<MealFlag> flags = const [],
+    int? aiQuality,
   }) {
     final meal = _add(
       date,
@@ -209,7 +228,9 @@ class DemoStore {
       eatenTime,
       [for (final i in items) _fromInput(i)],
       note: note,
-    );
+    )..flags.addAll(flags);
+    // Giống backend: aiQuality gán cho MỌI món trong request — ghi đè của bữa.
+    if (aiQuality != null) meal.aiQuality = aiQuality;
     return _toEntry(meal, mealType);
   }
 
@@ -250,12 +271,34 @@ class DemoStore {
     _meals[meal.dateKey]?.remove(meal.type);
   }
 
-  FoodAnalysisResult analyzeImage() {
-    return const FoodAnalysisResult(
-      food: true,
-      description: 'Bún bò Huế (kết quả demo, không gọi AI)',
-      items: [
-        FoodAnalysisItem(
+  FoodAnalysisResult analyzeImage({MealType? mealType}) {
+    const items = [
+      FoodAnalysisItem(
+        name: 'Bún bò Huế',
+        quantity: 1,
+        unit: 'tô',
+        calories: 550,
+        proteinG: 30,
+        fatG: 18,
+        carbsG: 65,
+      ),
+      FoodAnalysisItem(
+        name: 'Rau sống',
+        quantity: 1,
+        unit: 'dĩa',
+        calories: 25,
+        proteinG: 1.5,
+        fatG: 0.2,
+        carbsG: 4.5,
+      ),
+    ];
+    const flags = [MealFlag.vegetables];
+    const quality = 10; // demo: điểm chất lượng AI giả định hợp lý
+    final resolvedType = mealType ?? _defaultMealType(DateTime.now());
+    final score = computeDemoScore(
+      mealType: resolvedType,
+      items: const [
+        MealItemInput(
           name: 'Bún bò Huế',
           quantity: 1,
           unit: 'tô',
@@ -264,7 +307,7 @@ class DemoStore {
           fatG: 18,
           carbsG: 65,
         ),
-        FoodAnalysisItem(
+        MealItemInput(
           name: 'Rau sống',
           quantity: 1,
           unit: 'dĩa',
@@ -274,7 +317,335 @@ class DemoStore {
           carbsG: 4.5,
         ),
       ],
+      flags: flags,
+      aiQuality: quality,
     );
+    return FoodAnalysisResult(
+      food: true,
+      description: 'Bún bò Huế (kết quả demo, không gọi AI)',
+      items: items,
+      flags: flags,
+      comment: 'Bún bò Huế đậm đà, thêm rau sống là tròn vị! (demo)',
+      mealType: resolvedType,
+      score: score,
+      quality: quality,
+    );
+  }
+
+  // ── Chấm điểm bữa ăn (demo only — công thức đơn giản hoá client-side) ────────
+  //
+  // Backend thật dùng MealScoreCalculator deterministic (xem contract §1.2);
+  // bản demo này chỉ mô phỏng đại khái để UI có dữ liệu hợp lý, KHÔNG cần khớp
+  // chính xác công thức backend.
+
+  static const _mealBudgetPct = {
+    MealType.breakfast: 0.25,
+    MealType.lunch: 0.35,
+    MealType.dinner: 0.30,
+    MealType.snack: 0.10,
+  };
+
+  static MealType _defaultMealType(DateTime now) {
+    final hour = now.hour;
+    if (hour >= 5 && hour < 10) return MealType.breakfast;
+    if (hour >= 10 && hour < 14) return MealType.lunch;
+    if (hour >= 14 && hour < 17) return MealType.snack;
+    if (hour >= 17 && hour < 22) return MealType.dinner;
+    return MealType.snack;
+  }
+
+  MealScore? computeDemoScore({
+    required MealType mealType,
+    required List<MealItemInput> items,
+    List<MealFlag> flags = const [],
+    int? aiQuality,
+  }) {
+    final targets = profile.targets;
+    if (targets == null || items.isEmpty) return null;
+
+    final totalCalories = items.fold(0.0, (s, i) => s + i.calories);
+    final totalProtein = items.fold(0.0, (s, i) => s + i.proteinG);
+
+    final pct = _mealBudgetPct[mealType] ?? 0.25;
+    final budgetCalories = targets.calories * pct;
+    final budgetProtein = targets.proteinG * pct;
+
+    final calRatio =
+        budgetCalories > 0 ? totalCalories / budgetCalories : 1.0;
+    final caloriePoints =
+        (40 - (calRatio - 1).abs() * 40).clamp(0, 40).round();
+
+    final proteinRatio =
+        budgetProtein > 0 ? totalProtein / budgetProtein : 1.0;
+    final proteinPoints = (proteinRatio * 15).clamp(0, 15).round();
+
+    final macroBalancePoints =
+        (30 - (calRatio - 1).abs() * 20).clamp(0, 30).round();
+
+    final positiveCount = flags.where((f) => f.isPositive).length;
+    final negativeCount = flags.where((f) => !f.isPositive).length;
+    final qualitySource = aiQuality != null ? 'AI' : 'RULE';
+    final qualityPoints = aiQuality != null
+        ? aiQuality.clamp(0, 15)
+        : (8 + positiveCount * 3 - negativeCount * 3).clamp(0, 15).round();
+    final qualityLabel = qualitySource == 'AI' ? 'Chất lượng (AI)' : 'Chất lượng';
+
+    final value = (caloriePoints + proteinPoints + macroBalancePoints + qualityPoints)
+        .clamp(0, 100);
+
+    final MealGrade grade;
+    if (value >= 85) {
+      grade = MealGrade.a;
+    } else if (value >= 70) {
+      grade = MealGrade.b;
+    } else if (value >= 55) {
+      grade = MealGrade.c;
+    } else if (value >= 40) {
+      grade = MealGrade.d;
+    } else {
+      grade = MealGrade.f;
+    }
+
+    final highlights = <String>[];
+    final improvements = <String>[];
+    if (caloriePoints >= 32) highlights.add('Lượng calo phù hợp với bữa ăn');
+    if (proteinPoints >= 12) highlights.add('Đủ đạm cho bữa ăn');
+    if (flags.contains(MealFlag.vegetables)) {
+      highlights.add('Có rau xanh, tốt cho tiêu hoá');
+    }
+    if (caloriePoints < 24) {
+      improvements.add(
+        calRatio > 1
+            ? 'Hơi nhiều năng lượng so với bữa này'
+            : 'Năng lượng hơi ít so với bữa này',
+      );
+    }
+    if (proteinPoints < 8) improvements.add('Hơi thiếu đạm — thêm thịt/cá/đậu hũ');
+    if (qualitySource == 'AI') {
+      if (aiQuality! >= 12) highlights.add('Món ăn chất lượng tốt');
+      if (aiQuality <= 6) {
+        improvements.add('Chất lượng món chưa tốt — thêm rau, bớt chiên rán/đồ ngọt');
+      }
+    } else if (flags.contains(MealFlag.fried)) {
+      improvements.add('Món chiên rán nhiều dầu — thử món luộc/hấp');
+    }
+
+    return MealScore(
+      value: value,
+      grade: grade,
+      breakdown: [
+        MealScoreBreakdownItem(
+          key: 'CALORIES',
+          label: 'Năng lượng',
+          points: caloriePoints,
+          max: 40,
+        ),
+        MealScoreBreakdownItem(
+          key: 'MACRO_BALANCE',
+          label: 'Cân bằng macro',
+          points: macroBalancePoints,
+          max: 30,
+        ),
+        MealScoreBreakdownItem(
+          key: 'PROTEIN',
+          label: 'Đạm',
+          points: proteinPoints,
+          max: 15,
+        ),
+        MealScoreBreakdownItem(
+          key: 'QUALITY',
+          label: qualityLabel,
+          points: qualityPoints,
+          max: 15,
+        ),
+      ],
+      highlights: highlights.take(3).toList(),
+      improvements: improvements.take(3).toList(),
+      mealBudgetCalories: budgetCalories.round(),
+      qualitySource: qualitySource,
+    );
+  }
+
+  // ── Gợi ý món còn thiếu (demo — canned) ──────────────────────────────────────
+
+  int _suggestionUsesToday = 0;
+  static const _suggestionDailyLimit = 20;
+
+  SuggestionsResult suggestions({
+    required DateTime date,
+    MealType? mealType,
+    bool refresh = false,
+  }) {
+    final type = mealType ?? _defaultMealType(DateTime.now());
+    final targets = profile.targets;
+    if (targets == null) {
+      throw const ApiException(
+        code: 'profile_incomplete',
+        message: 'Vui lòng hoàn thiện hồ sơ sức khỏe trước',
+      );
+    }
+    if (_suggestionUsesToday >= _suggestionDailyLimit) {
+      throw const ApiException(
+        code: 'ai_suggestion_limit_exceeded',
+        message: 'Bạn đã dùng hết lượt gợi ý món hôm nay',
+      );
+    }
+
+    final day = dayData(date);
+    final pct = _mealBudgetPct[type] ?? 0.25;
+    final consumed = day.summary;
+    final remainingCalories =
+        (targets.calories - consumed.calories).clamp(0.0, double.infinity);
+    final remainingProtein =
+        (targets.proteinG - consumed.proteinG).clamp(0.0, double.infinity);
+    final remainingFat =
+        (targets.fatG - consumed.fatG).clamp(0.0, double.infinity);
+    final remainingCarbs =
+        (targets.carbsG - consumed.carbsG).clamp(0.0, double.infinity);
+
+    final remaining = SuggestionRemaining(
+      calories: remainingCalories,
+      proteinG: remainingProtein,
+      fatG: remainingFat,
+      carbsG: remainingCarbs,
+    );
+
+    if (remainingCalories < 100) {
+      return SuggestionsResult(
+        date: formatApiDate(date),
+        mealType: type,
+        remaining: remaining,
+        summary: 'Bạn đã gần đủ năng lượng hôm nay, không cần ăn thêm nhiều.',
+        suggestions: const [],
+        remainingToday: _suggestionDailyLimit - _suggestionUsesToday,
+        cached: false,
+      );
+    }
+
+    // Demo: mỗi lần gọi (kể cả lần đầu) đều tốn 1 lượt — không mô phỏng cache
+    // Redis thật của backend.
+    _suggestionUsesToday++;
+
+    final budgetCalories = targets.calories * pct;
+    final suggestions = <NutritionSuggestion>[
+      NutritionSuggestion(
+        name: 'Cơm gà luộc',
+        quantity: 1,
+        unit: 'dĩa',
+        calories: (budgetCalories * 0.9).clamp(200, 700),
+        proteinG: remainingProtein > 0 ? (remainingProtein * 0.6).clamp(15, 45) : 30,
+        fatG: 12,
+        carbsG: 60,
+        reason: 'Nhiều đạm nạc, vừa đủ năng lượng còn lại',
+      ),
+      const NutritionSuggestion(
+        name: 'Salad rau củ trộn dầu ô liu',
+        quantity: 1,
+        unit: 'dĩa',
+        calories: 180,
+        proteinG: 5,
+        fatG: 9,
+        carbsG: 18,
+        reason: 'Bổ sung chất xơ và vitamin, ít calo',
+      ),
+      const NutritionSuggestion(
+        name: 'Sữa chua không đường',
+        quantity: 1,
+        unit: 'hộp',
+        calories: 100,
+        proteinG: 6,
+        fatG: 3,
+        carbsG: 12,
+        reason: 'Tốt cho tiêu hoá, bổ sung canxi',
+      ),
+    ];
+
+    return SuggestionsResult(
+      date: formatApiDate(date),
+      mealType: type,
+      remaining: remaining,
+      summary: remainingProtein >= 20
+          ? 'Bạn còn thiếu khoảng ${remainingProtein.toStringAsFixed(0)}g đạm — ưu tiên món giàu protein, ít dầu mỡ.'
+          : 'Bạn còn khoảng ${remainingCalories.toStringAsFixed(0)} kcal — có thể bổ sung thêm rau củ và đạm nạc.',
+      suggestions: suggestions,
+      remainingToday: _suggestionDailyLimit - _suggestionUsesToday,
+      cached: false,
+    );
+  }
+
+  // ── AI Coach (demo — canned replies) ─────────────────────────────────────────
+
+  final List<CoachMessage> _coachMessages = [];
+  int _coachUsesToday = 0;
+  static const coachDailyLimit = 20;
+  int _coachNextId = 1;
+
+  static const _coachCannedReplies = [
+    'Hôm nay bạn ăn khá cân đối rồi đó! Cố gắng uống đủ nước và ngủ sớm nhé.\n'
+        '- Ưu tiên rau xanh trong bữa tối\n'
+        '- Hạn chế đồ chiên rán buổi tối',
+    'Tối nay bạn có thể ăn ức gà áp chảo với rau củ hấp, vừa nhẹ bụng vừa đủ đạm.\n'
+        '- Ức gà luộc/áp chảo\n'
+        '- Rau củ hấp\n'
+        '- Tránh nước ngọt có gas',
+    'Tuần này lượng đạm của bạn hơi thấp so với mục tiêu. Thử thêm trứng, đậu hũ hoặc cá vào các bữa nhé.\n'
+        '- Thêm 1-2 quả trứng vào bữa sáng\n'
+        '- Ăn cá 2-3 lần/tuần',
+    'Để ăn đủ protein, bạn nên chia đều đạm vào 3 bữa chính thay vì dồn vào 1 bữa.\n'
+        '- Bữa sáng: trứng, sữa, yến mạch\n'
+        '- Bữa trưa/tối: thịt nạc, cá, đậu hũ\n'
+        '- Bữa phụ: sữa chua, hạt',
+  ];
+
+  CoachMessagesPage coachMessages({String? before, int limit = 30}) {
+    var list = List<CoachMessage>.from(_coachMessages);
+    if (before != null) {
+      final idx = list.indexWhere((m) => m.id == before);
+      if (idx >= 0) list = list.sublist(0, idx);
+    }
+    final hasMore = list.length > limit;
+    final page = hasMore ? list.sublist(list.length - limit) : list;
+    return CoachMessagesPage(
+      items: page,
+      hasMore: hasMore,
+      remainingToday: coachDailyLimit - _coachUsesToday,
+      dailyLimit: coachDailyLimit,
+    );
+  }
+
+  SendCoachMessageResult sendCoachMessage(String content) {
+    if (_coachUsesToday >= coachDailyLimit) {
+      throw const ApiException(
+        code: 'ai_coach_limit_exceeded',
+        message: 'Bạn đã dùng hết lượt hỏi AI Coach hôm nay',
+      );
+    }
+    final now = DateTime.now();
+    final userMsg = CoachMessage(
+      id: 'demo-coach-${_coachNextId++}',
+      role: CoachRole.user,
+      content: content,
+      createdAt: now,
+    );
+    final reply =
+        _coachCannedReplies[_coachMessages.length % _coachCannedReplies.length];
+    final assistantMsg = CoachMessage(
+      id: 'demo-coach-${_coachNextId++}',
+      role: CoachRole.assistant,
+      content: reply,
+      createdAt: now.add(const Duration(seconds: 1)),
+    );
+    _coachMessages.addAll([userMsg, assistantMsg]);
+    _coachUsesToday++;
+    return SendCoachMessageResult(
+      userMessage: userMsg,
+      assistantMessage: assistantMsg,
+      remainingToday: coachDailyLimit - _coachUsesToday,
+    );
+  }
+
+  void clearCoachHistory() {
+    _coachMessages.clear();
   }
 
   // ── Profile ──────────────────────────────────────────────────────────────────
@@ -403,6 +774,8 @@ class _DemoMeal {
   final String dateKey;
   final MealType type;
   final List<MealItem> items = [];
+  final Set<MealFlag> flags = {};
+  int? aiQuality;
   String? eatenTime;
   String? note;
 }

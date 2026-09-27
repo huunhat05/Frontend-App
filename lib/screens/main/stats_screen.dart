@@ -12,6 +12,8 @@ import '../../providers/nutrition_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/nutrition/meal_item_form_sheet.dart';
+import '../../widgets/nutrition/meal_score_card.dart';
+import '../../widgets/nutrition/suggestions_sheet.dart';
 
 // Static TextStyle cache cho các phần neu (heading/nút/chip = Baloo 2).
 class _StS {
@@ -239,7 +241,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           const SizedBox(height: 16),
 
           // 4. Nút "Xem đề xuất"
-          const _SuggestionButton(),
+          _SuggestionButton(selectedDate: state.selectedDate),
           const SizedBox(height: 28),
 
           // 5. Timeline bữa ăn
@@ -775,15 +777,14 @@ class _WeightSection extends StatelessWidget {
 // ─── 4. Nút Xem đề xuất ──────────────────────────────────────────────────────
 
 class _SuggestionButton extends StatelessWidget {
-  const _SuggestionButton();
+  final DateTime selectedDate;
+  const _SuggestionButton({required this.selectedDate});
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: NeuButton(
-        onPressed: () {
-          // TODO: navigate to suggestions screen khi backend sẵn sàng
-        },
+        onPressed: () => showSuggestionsSheet(context, date: selectedDate),
         tone: NeuTones.violetPink,
         width: 200,
         height: 48,
@@ -921,14 +922,29 @@ class _MealTimelineRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (meal.time != null) ...[
-                Text(
-                  meal.time!,
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: const Color(0xFF9CA3AF),
-                  ),
+              if (meal.time != null || meal.score != null) ...[
+                Row(
+                  children: [
+                    if (meal.time != null)
+                      Text(
+                        _fmtTime(meal.time!),
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: const Color(0xFF9CA3AF),
+                        ),
+                      ),
+                    const Spacer(),
+                    if (meal.score != null)
+                      MealScoreBadge(
+                        score: meal.score!,
+                        onTap: () => showMealScoreSheet(
+                          context,
+                          title: 'Điểm ${meal.name.toLowerCase()}',
+                          score: meal.score!,
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 4),
               ],
@@ -959,6 +975,9 @@ class _MealTimelineRow extends StatelessWidget {
     );
   }
 }
+
+/// Backend trả `HH:mm:ss` — timeline chỉ hiện `HH:mm`.
+String _fmtTime(String raw) => raw.length > 5 ? raw.substring(0, 5) : raw;
 
 /// Ảnh bữa ăn (URL ký tạm, query đổi mỗi lần tải) — cacheKey bỏ query để không tải lại ảnh cũ.
 /// Chạm để xem toàn màn hình. Lỗi/hết hạn thì ẩn đi.

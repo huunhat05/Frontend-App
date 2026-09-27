@@ -11,8 +11,10 @@ import '../../data/models/food_analysis.dart';
 import '../../data/models/meal_entry.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/nutrition_provider.dart';
+import '../../utils/debounced_request_runner.dart';
 import '../../utils/image_compress.dart';
 import '../../widgets/neu/neu.dart';
+import '../../widgets/nutrition/meal_score_card.dart';
 
 // ─── Màu cục bộ cho màn dinh dưỡng ───────────────────────────────────────────
 
@@ -130,6 +132,19 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
   final List<_EditableItem> _items = [];
   int _nextManualId = 0;
 
+  // ── Chấm điểm bữa ăn (AI feature #1) ──────────────────────────────────────
+  List<MealFlag> _flags = [];
+  String? _comment;
+  MealScore? _score;
+  bool _scoring = false;
+  final _scoreRunner = DebouncedRequestRunner<MealScore?>();
+
+  // ── Chấm lai công thức + AI (contract hybrid-score) ───────────────────────
+  // Điểm QUALITY (0-15) AI chấm lúc phân tích ảnh — giữ nguyên, gửi lại khi
+  // chấm lại (POST /meals/score) và khi lưu (POST /meals) để QUALITY dùng
+  // điểm AI thay vì suy từ flags. null nếu backend cũ/không có.
+  int? _aiQuality;
+
   late MealType _mealType = _defaultMealType(DateTime.now());
   late DateTime _date = DateTime.now();
 
@@ -138,7 +153,45 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
   @override
   void dispose() {
     _noteCtrl.dispose();
+    _scoreRunner.dispose();
     super.dispose();
+  }
+
+  /// Gọi lại POST /meals/score (debounce ~400ms) mỗi khi user sửa/xoá/thêm
+  /// món hoặc đổi loại bữa — giữ điểm cũ trong lúc chờ, bỏ qua kết quả cũ nếu
+  /// đã có thay đổi mới hơn xen vào.
+  void _scheduleRescore() {
+    if (_items.isEmpty) {
+      setState(() {
+        _score = null;
+        _scoring = false;
+      });
+      return;
+    }
+    setState(() => _scoring = true);
+    _scoreRunner.schedule(
+      request: () {
+        final repo = ref.read(nutritionRepositoryProvider);
+        return repo.scoreMeal(
+          mealType: _mealType,
+          items: _items.map((e) => e.toInput()).toList(),
+          flags: _flags,
+          aiQuality: _aiQuality,
+        );
+      },
+      onResult: (result) {
+        if (!mounted) return;
+        setState(() {
+          _score = result;
+          _scoring = false;
+        });
+      },
+      onError: (_, __) {
+        if (!mounted) return;
+        // Giữ điểm cũ khi rescore lỗi — chỉ tắt chỉ báo loading.
+        setState(() => _scoring = false);
+      },
+    );
   }
 
   // ── Phân tích ảnh ────────────────────────────────────────────────────────
@@ -153,7 +206,11 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     try {
       final repo = ref.read(nutritionRepositoryProvider);
       final uploadPath = await compressImageForUpload(widget.imagePath);
-      final result = await repo.analyzeImage(uploadPath, note: _noteCtrl.text);
+      final result = await repo.analyzeImage(
+        uploadPath,
+        note: _noteCtrl.text,
+        mealType: _mealType,
+      );
 
       if (!mounted) return;
 
@@ -177,6 +234,11 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
                 .entries
                 .map((e) => _EditableItem.fromAnalysis(e.value, e.key)),
           );
+        _flags = result.flags;
+        _comment = result.comment;
+        _score = result.score;
+        _aiQuality = result.quality;
+        _mealType = result.mealType ?? _mealType;
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -246,10 +308,12 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
         _items.add(edited);
       }
     });
+    _scheduleRescore();
   }
 
   void _removeItem(_EditableItem item) {
     setState(() => _items.removeWhere((i) => i.id == item.id));
+    _scheduleRescore();
   }
 
   // ── Chọn ngày ────────────────────────────────────────────────────────────
@@ -288,6 +352,8 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
         items: _items.map((e) => e.toInput()).toList(),
         source: 'AI',
         imageKey: _imageKey,
+        flags: _flags,
+        aiQuality: _aiQuality,
       );
       await ref
           .read(nutritionDayNotifierProvider.notifier)
@@ -381,6 +447,11 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
   }
 
   Widget _buildNoteInput() {
+    // Chiều cao khung theo text scale hệ thống để 3 dòng không tràn ra ngoài.
+    const noteLines = 3;
+    final lineHeight = MediaQuery.textScalerOf(context).scale(14) * 1.3;
+    final shellHeight = lineHeight * noteLines + 28;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -388,52 +459,75 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
         const SizedBox(height: 8),
         NeuInsetShell(
           main: true,
-          height: 120,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          height: shellHeight,
+          radius: 20,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: TextField(
             controller: _noteCtrl,
-            maxLines: 4,
+            minLines: noteLines,
+            maxLines: noteLines,
             maxLength: _kMaxNoteLength,
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _analyze(),
-            style: GoogleFonts.inter(fontSize: 14, color: _kInk),
-            decoration: InputDecoration(
-              isCollapsed: true,
-              border: InputBorder.none,
-              counterStyle: GoogleFonts.inter(fontSize: 11, color: _kMuted),
+            style: GoogleFonts.inter(fontSize: 14, height: 1.3, color: _kInk),
+            buildCounter: (_,
+                    {required currentLength,
+                    required isFocused,
+                    maxLength}) =>
+                null,
+            cursorColor: const Color(0xFF7B5EA7),
+            decoration: neuBareInputDecoration(
+              hintMaxLines: noteLines,
               hintText:
                   'VD: tô đặc biệt thêm bò viên, ăn một nửa, trà sữa 50% đường...',
               hintStyle: GoogleFonts.inter(
                 fontSize: 14,
+                height: 1.3,
                 color: const Color(0xFFB8BEC8),
               ),
             ),
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-          'Ghi thêm những gì ảnh không thể hiện: khẩu phần, cách chế biến, lượng đường, nguyên liệu bị che...',
-          style: GoogleFonts.inter(fontSize: 12, color: _kMuted),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                'Ghi thêm những gì ảnh không thể hiện: khẩu phần, cách chế biến, lượng đường, nguyên liệu bị che...',
+                style: GoogleFonts.inter(fontSize: 12, color: _kMuted),
+              ),
+            ),
+            const SizedBox(width: 12),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _noteCtrl,
+              builder: (context, value, child) => Text(
+                '${value.text.characters.length}/$_kMaxNoteLength',
+                style: GoogleFonts.inter(fontSize: 11, color: _kMuted),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 22),
         Row(
           children: [
             Expanded(
+              flex: 2,
               child: NeuButton(
                 onPressed: () => context.pop(),
                 tone: NeuTones.mainWhite,
                 height: 52,
-                child: Text('Chụp lại', style: NeuText.button16Ink),
+                child: const _ButtonLabel('Chụp lại'),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              flex: 2,
+              flex: 3,
               child: NeuButton(
                 onPressed: _analyze,
                 tone: NeuTones.violetPink,
                 height: 52,
-                child: Text('Phân tích', style: NeuText.button16Ink),
+                child: const _ButtonLabel('Phân tích'),
               ),
             ),
           ],
@@ -520,7 +614,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
                     onPressed: () => context.pop(),
                     tone: NeuTones.mainWhite,
                     height: 50,
-                    child: Text('Chụp lại', style: NeuText.button16Ink),
+                    child: const _ButtonLabel('Chụp lại'),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -529,7 +623,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
                     onPressed: _analyze,
                     tone: NeuTones.violetPink,
                     height: 50,
-                    child: Text('Thử lại', style: NeuText.button16Ink),
+                    child: const _ButtonLabel('Thử lại'),
                   ),
                 ),
               ],
@@ -575,7 +669,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
               onPressed: () => context.pop(),
               tone: NeuTones.violetPink,
               height: 50,
-              child: Text('Chụp lại', style: NeuText.button16Ink),
+              child: const _ButtonLabel('Chụp lại'),
             ),
           ],
         ),
@@ -601,6 +695,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
 
         // Bữa + ngày
         _buildMealTypeSelector(),
+        _buildScoringHint(),
         const SizedBox(height: 12),
         _buildDateRow(),
         const SizedBox(height: 20),
@@ -608,6 +703,19 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
         // Card tổng calo & dinh dưỡng
         _buildNutritionCard(),
         const SizedBox(height: 20),
+
+        // Chip đặc điểm bữa ăn (flags AI)
+        if (_flags.isNotEmpty) ...[
+          MealFlagsRow(flags: _flags),
+          const SizedBox(height: 16),
+        ],
+
+        // Card chấm điểm bữa ăn (AI feature #1) — ẩn nếu chưa có điểm (hồ sơ
+        // chưa đủ targets hoặc backend cũ chưa hỗ trợ).
+        if (_score != null) ...[
+          MealScoreCard(score: _score, comment: _comment, loading: _scoring),
+          const SizedBox(height: 20),
+        ],
 
         // Danh sách món
         _buildItemsHeader(),
@@ -635,7 +743,10 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
           padding: const EdgeInsets.only(right: 8),
           child: NeuChip(
             selected: selected,
-            onTap: () => setState(() => _mealType = type),
+            onTap: () {
+              setState(() => _mealType = type);
+              _scheduleRescore();
+            },
             child: Text(
               _kMealTypeName[type]!,
               style: selected ? NeuText.chip12Ink : NeuText.chip12Ink,
@@ -643,6 +754,23 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
           ),
         );
       }).toList(),
+    );
+  }
+
+  /// Dòng nhỏ muted dưới selector loại bữa: "Đang chấm theo {bữa} · mức gợi ý
+  /// ~{budget} kcal" — chỉ hiện khi đã có điểm và backend trả mealBudgetCalories
+  /// (backend cũ không có field này thì ẩn luôn). Đổi loại bữa → rescore →
+  /// _score cập nhật → dòng này tự cập nhật theo.
+  Widget _buildScoringHint() {
+    final budget = _score?.mealBudgetCalories;
+    if (budget == null) return const SizedBox.shrink();
+    final mealName = _kMealTypeName[_mealType]!;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        'Đang chấm theo $mealName · mức gợi ý ~$budget kcal',
+        style: GoogleFonts.inter(fontSize: 12, color: _kMuted),
+      ),
     );
   }
 
@@ -1212,6 +1340,23 @@ class _LocalMealItemSheetState extends State<_LocalMealItemSheet> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Nhãn nút 1 dòng: tự thu nhỏ thay vì xuống dòng khi text scale lớn.
+class _ButtonLabel extends StatelessWidget {
+  final String text;
+  const _ButtonLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(text, maxLines: 1, style: NeuText.button16Ink),
       ),
     );
   }

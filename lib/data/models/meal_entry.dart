@@ -1,3 +1,5 @@
+import 'food_analysis.dart';
+
 /// Loại bữa ăn — xác định màu label trong timeline và thứ tự hiển thị.
 /// Thứ tự cố định theo contract: BREAKFAST, LUNCH, DINNER, SNACK.
 enum MealType {
@@ -123,6 +125,9 @@ class MealEntry {
   /// Link ảnh bữa ăn (URL ký tạm từ R2, hết hạn sau ~60 phút) — null nếu không có ảnh.
   final String? imageUrl;
 
+  /// Điểm bữa ăn backend tính lúc đọc — null nếu slot trống hoặc hồ sơ chưa đủ targets.
+  final MealScore? score;
+
   const MealEntry({
     this.id,
     required this.type,
@@ -135,6 +140,7 @@ class MealEntry {
     required this.isFilled,
     this.items = const [],
     this.imageUrl,
+    this.score,
   });
 
   static const _nameByType = {
@@ -163,6 +169,9 @@ class MealEntry {
       isFilled: items.isNotEmpty,
       items: items,
       imageUrl: json['imageUrl'] as String?,
+      score: json['score'] is Map<String, dynamic>
+          ? MealScore.fromJson(json['score'] as Map<String, dynamic>)
+          : null,
     );
   }
 

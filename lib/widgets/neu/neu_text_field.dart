@@ -9,7 +9,9 @@ import 'neu_surface.dart';
 /// error → bóng ngả đỏ nhẹ (vẫn cùng nguyên tắc 2 bóng, không viền màu).
 class NeuInsetShell extends StatelessWidget {
   final Widget child;
-  final double height;
+
+  /// null = co giãn theo nội dung (vd ô chat nhiều dòng) — khi đó nên truyền [radius].
+  final double? height;
   final double? radius;
   final bool focused;
   final bool hasError;
@@ -48,7 +50,7 @@ class NeuInsetShell extends StatelessWidget {
       child: NeuSurface(
         tone: NeuTone(base: base),
         style: style,
-        radius: radius ?? height / 2,
+        radius: radius ?? (height ?? 52) / 2,
         depth: depth,
         inset: true,
         height: height,
@@ -56,6 +58,26 @@ class NeuInsetShell extends StatelessWidget {
       ),
     );
   }
+}
+
+/// InputDecoration trần cho TextField đặt trong [NeuInsetShell] — ghi đè MỌI viền/nền
+/// của inputDecorationTheme (theme có filled + OutlineInputBorder), nếu không sẽ lộ
+/// thêm 1 ô trắng có viền bên trong vỏ neu.
+InputDecoration neuBareInputDecoration({String? hintText, TextStyle? hintStyle, int? hintMaxLines}) {
+  return InputDecoration(
+    hintText: hintText,
+    hintStyle: hintStyle,
+    hintMaxLines: hintMaxLines,
+    isCollapsed: true,
+    filled: false,
+    contentPadding: EdgeInsets.zero,
+    border: InputBorder.none,
+    enabledBorder: InputBorder.none,
+    focusedBorder: InputBorder.none,
+    errorBorder: InputBorder.none,
+    focusedErrorBorder: InputBorder.none,
+    disabledBorder: InputBorder.none,
+  );
 }
 
 TextStyle _errStyle(TextStyle? s) {

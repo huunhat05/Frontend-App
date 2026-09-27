@@ -7,7 +7,7 @@ part of 'nutrition_provider.dart';
 // **************************************************************************
 
 String _$nutritionDayNotifierHash() =>
-    r'2c6c287ceb1eb0926c90ecc492be49fb3b34ee6e';
+    r'9a85264363a04f73d7ed0313f029b78d33d17101';
 
 /// See also [NutritionDayNotifier].
 @ProviderFor(NutritionDayNotifier)

@@ -1,9 +1,12 @@
 import '../models/app_status.dart';
+import '../models/coach_message.dart';
 import '../models/daily_nutrition.dart';
 import '../models/food_analysis.dart';
 import '../models/health_profile.dart';
 import '../models/meal_entry.dart';
+import '../models/suggestion.dart';
 import '../repositories/app_status_repository.dart';
+import '../repositories/coach_repository.dart';
 import '../repositories/nutrition_repository.dart';
 import '../repositories/profile_repository.dart';
 import 'demo_store.dart';
@@ -32,10 +35,42 @@ class DemoNutritionRepository implements NutritionRepository {
       _fake(() => _store.dayData(date));
 
   @override
-  Future<FoodAnalysisResult> analyzeImage(String path, {String? note}) async {
+  Future<FoodAnalysisResult> analyzeImage(
+    String path, {
+    String? note,
+    MealType? mealType,
+  }) async {
     // Giả lập AI phân tích mất vài giây
     await Future.delayed(const Duration(milliseconds: 1500));
-    return _store.analyzeImage();
+    return _store.analyzeImage(mealType: mealType);
+  }
+
+  @override
+  Future<MealScore?> scoreMeal({
+    required MealType mealType,
+    required List<MealItemInput> items,
+    List<MealFlag>? flags,
+    int? aiQuality,
+  }) {
+    return _fake(() => _store.computeDemoScore(
+          mealType: mealType,
+          items: items,
+          flags: flags ?? const [],
+          aiQuality: aiQuality,
+        ));
+  }
+
+  @override
+  Future<SuggestionsResult> getSuggestions({
+    required DateTime date,
+    MealType? mealType,
+    bool refresh = false,
+  }) {
+    return _fake(() => _store.suggestions(
+          date: date,
+          mealType: mealType,
+          refresh: refresh,
+        ));
   }
 
   @override
@@ -68,6 +103,8 @@ class DemoNutritionRepository implements NutritionRepository {
     required List<MealItemInput> items,
     String? source,
     String? imageKey,
+    List<MealFlag> flags = const [],
+    int? aiQuality,
   }) {
     return _fake(() => _store.addItems(
           date: date,
@@ -75,6 +112,8 @@ class DemoNutritionRepository implements NutritionRepository {
           eatenTime: eatenTime,
           note: note,
           items: items,
+          flags: flags,
+          aiQuality: aiQuality,
         ));
   }
 
@@ -123,6 +162,28 @@ class DemoProfileRepository implements ProfileRepository {
   @override
   Future<WeightLogEntry> updateWeight(DateTime date, double weightKg) =>
       _fake(() => _store.updateWeight(date, weightKg));
+}
+
+// ── AI Coach ──────────────────────────────────────────────────────────────────
+
+class DemoCoachRepository implements CoachRepository {
+  DemoCoachRepository(this._store);
+
+  final DemoStore _store;
+
+  @override
+  Future<CoachMessagesPage> getMessages({String? before, int limit = 30}) =>
+      _fake(() => _store.coachMessages(before: before, limit: limit));
+
+  @override
+  Future<SendCoachMessageResult> sendMessage(String content) async {
+    // Giả lập AI trả lời mất khoảng 1 giây.
+    await Future.delayed(const Duration(milliseconds: 900));
+    return _store.sendCoachMessage(content);
+  }
+
+  @override
+  Future<void> clearHistory() => _fake(() => _store.clearCoachHistory());
 }
 
 // ── App status ────────────────────────────────────────────────────────────────

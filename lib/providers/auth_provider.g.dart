@@ -6,7 +6,7 @@ part of 'auth_provider.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$authNotifierHash() => r'271d93461c91d6baffafb1f038a2a944d6fc21aa';
+String _$authNotifierHash() => r'23a9d535142dee15f06d6b8eeefa348adca700c7';
 
 /// Auth state: true = đã đăng nhập, false = chưa đăng nhập.
 /// AsyncLoading khi đang khởi tạo.
