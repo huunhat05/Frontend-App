@@ -1,6 +1,6 @@
-import 'dart:io';
-
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:intl/intl.dart';
 
 import '../api_client.dart';
@@ -142,9 +142,17 @@ class DioNutritionRepository implements NutritionRepository {
     MealType? mealType,
   }) async {
     try {
-      final fileName = path.split(Platform.pathSeparator).last;
+      // Tách theo cả dấu '/' lẫn dấu backslash để không phụ thuộc dart:io.
+      final fileName = path.split(RegExp(r'[/\\]')).last;
+      // Web: path là blob URL, không có file system → đọc bytes qua XFile.
+      final MultipartFile imagePart = kIsWeb
+          ? MultipartFile.fromBytes(
+              await XFile(path).readAsBytes(),
+              filename: 'meal_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            )
+          : await MultipartFile.fromFile(path, filename: fileName);
       final formData = FormData.fromMap({
-        'image': await MultipartFile.fromFile(path, filename: fileName),
+        'image': imagePart,
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
         if (mealType != null) 'mealType': mealType.apiValue,
       });
