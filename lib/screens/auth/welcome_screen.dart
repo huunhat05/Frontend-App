@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../navigation/navigation_types.dart';
+import '../../widgets/layout/auth_frame.dart';
 import '../../widgets/neu/neu.dart';
 
 // Static TextStyle cache — same rationale as login_screen.dart.
@@ -37,7 +38,9 @@ class WelcomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: Stack(
+      body: AuthFrame(
+        cardColor: Colors.white,
+        child: Stack(
         fit: StackFit.expand,
         children: [
           // ── Background photo ──────────────────────────────────────────
@@ -116,6 +119,7 @@ class WelcomeScreen extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }

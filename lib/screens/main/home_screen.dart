@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../data/models/post.dart';
+import '../../utils/responsive.dart';
 import '../../widgets/neu/neu.dart';
 
 // ─── Cached text styles ───────────────────────────────────────────────────────
@@ -84,26 +85,71 @@ class HomeScreen extends StatelessWidget {
         slivers: [
           const _HomeAppBar(),
           const _SliverStoriesRow(),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                // NeuCard tự chừa 6px lớp đáy → 10 + 6 ≈ gap cũ.
-                // RepaintBoundary: cô lập raster từng card (gradient + bóng).
-                (_, i) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: RepaintBoundary(
-                    child: _PostCard(post: _mockPosts[i]),
+          // Nội dung rộng (web/desktop): feed 2 cột; còn lại giữ list 1 cột.
+          SliverLayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.crossAxisExtent >= kWideContentWidth) {
+                return SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                  sliver: SliverToBoxAdapter(child: _TwoColumnFeed()),
+                );
+              }
+              return SliverPadding(
+                padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    // NeuCard tự chừa 6px lớp đáy → 10 + 6 ≈ gap cũ.
+                    // RepaintBoundary: cô lập raster từng card (gradient + bóng).
+                    (_, i) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: RepaintBoundary(
+                        child: _PostCard(post: _mockPosts[i]),
+                      ),
+                    ),
+                    childCount: _mockPosts.length,
                   ),
                 ),
-                childCount: _mockPosts.length,
-              ),
-            ),
+              );
+            },
           ),
           // +6 cho độ dày neu của thanh nav.
           const SliverPadding(padding: EdgeInsets.only(bottom: 116)),
         ],
       ),
+    );
+  }
+}
+
+// ─── Feed 2 cột (màn rộng) ───────────────────────────────────────────────────
+//
+// Card có chiều cao tuỳ caption → chia post xen kẽ vào 2 cột (kiểu masonry)
+// thay vì SliverGrid với mainAxisExtent cố định để tránh overflow.
+
+class _TwoColumnFeed extends StatelessWidget {
+  Widget _column(Iterable<Post> posts) => Column(
+        children: [
+          for (final post in posts)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: RepaintBoundary(child: _PostCard(post: post)),
+            ),
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final left = <Post>[];
+    final right = <Post>[];
+    for (var i = 0; i < _mockPosts.length; i++) {
+      (i.isEven ? left : right).add(_mockPosts[i]);
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: _column(left)),
+        const SizedBox(width: 20),
+        Expanded(child: _column(right)),
+      ],
     );
   }
 }

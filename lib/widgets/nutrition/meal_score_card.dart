@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/models/food_analysis.dart';
 import '../neu/neu.dart';
+import '../../utils/responsive.dart';
 
 const _kInk = Color(0xFF1F2937);
 const _kMuted = Color(0xFF6B7280);
@@ -416,6 +417,7 @@ Future<void> showMealScoreSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    constraints: sheetConstraints(context),
     useRootNavigator: true, // phủ lên cả thanh điều hướng của MainShell
     backgroundColor: NeuTones.mainWhite.base,
     shape: const RoundedRectangleBorder(

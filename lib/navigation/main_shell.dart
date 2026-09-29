@@ -7,7 +7,10 @@ import '../screens/main/home_screen.dart';
 import '../screens/main/nutrition_result_screen.dart';
 import '../screens/main/profile_screen.dart';
 import '../screens/main/stats_screen.dart';
+import '../utils/responsive.dart';
+import '../widgets/layout/max_width_box.dart';
 import '../widgets/nav_bar/curved_nav_bar.dart';
+import '../widgets/nav_bar/side_nav_bar.dart';
 
 // ─── Shell route ──────────────────────────────────────────────────────────────
 //
@@ -92,6 +95,9 @@ final nutritionRoute = GoRoute(
 //   branch 2 (messages) → navIndex 3
 //   branch 3 (profile)  → navIndex 4
 
+/// Chiều rộng tối đa của vùng nội dung trên màn rộng.
+const double kShellContentMaxWidth = 1200;
+
 class MainShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
   const MainShell({super.key, required this.navigationShell});
@@ -103,32 +109,56 @@ class MainShell extends StatelessWidget {
   // Map branch index (0..3) → display nav-bar index (0..4).
   static const _branchToNav = <int>[0, 1, 3, 4];
 
+  void _onNavTap(BuildContext context, int navIndex, String path) {
+    if (navIndex == 2) {
+      // Camera FAB: navigate to the full-screen camera route.
+      // Pass `from` so the camera's close button can return here.
+      context.go('${AppRoutes.mainCamera}?from=$path');
+    } else {
+      final branchIndex = _navToBranch[navIndex];
+      // goBranch keeps each branch's own navigation stack and scroll
+      // position alive, while navigating to the branch's initial location
+      // if the branch has never been visited yet.
+      navigationShell.goBranch(
+        branchIndex,
+        initialLocation: branchIndex == navigationShell.currentIndex,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentNavIndex = _branchToNav[navigationShell.currentIndex];
     final path = GoRouterState.of(context).uri.path;
+
+    // Màn rộng (>= 600): sidebar bên trái thay cho CurvedNavBar; nội dung
+    // căn giữa với chiều rộng tối đa. Mobile giữ nguyên bottom nav cong.
+    if (context.isWide) {
+      return Scaffold(
+        body: Row(
+          children: [
+            SideNavBar(
+              currentIndex: currentNavIndex,
+              extended: context.isDesktop,
+              onTap: (i) => _onNavTap(context, i, path),
+            ),
+            Expanded(
+              child: MaxWidthBox(
+                maxWidth: kShellContentMaxWidth,
+                child: navigationShell,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
       body: navigationShell,
       extendBody: true,
       bottomNavigationBar: CurvedNavBar(
         currentIndex: currentNavIndex,
-        onTap: (navIndex) {
-          if (navIndex == 2) {
-            // Camera FAB: navigate to the full-screen camera route.
-            // Pass `from` so the camera's close button can return here.
-            context.go('${AppRoutes.mainCamera}?from=$path');
-          } else {
-            final branchIndex = _navToBranch[navIndex];
-            // goBranch keeps each branch's own navigation stack and scroll
-            // position alive, while navigating to the branch's initial location
-            // if the branch has never been visited yet.
-            navigationShell.goBranch(
-              branchIndex,
-              initialLocation: branchIndex == navigationShell.currentIndex,
-            );
-          }
-        },
+        onTap: (navIndex) => _onNavTap(context, navIndex, path),
       ),
     );
   }

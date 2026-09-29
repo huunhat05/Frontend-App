@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../data/models/api_response.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/layout/auth_frame.dart';
 import '../../widgets/neu/neu.dart';
 
 // ── Static TextStyle cache ─────────────────────────────────────────────────────
@@ -413,8 +414,10 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     return Scaffold(
       // Màu nền kem xanh nhạt theo thiết kế mới.
       backgroundColor: const Color(0xFFF9FFE3),
-      body: SafeArea(
+      body: AuthFrame(
+        child: SafeArea(
         child: _LayoutShell(topArea: topArea, card: card),
+        ),
       ),
     );
   }

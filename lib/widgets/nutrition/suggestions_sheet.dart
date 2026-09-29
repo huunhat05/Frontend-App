@@ -9,6 +9,7 @@ import '../../data/models/suggestion.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/nutrition_provider.dart';
 import '../neu/neu.dart';
+import '../../utils/responsive.dart';
 
 const _kInk = Color(0xFF1F2937);
 const _kMuted = Color(0xFF6B7280);
@@ -27,6 +28,7 @@ Future<void> showSuggestionsSheet(BuildContext context, {required DateTime date}
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    constraints: sheetConstraints(context),
     backgroundColor: Colors.transparent,
     builder: (_) => SuggestionsSheet(date: date),
   );

@@ -334,3 +334,8 @@ class _AnimatedNotchBarState extends State<_AnimatedNotchBar>
     );
   }
 }
+
+// ─── Shared nav assets (dùng bởi SideNavBar) ─────────────────────────────────
+const kNavSlotSvgs = _kSlotSvgs;
+const kNavFabSvg = _kFabSvg;
+const kNavLabels = _kA11yLabels;

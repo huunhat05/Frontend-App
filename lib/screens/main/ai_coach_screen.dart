@@ -7,6 +7,7 @@ import '../../data/models/api_response.dart';
 import '../../data/models/coach_message.dart';
 import '../../providers/coach_provider.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
 
 const _kInk = Color(0xFF1F2937);
@@ -129,13 +130,17 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
         ],
       ),
       body: SafeArea(
-        child: asyncState.when(
+        // Màn rộng: khung chat căn giữa, tối đa 820px (mobile không đổi).
+        child: MaxWidthBox(
+          maxWidth: 820,
+          child: asyncState.when(
           loading: () => const Center(child: CircularProgressIndicator(color: Color(0xFFA78BFA))),
           error: (e, _) => _ErrorBody(
             message: e is ApiException ? e.friendlyMessage : 'Không tải được lịch sử trò chuyện.',
             onRetry: () => ref.invalidate(coachChatNotifierProvider),
           ),
           data: (state) => _buildChat(state),
+          ),
         ),
       ),
     );
