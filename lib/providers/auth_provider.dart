@@ -1,3 +1,4 @@
+import 'package:google_sign_in/google_sign_in.dart' show GoogleSignInAccount;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../data/api_client.dart';
@@ -166,6 +167,13 @@ class AuthNotifier extends _$AuthNotifier {
   Future<void> loginWithGoogle() async {
     final repo = ref.read(authRepositoryProvider);
     await repo.loginWithGoogle();
+    state = const AsyncData(true);
+  }
+
+  // Web: account đến từ nút Google render sẵn (authenticationEvents).
+  Future<void> loginWithGoogleAccount(GoogleSignInAccount account) async {
+    final repo = ref.read(authRepositoryProvider);
+    await repo.loginWithGoogleAccount(account);
     state = const AsyncData(true);
   }
 
