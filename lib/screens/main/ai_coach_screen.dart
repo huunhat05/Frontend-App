@@ -9,6 +9,8 @@ import '../../providers/coach_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
+import '../../widgets/app_status/neu_dialog_shell.dart';
+import '../../widgets/app_toast.dart';
 
 const _kInk = Color(0xFF1F2937);
 const _kMuted = Color(0xFF6B7280);
@@ -76,17 +78,27 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
   Future<void> _confirmClear() async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Xoá lịch sử trò chuyện?', style: GoogleFonts.baloo2(fontWeight: FontWeight.w700)),
-        content: Text(
-          'Toàn bộ tin nhắn với AI Coach sẽ bị xoá vĩnh viễn.',
-          style: GoogleFonts.inter(fontSize: 13),
-        ),
+      builder: (ctx) => NeuDialogShell(
+        icon: Icons.delete_outline_rounded,
+        iconTone: NeuTones.errorSoft,
+        iconColor: AppColors.error,
+        title: 'Xoá lịch sử trò chuyện?',
+        message: 'Toàn bộ tin nhắn với AI Coach sẽ bị xoá vĩnh viễn.',
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Huỷ')),
-          TextButton(
+          NeuButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Xoá', style: TextStyle(color: Colors.redAccent)),
+            tone: NeuTones.error,
+            height: 48,
+            child: Text('Xoá', style: NeuText.button16Ink),
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(double.infinity, 44),
+            ),
+            child: Text('Huỷ',
+                style: GoogleFonts.inter(color: AppColors.textSecondary)),
           ),
         ],
       ),
@@ -103,9 +115,7 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
 
   void _showSnack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
-    );
+    AppToast.error(context, message);
   }
 
   @override

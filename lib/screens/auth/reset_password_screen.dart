@@ -11,6 +11,7 @@ import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/layout/auth_frame.dart';
 import '../../widgets/neu/neu.dart';
+import '../../widgets/app_toast.dart';
 
 // ── Static TextStyle cache ─────────────────────────────────────────────────────
 // Hoisting sang static field giúp GoogleFonts chỉ resolve một lần mỗi app process.
@@ -130,31 +131,14 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
           );
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại.',
-          ),
-          backgroundColor: Color(0xFF5826A8),
-        ),
-      );
+      AppToast.success(context, 'Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại.');
       context.go(AppRoutes.authLogin);
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.friendlyMessage),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      AppToast.error(context, e.friendlyMessage);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Có lỗi xảy ra, vui lòng thử lại.'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -172,29 +156,14 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
           .forgotPassword(widget.email);
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Đã gửi lại mã OTP, kiểm tra email của bạn.'),
-          backgroundColor: Color(0xFF5826A8),
-        ),
-      );
+      AppToast.info(context, 'Đã gửi lại mã OTP, kiểm tra email của bạn.', icon: Icons.mark_email_unread_outlined);
       _startCooldown();
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.friendlyMessage),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      AppToast.error(context, e.friendlyMessage);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Không gửi được mã, vui lòng thử lại.'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      AppToast.error(context, 'Không gửi được mã, vui lòng thử lại.');
     } finally {
       if (mounted) setState(() => _isResending = false);
     }

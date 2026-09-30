@@ -11,6 +11,7 @@ import '../../navigation/navigation_types.dart';
 import '../../utils/picked_image.dart';
 import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
+import '../../widgets/app_toast.dart';
 
 // ─── Màu pastel cục bộ cho mockup sáng ───────────────────────────────────────
 
@@ -305,13 +306,9 @@ class _CameraScreenState extends State<CameraScreen>
       // Chuyển sang chế độ xem lại ảnh vừa chụp.
       setState(() => _reviewImage = file);
     } catch (e) {
+      debugPrint('takePicture failed: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Không thể chụp ảnh: $e', style: GoogleFonts.inter()),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      AppToast.error(context, 'Không chụp được ảnh, vui lòng thử lại.');
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -343,13 +340,9 @@ class _CameraScreenState extends State<CameraScreen>
         setState(() => _reviewImage = file);
       }
     } catch (e) {
+      debugPrint('pickImage failed: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Không thể mở thư viện: $e', style: GoogleFonts.inter()),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      AppToast.error(context, 'Không mở được thư viện ảnh, vui lòng thử lại.');
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }

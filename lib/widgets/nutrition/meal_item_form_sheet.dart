@@ -8,6 +8,7 @@ import '../../data/models/meal_entry.dart';
 import '../../providers/nutrition_provider.dart';
 import '../neu/neu.dart';
 import '../../utils/responsive.dart';
+import '../app_toast.dart';
 
 bool _isSameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
@@ -97,9 +98,7 @@ class _MealItemFormSheetState extends ConsumerState<MealItemFormSheet> {
 
   void _showError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
-    );
+    AppToast.error(context, message);
   }
 
   Future<void> _submit() async {

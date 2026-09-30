@@ -8,6 +8,7 @@ import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/layout/auth_frame.dart';
 import '../../widgets/neu/neu.dart';
+import '../../widgets/app_toast.dart';
 
 // ── Static TextStyle cache ─────────────────────────────────────────────────────
 // GoogleFonts.balooBhai2() thực hiện kiểm tra font mỗi lần gọi — hoisting sang
@@ -86,34 +87,17 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           .forgotPassword(email);
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Nếu email tồn tại, mã OTP đã được gửi. Vui lòng kiểm tra hộp thư.',
-          ),
-          backgroundColor: Color(0xFF5826A8),
-        ),
-      );
+      AppToast.info(context, 'Nếu email tồn tại, mã OTP đã được gửi. Vui lòng kiểm tra hộp thư.', icon: Icons.mark_email_unread_outlined);
       // Chuyển sang màn đặt lại mật khẩu, truyền email qua query param.
       context.go(
         '${AppRoutes.authResetPassword}?email=${Uri.encodeComponent(email)}',
       );
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.friendlyMessage),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      AppToast.error(context, e.friendlyMessage);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Có lỗi xảy ra, vui lòng thử lại.'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

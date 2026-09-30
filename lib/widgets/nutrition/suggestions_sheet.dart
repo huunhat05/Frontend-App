@@ -10,6 +10,7 @@ import '../../navigation/navigation_types.dart';
 import '../../providers/nutrition_provider.dart';
 import '../neu/neu.dart';
 import '../../utils/responsive.dart';
+import '../app_toast.dart';
 
 const _kInk = Color(0xFF1F2937);
 const _kMuted = Color(0xFF6B7280);
@@ -114,12 +115,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
           .refreshIfSelected(widget.date);
       if (!mounted) return;
       setState(() => _addedNames.add(s.name));
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Đã thêm "${s.name}" vào nhật ký', style: GoogleFonts.inter()),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      AppToast.success(context, 'Đã thêm "${s.name}" vào nhật ký');
     } on ApiException catch (e) {
       _showSnack(e.friendlyMessage);
     } catch (_) {
@@ -131,9 +127,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
 
   void _showSnack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
-    );
+    AppToast.error(context, message);
   }
 
   @override

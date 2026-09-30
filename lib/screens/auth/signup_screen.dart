@@ -11,6 +11,7 @@ import '../../providers/auth_provider.dart';
 import '../../widgets/layout/auth_frame.dart';
 import '../../widgets/auth/google_auth_button.dart';
 import '../../widgets/neu/neu.dart';
+import '../../widgets/app_toast.dart';
 
 // Static TextStyle cache — same rationale as login_screen.dart.
 class _SS {
@@ -143,29 +144,14 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
       if (!mounted) return;
       final email = _emailCtrl.text.trim();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Vui lòng kiểm tra email lấy mã OTP'),
-          backgroundColor: Color(0xFF5826A8),
-        ),
-      );
+      AppToast.info(context, 'Vui lòng kiểm tra email lấy mã OTP', icon: Icons.mark_email_unread_outlined);
       context.go('${AppRoutes.authVerifyOtp}?email=${Uri.encodeComponent(email)}');
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.friendlyMessage),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      AppToast.error(context, e.friendlyMessage);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Có lỗi xảy ra, vui lòng thử lại.'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -175,9 +161,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   // tài khoản nếu chưa có, sau đó GoRouter redirect về home.
   void _showGoogleError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
-    );
+    AppToast.error(context, message);
   }
 
   Future<void> _signInWithGoogle([GoogleSignInAccount? account]) async {
@@ -194,20 +178,10 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       if (!mounted) return;
       // User tự huỷ account chooser — không hiện lỗi.
       if (e.code == AuthRepository.googleCanceledCode) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.friendlyMessage),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      AppToast.error(context, e.friendlyMessage);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Có lỗi xảy ra, vui lòng thử lại.'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
     } finally {
       if (mounted) setState(() => _isGoogleLoading = false);
     }

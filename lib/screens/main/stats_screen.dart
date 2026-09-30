@@ -16,6 +16,7 @@ import '../../widgets/neu/neu.dart';
 import '../../widgets/nutrition/meal_item_form_sheet.dart';
 import '../../widgets/nutrition/meal_score_card.dart';
 import '../../widgets/nutrition/suggestions_sheet.dart';
+import '../../widgets/app_toast.dart';
 
 // Static TextStyle cache cho các phần neu (heading/nút/chip = Baloo 2).
 class _StS {
@@ -129,9 +130,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
   void _showError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
-    );
+    AppToast.error(context, message);
   }
 
   void _syncWeightController(NutritionDayState state) {
