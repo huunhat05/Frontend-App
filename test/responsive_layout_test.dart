@@ -36,6 +36,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.takeException(), isNull);
     expect(find.text('Bữa sáng'), findsOneWidget);
+    // Chờ các request tải trước ngày liền kề kết thúc.
+    await tester.pump(const Duration(milliseconds: 400));
   });
 
   testWidgets('SideNavBar renders extended and compact', (tester) async {

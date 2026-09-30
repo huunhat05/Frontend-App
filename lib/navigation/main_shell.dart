@@ -46,6 +46,9 @@ final mainShellRoute = StatefulShellRoute.indexedStack(
       ],
     ),
     StatefulShellBranch(
+      // Dựng sẵn khi vào shell → lần đầu bấm tab không bị khựng (build +
+      // layout lần đầu ~150ms trên máy yếu, nhất là web) và dữ liệu có sẵn.
+      preload: true,
       routes: [
         GoRoute(
           path: AppRoutes.mainStats,
@@ -62,6 +65,9 @@ final mainShellRoute = StatefulShellRoute.indexedStack(
       ],
     ),
     StatefulShellBranch(
+      // Dựng sẵn khi vào shell → lần đầu bấm tab không bị khựng (build +
+      // layout lần đầu ~150ms trên máy yếu, nhất là web) và dữ liệu có sẵn.
+      preload: true,
       routes: [
         GoRoute(
           path: AppRoutes.mainProfile,

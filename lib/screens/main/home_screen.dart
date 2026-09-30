@@ -14,37 +14,64 @@ import '../../widgets/neu/neu.dart';
 class _HS {
   // App bar / logo
   static final appBarTitle = GoogleFonts.balooBhai2(
-    fontSize: 32, fontWeight: FontWeight.w400,
-    color: Colors.black, height: 1, letterSpacing: -0.5,
+    fontSize: 32,
+    fontWeight: FontWeight.w400,
+    color: Colors.black,
+    height: 1,
+    letterSpacing: -0.5,
   );
   static final pillPoints = GoogleFonts.balooBhai2(
-    fontSize: 12, color: Colors.black87, height: 1, fontWeight: FontWeight.w500,
+    fontSize: 12,
+    color: Colors.black87,
+    height: 1,
+    fontWeight: FontWeight.w500,
   );
   // Post card — rebuilt on each like toggle
   static final postUser = GoogleFonts.baloo2(
-    fontSize: 15, fontWeight: FontWeight.w600, color: Colors.black, height: 1.1,
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+    color: Colors.black,
+    height: 1.1,
   );
   static final postDate = GoogleFonts.baloo2(
-    fontSize: 10, color: Colors.black54, height: 1.2,
+    fontSize: 10,
+    color: Colors.black54,
+    height: 1.2,
   );
   static final postCaptionBody = GoogleFonts.baloo2(
-    fontSize: 11, color: Colors.black87, height: 1.45, fontWeight: FontWeight.w400,
+    fontSize: 11,
+    color: Colors.black87,
+    height: 1.45,
+    fontWeight: FontWeight.w400,
   );
   static final postCaptionHash = GoogleFonts.baloo2(
-    fontSize: 11, color: const Color(0xFF626FFA), fontWeight: FontWeight.w500,
+    fontSize: 11,
+    color: const Color(0xFF626FFA),
+    fontWeight: FontWeight.w500,
   );
   static final postActionCount = GoogleFonts.baloo2(
-    fontSize: 12, color: Colors.black54, height: 1,
+    fontSize: 12,
+    color: Colors.black54,
+    height: 1,
   );
   static final howToCook = GoogleFonts.baloo2(
-    fontSize: 10, color: Colors.black87, fontWeight: FontWeight.w500, height: 1,
+    fontSize: 10,
+    color: Colors.black87,
+    fontWeight: FontWeight.w500,
+    height: 1,
   );
   // Nutrition overlay — const widget, but styles used in build
   static final nutrientNormal = GoogleFonts.baloo2(
-    fontSize: 9.5, color: Colors.white, fontWeight: FontWeight.w500, height: 1,
+    fontSize: 9.5,
+    color: Colors.white,
+    fontWeight: FontWeight.w500,
+    height: 1,
   );
   static final nutrientHeader = GoogleFonts.baloo2(
-    fontSize: 11, color: Colors.black87, fontWeight: FontWeight.w600, height: 1,
+    fontSize: 11,
+    color: Colors.black87,
+    fontWeight: FontWeight.w600,
+    height: 1,
   );
 }
 
@@ -70,52 +97,52 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // LayoutBuilder (box) thay cho SliverLayoutBuilder: SliverConstraints đổi
+    // theo vị trí cuộn → SliverLayoutBuilder dựng lại cả list MỖI frame khi
+    // cuộn (build + layout lại mọi card) → giật. Box constraints thì không.
     return Scaffold(
       backgroundColor: Colors.white,
-      body: CustomScrollView(
-        physics: const BouncingScrollPhysics(),
-        // Pre-build cards up to 900 logical pixels beyond the visible edge.
-        // Each PostCard has a SweepGradient/RadialGradient + BoxShadow that
-        // triggers a heavy rasterization pass the frame the card enters the
-        // viewport. A larger cacheExtent moves that work to frames where the
-        // card is still off-screen, eliminating the "scroll-in spike" that
-        // makes up/down panning feel janky.
-        // 900 lp ≈ ~2 cards on most phones (each card ≈ ~380 lp tall).
-        cacheExtent: 900,
-        slivers: [
-          const _HomeAppBar(),
-          const _SliverStoriesRow(),
-          // Nội dung rộng (web/desktop): feed 2 cột; còn lại giữ list 1 cột.
-          SliverLayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.crossAxisExtent >= kWideContentWidth) {
-                return SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                  sliver: SliverToBoxAdapter(child: _TwoColumnFeed()),
-                );
-              }
-              return SliverPadding(
-                padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    // NeuCard tự chừa 6px lớp đáy → 10 + 6 ≈ gap cũ.
-                    // RepaintBoundary: cô lập raster từng card (gradient + bóng).
-                    (_, i) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: RepaintBoundary(
-                        child: _PostCard(post: _mockPosts[i]),
+      body: LayoutBuilder(
+          builder: (context, box) => CustomScrollView(
+                physics: const BouncingScrollPhysics(),
+                // Pre-build cards up to 900 logical pixels beyond the visible edge.
+                // Each PostCard has a SweepGradient/RadialGradient + BoxShadow that
+                // triggers a heavy rasterization pass the frame the card enters the
+                // viewport. A larger cacheExtent moves that work to frames where the
+                // card is still off-screen, eliminating the "scroll-in spike" that
+                // makes up/down panning feel janky.
+                // 900 lp ≈ ~2 cards on most phones (each card ≈ ~380 lp tall).
+                cacheExtent: 900,
+                slivers: [
+                  const _HomeAppBar(),
+                  const _SliverStoriesRow(),
+                  // Nội dung rộng (web/desktop): feed 2 cột; còn lại giữ list 1 cột.
+                  if (box.maxWidth >= kWideContentWidth)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                      sliver: SliverToBoxAdapter(child: _TwoColumnFeed()),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          // NeuCard tự chừa 6px lớp đáy → 10 + 6 ≈ gap cũ.
+                          // RepaintBoundary: cô lập raster từng card (gradient + bóng).
+                          (_, i) => Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: RepaintBoundary(
+                              child: _PostCard(post: _mockPosts[i]),
+                            ),
+                          ),
+                          childCount: _mockPosts.length,
+                        ),
                       ),
                     ),
-                    childCount: _mockPosts.length,
-                  ),
-                ),
-              );
-            },
-          ),
-          // +6 cho độ dày neu của thanh nav.
-          const SliverPadding(padding: EdgeInsets.only(bottom: 116)),
-        ],
-      ),
+                  // +6 cho độ dày neu của thanh nav.
+                  const SliverPadding(padding: EdgeInsets.only(bottom: 116)),
+                ],
+              )),
     );
   }
 }
@@ -289,7 +316,8 @@ class _SliverStoriesRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
           itemCount: 9,
           separatorBuilder: (_, __) => const SizedBox(width: 14),
-          itemBuilder: (_, i) => i == 0 ? const _AddStory() : _StoryAvatar(index: i),
+          itemBuilder: (_, i) =>
+              i == 0 ? const _AddStory() : _StoryAvatar(index: i),
         ),
       ),
     );
@@ -381,7 +409,8 @@ class _StoryAvatar extends StatelessWidget {
               shape: BoxShape.circle,
               color: bg,
             ),
-            child: const Icon(Icons.person_rounded, size: 24, color: Colors.white),
+            child:
+                const Icon(Icons.person_rounded, size: 24, color: Colors.white),
           ),
         ),
       ),
@@ -705,7 +734,8 @@ class _PostCardState extends State<_PostCard>
             child: RichText(
               text: TextSpan(
                 children: [
-                  TextSpan(text: '${post.caption}\n', style: _HS.postCaptionBody),
+                  TextSpan(
+                      text: '${post.caption}\n', style: _HS.postCaptionBody),
                   TextSpan(text: post.hashtag, style: _HS.postCaptionHash),
                 ],
               ),
