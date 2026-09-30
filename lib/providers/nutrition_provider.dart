@@ -28,18 +28,25 @@ class NutritionDayState {
   final DateTime selectedDate;
   final NutritionDayData dayData;
 
+  /// true khi vừa đổi sang ngày chưa có trong cache: [dayData] vẫn là của ngày
+  /// trước, UI nên làm mờ + khoá thao tác cho tới khi dữ liệu mới về.
+  final bool isSwitching;
+
   const NutritionDayState({
     required this.selectedDate,
     required this.dayData,
+    this.isSwitching = false,
   });
 
   NutritionDayState copyWith({
     DateTime? selectedDate,
     NutritionDayData? dayData,
+    bool? isSwitching,
   }) {
     return NutritionDayState(
       selectedDate: selectedDate ?? this.selectedDate,
       dayData: dayData ?? this.dayData,
+      isSwitching: isSwitching ?? this.isSwitching,
     );
   }
 }
@@ -48,30 +55,81 @@ class NutritionDayState {
 
 @riverpod
 class NutritionDayNotifier extends _$NutritionDayNotifier {
+  /// Cache dữ liệu theo ngày — quay lại ngày đã xem thì hiện ngay, đồng thời
+  /// tải lại ngầm để luôn đúng (stale-while-revalidate).
+  final Map<DateTime, NutritionDayData> _cache = {};
+
+  /// Tăng mỗi lần chọn ngày; response nào về sau lượt chọn mới hơn thì bỏ qua
+  /// (bấm nhanh nhiều ngày không bị ngày cũ ghi đè ngày mới).
+  int _selectSeq = 0;
+
+  static DateTime _key(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  static bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  Future<NutritionDayData> _fetch(DateTime date) async {
+    final data = await ref.read(nutritionRepositoryProvider).getDayData(date);
+    _cache[_key(date)] = data;
+    return data;
+  }
+
   @override
   Future<NutritionDayState> build() async {
-    final repo = ref.read(nutritionRepositoryProvider);
+    _cache.clear();
     final today = DateTime.now();
-    final dayData = await repo.getDayData(today);
+    final dayData = await _fetch(today);
+    _prefetchAround(today);
     return NutritionDayState(selectedDate: today, dayData: dayData);
   }
 
-  /// Chọn ngày mới và tải dữ liệu tương ứng.
-  /// Không set AsyncLoading trước await để tránh nhấp nháy chip/header.
+  /// Chọn ngày mới: header/chip đổi NGAY, dữ liệu lấy từ cache nếu có rồi
+  /// tải lại ngầm. Không set AsyncLoading để tránh nhấp nháy cả màn.
   Future<void> selectDate(DateTime date) async {
-    final repo = ref.read(nutritionRepositoryProvider);
-    final dayData = await repo.getDayData(date);
-    state = AsyncData(
-      NutritionDayState(selectedDate: date, dayData: dayData),
-    );
+    final current = state.valueOrNull;
+    if (current == null) return;
+    if (_sameDay(current.selectedDate, date) && !current.isSwitching) return;
+
+    final seq = ++_selectSeq;
+    final cached = _cache[_key(date)];
+    state = AsyncData(NutritionDayState(
+      selectedDate: date,
+      dayData: cached ?? current.dayData,
+      isSwitching: cached == null,
+    ));
+
+    try {
+      final dayData = await _fetch(date);
+      if (seq != _selectSeq) return;
+      state = AsyncData(NutritionDayState(selectedDate: date, dayData: dayData));
+      _prefetchAround(date);
+    } catch (_) {
+      if (seq != _selectSeq) return;
+      if (cached != null) return; // đang có dữ liệu cache → giữ nguyên
+      // Không tải được → quay lại ngày trước để UI không kẹt ở trạng thái mờ.
+      state = AsyncData(current.copyWith(isSwitching: false));
+      rethrow;
+    }
+  }
+
+  /// Tải trước ngày liền kề để vuốt/bấm sang là có dữ liệu ngay.
+  void _prefetchAround(DateTime date) {
+    for (final d in [
+      date.subtract(const Duration(days: 1)),
+      date.add(const Duration(days: 1)),
+    ]) {
+      if (_cache.containsKey(_key(d))) continue;
+      _fetch(d).ignore();
+    }
   }
 
   /// Tải lại ngày đang chọn — gọi sau mọi thay đổi (thêm/sửa/xoá món).
   Future<void> refreshSelectedDate() async {
     final current = state.valueOrNull;
     final date = current?.selectedDate ?? DateTime.now();
-    final repo = ref.read(nutritionRepositoryProvider);
-    final dayData = await repo.getDayData(date);
+    final dayData = await _fetch(date);
+    final latest = state.valueOrNull;
+    if (latest != null && !_sameDay(latest.selectedDate, date)) return;
     state = AsyncData(NutritionDayState(selectedDate: date, dayData: dayData));
   }
 
@@ -120,12 +178,11 @@ class NutritionDayNotifier extends _$NutritionDayNotifier {
   Future<void> refreshIfSelected(DateTime date) async {
     final current = state.valueOrNull;
     if (current == null) return;
-    final selected = current.selectedDate;
-    final isSameDay = selected.year == date.year &&
-        selected.month == date.month &&
-        selected.day == date.day;
-    if (isSameDay) {
+    if (_sameDay(current.selectedDate, date)) {
       await refreshSelectedDate();
+    } else {
+      // Ngày khác vừa được ghi dữ liệu → bỏ cache để lần xem sau tải mới.
+      _cache.remove(_key(date));
     }
   }
 }
