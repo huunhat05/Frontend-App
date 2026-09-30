@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:google_sign_in/google_sign_in.dart' show GoogleSignInAccount;
 import '../../data/models/api_response.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/layout/auth_frame.dart';
+import '../../widgets/auth/google_auth_button.dart';
 import '../../widgets/neu/neu.dart';
 
 // Static TextStyle cache for the login screen.
@@ -50,10 +53,6 @@ class _LS {
   static final submitButton = GoogleFonts.balooBhai2(
     fontSize: 19, fontWeight: FontWeight.w700,
     color: const Color(0xFF5826A8), letterSpacing: -0.19,
-  );
-  static final socialButton = GoogleFonts.balooBhai2(
-    fontSize: 17, fontWeight: FontWeight.w600,
-    color: Colors.black, letterSpacing: -0.17,
   );
 }
 
@@ -122,11 +121,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  Future<void> _signInWithGoogle() async {
+  void _showGoogleError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
+    );
+  }
+
+  Future<void> _signInWithGoogle([GoogleSignInAccount? account]) async {
     if (_isLoading || _isGoogleLoading) return;
     setState(() => _isGoogleLoading = true);
     try {
-      await ref.read(authNotifierProvider.notifier).loginWithGoogle();
+      final auth = ref.read(authNotifierProvider.notifier);
+      // account != null: web (nút Google render sẵn); null: mobile authenticate().
+      await (account == null
+          ? auth.loginWithGoogle()
+          : auth.loginWithGoogleAccount(account));
       // Redirect handled by GoRouter auth listener — no navigation call needed.
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -283,28 +293,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             const _OrDivider(label: 'Hoặc đăng nhập với'),
             SizedBox(height: compact ? 12 : 18),
 
-            // Social buttons
-            Row(
-              children: [
-                Expanded(
-                  child: _SocialButton(
-                    label: 'Google',
-                    icon: Icons.g_mobiledata_rounded,
-                    onPressed: _signInWithGoogle,
-                    isLoading: _isGoogleLoading,
-                    compact: compact,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: _SocialButton(
-                    label: 'Facebook',
-                    icon: Icons.facebook_rounded,
-                    onPressed: () {},
-                    compact: compact,
-                  ),
-                ),
-              ],
+            // Google (duy nhất) - full-width. Web dùng nút Google render sẵn.
+            GoogleAuthButton(
+              onPressed: _signInWithGoogle,
+              onAccount: (account) => _signInWithGoogle(account),
+              onError: _showGoogleError,
+              isLoading: _isGoogleLoading,
+              compact: compact,
             ),
           ],
         ),
@@ -360,12 +355,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF9FFE3),
-      body: SafeArea(
+      body: AuthFrame(
+        child: SafeArea(
         // _LoginLayoutShell is the only widget that reads MediaQuery.viewInsets.
         // Isolating it here means the keyboard-animation rebuilds are confined
         // to this thin wrapper; the topArea and card subtrees passed in are
         // not re-inflated on every inset-animation frame.
         child: _LoginLayoutShell(topArea: topArea, card: card),
+        ),
       ),
     );
   }
@@ -549,54 +546,6 @@ class _OrDivider extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-// ── Social login button ───────────────────────────────────────────────────────
-
-class _SocialButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final VoidCallback onPressed;
-  final bool isLoading;
-
-  final bool compact;
-
-  const _SocialButton({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-    this.isLoading = false,
-    this.compact = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return NeuButton(
-        onPressed: onPressed,
-        loading: isLoading,
-        semanticLabel: label,
-        tone: NeuTones.authWhite,
-        height: compact ? 48 : 52,
-        depth: compact ? NeuDepth.m : NeuDepth.l,
-        spinnerColor: const Color(0xFF5826A8),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 24, color: Colors.black87),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: _LS.socialButton,
-              ),
-            ),
-          ],
-        ),
     );
   }
 }

@@ -1,6 +1,5 @@
-import 'dart:io';
-
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +8,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../navigation/navigation_types.dart';
+import '../../utils/picked_image.dart';
+import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
 
 // ─── Màu pastel cục bộ cho mockup sáng ───────────────────────────────────────
@@ -125,6 +126,10 @@ class _CameraScreenState extends State<CameraScreen>
   // ── Permission & initialisation ────────────────────────────────────────────
 
   Future<void> _requestAndInit() async {
+    // Web: camera package cần HTTPS + permission_handler không hỗ trợ →
+    // dùng chế độ tải ảnh lên (image_picker) thay cho live preview.
+    if (kIsWeb) return;
+
     final status = await Permission.camera.request();
     if (!mounted) return;
 
@@ -305,7 +310,10 @@ class _CameraScreenState extends State<CameraScreen>
         // Nền sáng theo mockup mới
         backgroundColor: const Color(0xFFF7F7F8),
         body: SafeArea(
-          child: Column(
+          child: MaxWidthBox(
+            maxWidth: 640,
+            alignment: Alignment.center,
+            child: Column(
             children: [
               // ── Top bar ────────────────────────────────────────────────────
               Padding(
@@ -349,13 +357,13 @@ class _CameraScreenState extends State<CameraScreen>
                         ),
                         // Nội dung: ảnh review (nếu có) hoặc live camera preview
                         _reviewImage != null
-                            ? Image.file(
-                                File(_reviewImage!.path),
-                                fit: BoxFit.cover,
+                            ? pickedImage(
+                                _reviewImage!.path,
+                                fit: kIsWeb ? BoxFit.contain : BoxFit.cover,
                               )
                             : _buildPreviewContent(),
                         // Overlay 4 góc khung — chỉ hiện khi đang ở chế độ live
-                        if (_reviewImage == null)
+                        if (_reviewImage == null && !kIsWeb)
                           const IgnorePointer(
                             child: _CornerBracketOverlay(),
                           ),
@@ -386,6 +394,14 @@ class _CameraScreenState extends State<CameraScreen>
                           ),
                         ],
                       )
+                    // Web: chỉ có nút chọn ảnh từ máy
+                    : kIsWeb
+                        ? Center(
+                            child: _WebPickButton(
+                              isBusy: _isBusy,
+                              onTap: _pickFromGallery,
+                            ),
+                          )
                     // Chế độ live: 3 nút thư viện / shutter / lật camera
                     : Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -413,6 +429,7 @@ class _CameraScreenState extends State<CameraScreen>
               ),
             ],
           ),
+          ),
         ),
       ),
     );
@@ -421,6 +438,9 @@ class _CameraScreenState extends State<CameraScreen>
   // ── Preview content: switches between live feed, placeholder, and error ──
 
   Widget _buildPreviewContent() {
+    // Web: không mở camera — mời user chọn ảnh từ máy.
+    if (kIsWeb) return _WebUploadPlaceholder(onPick: _pickFromGallery);
+
     final controller = _controller;
 
     // Live preview is ready.
@@ -638,6 +658,84 @@ class _ErrorPlaceholder extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+// ─── Web: thay live camera bằng chọn ảnh từ máy ──────────────────────────────
+
+class _WebUploadPlaceholder extends StatelessWidget {
+  final VoidCallback onPick;
+
+  const _WebUploadPlaceholder({required this.onPick});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: NeuCard(
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 80,
+                height: 80,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: _kPastelGradient,
+                ),
+                child: const Icon(
+                  Icons.upload_rounded,
+                  color: Colors.white,
+                  size: 36,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text('Tải ảnh món ăn lên', style: _CS.placeholder),
+              const SizedBox(height: 8),
+              Text(
+                'Chọn một ảnh món ăn từ máy tính hoặc thiết bị của bạn để AI phân tích dinh dưỡng.',
+                style: _CS.placeholderDenied,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              NeuIconButton(
+                icon: Icons.photo_library_rounded,
+                size: 56,
+                iconSize: 26,
+                iconColor: Colors.white,
+                tone: NeuTones.violet,
+                onPressed: onPick,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WebPickButton extends StatelessWidget {
+  final bool isBusy;
+  final VoidCallback onTap;
+
+  const _WebPickButton({required this.isBusy, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: isBusy ? 0.5 : 1.0,
+      child: NeuIconButton(
+        icon: Icons.photo_library_rounded,
+        size: 76,
+        depth: NeuDepth.l,
+        iconSize: 30,
+        iconColor: Colors.white,
+        tone: NeuTones.violet,
+        onPressed: isBusy ? null : onTap,
       ),
     );
   }

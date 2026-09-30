@@ -6,6 +6,7 @@ import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/responsive.dart';
 import '../../widgets/app_status/neu_dialog_shell.dart';
 import '../../widgets/neu/neu.dart';
 
@@ -18,11 +19,15 @@ class ProfileScreen extends ConsumerWidget {
       body: CustomScrollView(
         slivers: [
           _ProfileHeader(),
-          SliverPadding(
+          // Màn rộng: danh sách căn giữa, tối đa 720px (mobile: lề 20 như cũ).
+          SliverLayoutBuilder(
+            builder: (context, constraints) => SliverPadding(
             padding: EdgeInsets.fromLTRB(
-              20, 16, 20,
-              // +6: độ dày neu của thanh nav.
-              102 + MediaQuery.of(context).padding.bottom + 16,
+              _hPad(constraints.crossAxisExtent), 16, _hPad(constraints.crossAxisExtent),
+              // +6: độ dày neu của thanh nav (chỉ mobile có bottom nav).
+              context.isWide
+                  ? 32
+                  : 102 + MediaQuery.of(context).padding.bottom + 16,
             ),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
@@ -108,11 +113,15 @@ class ProfileScreen extends ConsumerWidget {
                 const SizedBox(height: 32),
               ]),
             ),
+            ),
           ),
         ],
       ),
     );
   }
+
+  static double _hPad(double extent) =>
+      extent > 720 + 40 ? (extent - 720) / 2 : 20;
 
   void _showLogoutDialog(BuildContext context, WidgetRef ref) {
     showDialog(

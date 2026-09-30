@@ -8,6 +8,7 @@ import '../../data/models/api_response.dart';
 import '../../data/models/health_profile.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/profile_provider.dart';
+import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
 
 /// Chế độ hiển thị của form — cùng 1 form dùng cho 2 nơi:
@@ -184,7 +185,10 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
         ),
       ),
       body: SafeArea(
-        child: _savedTargets != null
+        // Màn rộng: form/kết quả căn giữa, tối đa 560px (mobile không đổi).
+        child: MaxWidthBox(
+          maxWidth: 560,
+          child: _savedTargets != null
             ? _ResultView(
                 targets: _savedTargets!,
                 mode: widget.mode,
@@ -197,6 +201,7 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
                 },
               )
             : _buildForm(isSetup),
+        ),
       ),
     );
   }

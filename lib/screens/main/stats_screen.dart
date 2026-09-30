@@ -10,6 +10,7 @@ import '../../data/models/health_profile.dart';
 import '../../data/models/meal_entry.dart';
 import '../../providers/nutrition_provider.dart';
 import '../../providers/profile_provider.dart';
+import '../../utils/responsive.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/nutrition/meal_item_form_sheet.dart';
 import '../../widgets/nutrition/meal_score_card.dart';
@@ -208,51 +209,90 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   }
 
   Widget _buildContent(NutritionDayState state) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 1. Header: ngày + toggle Ngày/Tháng
-          _HeaderRow(
-            date: state.selectedDate,
-            viewMode: _viewMode,
-            onViewModeChanged: (mode) => setState(() => _viewMode = mode),
-          ),
-          const SizedBox(height: 16),
+    // 1. Header: ngày + toggle Ngày/Tháng
+    final header = _HeaderRow(
+      date: state.selectedDate,
+      viewMode: _viewMode,
+      onViewModeChanged: (mode) => setState(() => _viewMode = mode),
+    );
 
-          // 2. Bộ chọn ngày trong tuần
-          _WeekDaySelector(
-            selectedDate: state.selectedDate,
-            onDateSelected: (date) {
-              ref.read(nutritionDayNotifierProvider.notifier).selectDate(date);
-            },
-          ),
-          const SizedBox(height: 20),
+    // 2. Bộ chọn ngày trong tuần
+    final weekSelector = _WeekDaySelector(
+      selectedDate: state.selectedDate,
+      onDateSelected: (date) {
+        ref.read(nutritionDayNotifierProvider.notifier).selectDate(date);
+      },
+    );
 
-          // 3. Card tóm tắt dinh dưỡng ngày
-          _DailySummaryCard(
-            summary: state.dayData.summary,
-            targets: state.dayData.targets,
-            weightController: _weightController,
-            savingWeight: _savingWeight,
-            onWeightSubmitted: (v) => _saveWeight(v, state.selectedDate),
-          ),
-          const SizedBox(height: 16),
+    // 3. Card tóm tắt dinh dưỡng ngày
+    final summaryCard = _DailySummaryCard(
+      summary: state.dayData.summary,
+      targets: state.dayData.targets,
+      weightController: _weightController,
+      savingWeight: _savingWeight,
+      onWeightSubmitted: (v) => _saveWeight(v, state.selectedDate),
+    );
 
-          // 4. Nút "Xem đề xuất"
-          _SuggestionButton(selectedDate: state.selectedDate),
-          const SizedBox(height: 28),
+    // 4. Nút "Xem đề xuất"
+    final suggestionButton = _SuggestionButton(selectedDate: state.selectedDate);
 
-          // 5. Timeline bữa ăn
-          _MealTimeline(
-            meals: state.dayData.meals,
-            selectedDate: state.selectedDate,
-            onAddItem: _openAddItemSheet,
-            onEditItem: _openEditItemSheet,
+    // 5. Timeline bữa ăn
+    final timeline = _MealTimeline(
+      meals: state.dayData.meals,
+      selectedDate: state.selectedDate,
+      onAddItem: _openAddItemSheet,
+      onEditItem: _openEditItemSheet,
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Màn rộng (web/desktop): 2 cột — tổng quan trái | timeline phải.
+        if (constraints.maxWidth >= kWideContentWidth) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(28, 24, 28, 40),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      header,
+                      const SizedBox(height: 16),
+                      weekSelector,
+                      const SizedBox(height: 20),
+                      summaryCard,
+                      const SizedBox(height: 16),
+                      suggestionButton,
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 32),
+                Expanded(flex: 5, child: timeline),
+              ],
+            ),
+          );
+        }
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              header,
+              const SizedBox(height: 16),
+              weekSelector,
+              const SizedBox(height: 20),
+              summaryCard,
+              const SizedBox(height: 16),
+              suggestionButton,
+              const SizedBox(height: 28),
+              timeline,
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

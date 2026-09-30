@@ -7,6 +7,7 @@ import '../../data/models/api_response.dart';
 import '../../data/models/meal_entry.dart';
 import '../../providers/nutrition_provider.dart';
 import '../neu/neu.dart';
+import '../../utils/responsive.dart';
 
 bool _isSameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
@@ -23,6 +24,7 @@ Future<void> showMealItemFormSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    constraints: sheetConstraints(context),
     backgroundColor: Colors.transparent,
     builder: (_) => MealItemFormSheet(
       meal: meal,
