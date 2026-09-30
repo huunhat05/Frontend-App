@@ -180,14 +180,24 @@ class AuthNotifier extends _$AuthNotifier {
   // ── logout ───────────────────────────────────────────────────────────────────
 
   Future<void> logout() async {
-    if (ref.read(demoSessionProvider)) {
-      await ref.read(tokenStorageProvider).clear();
+    // try/finally: dọn dẹp lỗi (storage/mạng) cũng không được chặn việc đăng
+    // xuất — state luôn về false để router đưa về màn đăng nhập.
+    try {
+      if (ref.read(demoSessionProvider)) {
+        await ref.read(tokenStorageProvider).clear();
+        ref.read(demoSessionProvider.notifier).set(false);
+        ref.invalidate(demoStoreProvider); // lần demo sau về lại dữ liệu mẫu
+      } else {
+        final repo = ref.read(authRepositoryProvider);
+        await repo.logout();
+      }
+    } catch (_) {
       ref.read(demoSessionProvider.notifier).set(false);
-      ref.invalidate(demoStoreProvider); // lần demo sau về lại dữ liệu mẫu
-    } else {
-      final repo = ref.read(authRepositoryProvider);
-      await repo.logout();
+      try {
+        await ref.read(tokenStorageProvider).clear();
+      } catch (_) {}
+    } finally {
+      state = const AsyncData(false);
     }
-    state = const AsyncData(false);
   }
 }

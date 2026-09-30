@@ -10,6 +10,7 @@ import '../../navigation/navigation_types.dart';
 import '../../providers/profile_provider.dart';
 import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
+import '../../widgets/app_toast.dart';
 
 /// Chế độ hiển thị của form — cùng 1 form dùng cho 2 nơi:
 /// - [setup]: bắt buộc sau login+onboarding khi hồ sơ chưa `completed`.
@@ -150,17 +151,10 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
       setState(() => _savedTargets = updated.targets);
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.friendlyMessage), backgroundColor: Colors.redAccent),
-      );
+      AppToast.error(context, e.friendlyMessage);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Có lỗi xảy ra, vui lòng thử lại.'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }

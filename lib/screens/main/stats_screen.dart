@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -15,20 +16,23 @@ import '../../widgets/neu/neu.dart';
 import '../../widgets/nutrition/meal_item_form_sheet.dart';
 import '../../widgets/nutrition/meal_score_card.dart';
 import '../../widgets/nutrition/suggestions_sheet.dart';
+import '../../widgets/app_toast.dart';
 
 // Static TextStyle cache cho các phần neu (heading/nút/chip = Baloo 2).
 class _StS {
   static final header = GoogleFonts.baloo2(
     fontSize: 19, fontWeight: FontWeight.w700, color: const Color(0xFF1F2937),
   );
+  // Chữ trên nền neu tím nhạt dùng onColor (tím đậm) — chữ trắng gần như
+  // không đọc được trên nền pastel.
   static final toggleOn = GoogleFonts.baloo2(
-    fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white,
+    fontSize: 13, fontWeight: FontWeight.w700, color: NeuTones.violet.onColor,
   );
   static final toggleOff = GoogleFonts.baloo2(
     fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF9CA3AF),
   );
   static final button = GoogleFonts.baloo2(
-    fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white,
+    fontSize: 16, fontWeight: FontWeight.w700, color: NeuTones.violetPink.onColor,
   );
 }
 
@@ -126,12 +130,12 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
   void _showError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
-    );
+    AppToast.error(context, message);
   }
 
   void _syncWeightController(NutritionDayState state) {
+    // Đang chờ dữ liệu ngày mới → dayData vẫn là của ngày cũ, chưa sync.
+    if (state.isSwitching) return;
     final loadedFor = _weightLoadedForDate;
     if (loadedFor != null && _isSameDay(loadedFor, state.selectedDate)) return;
     _weightLoadedForDate = state.selectedDate;
@@ -162,6 +166,16 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       _showError('Có lỗi xảy ra, vui lòng thử lại.');
     } finally {
       if (mounted) setState(() => _savingWeight = false);
+    }
+  }
+
+  Future<void> _selectDate(DateTime date) async {
+    try {
+      await ref.read(nutritionDayNotifierProvider.notifier).selectDate(date);
+    } on ApiException catch (e) {
+      _showError(e.friendlyMessage);
+    } catch (_) {
+      _showError('Không tải được dữ liệu ngày này, vui lòng thử lại.');
     }
   }
 
@@ -219,30 +233,34 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     // 2. Bộ chọn ngày trong tuần
     final weekSelector = _WeekDaySelector(
       selectedDate: state.selectedDate,
-      onDateSelected: (date) {
-        ref.read(nutritionDayNotifierProvider.notifier).selectDate(date);
-      },
+      onDateSelected: _selectDate,
     );
 
+    // Phần phụ thuộc dữ liệu ngày: mờ + khoá thao tác khi đang tải ngày mới
+    // (dayData lúc đó vẫn là ngày cũ — tránh thêm/sửa món nhầm ngày).
+    Widget dayBound(Widget child) =>
+        _DaySwitchFade(switching: state.isSwitching, child: child);
+
     // 3. Card tóm tắt dinh dưỡng ngày
-    final summaryCard = _DailySummaryCard(
+    final summaryCard = dayBound(_DailySummaryCard(
       summary: state.dayData.summary,
       targets: state.dayData.targets,
       weightController: _weightController,
       savingWeight: _savingWeight,
       onWeightSubmitted: (v) => _saveWeight(v, state.selectedDate),
-    );
+    ));
 
     // 4. Nút "Xem đề xuất"
-    final suggestionButton = _SuggestionButton(selectedDate: state.selectedDate);
+    final suggestionButton =
+        dayBound(_SuggestionButton(selectedDate: state.selectedDate));
 
     // 5. Timeline bữa ăn
-    final timeline = _MealTimeline(
+    final timeline = dayBound(_MealTimeline(
       meals: state.dayData.meals,
       selectedDate: state.selectedDate,
       onAddItem: _openAddItemSheet,
       onEditItem: _openEditItemSheet,
-    );
+    ));
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -408,7 +426,30 @@ class _ViewToggle extends StatelessWidget {
 
 // ─── 2. Bộ chọn ngày trong tuần ──────────────────────────────────────────────
 
-class _WeekDaySelector extends StatelessWidget {
+/// Làm mờ + khoá thao tác phần nội dung khi đang chờ dữ liệu ngày mới.
+class _DaySwitchFade extends StatelessWidget {
+  final bool switching;
+  final Widget child;
+
+  const _DaySwitchFade({required this.switching, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: switching,
+      child: AnimatedOpacity(
+        opacity: switching ? 0.45 : 1,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Hàng 7 ngày: bấm chip để chọn ngày; vuốt ngang (cả kéo chuột trên web) để
+/// sang tuần trước/sau; phím ←/→ đổi ngày, Shift+←/→ đổi tuần.
+class _WeekDaySelector extends StatefulWidget {
   final DateTime selectedDate;
   final ValueChanged<DateTime> onDateSelected;
 
@@ -417,38 +458,134 @@ class _WeekDaySelector extends StatelessWidget {
     required this.onDateSelected,
   });
 
-  /// Lấy 7 ngày của tuần chứa [date] (bắt đầu từ Thứ Hai).
+  @override
+  State<_WeekDaySelector> createState() => _WeekDaySelectorState();
+}
+
+class _WeekDaySelectorState extends State<_WeekDaySelector> {
+  /// Hướng trượt của lần đổi tuần gần nhất: 1 = sang tuần sau, -1 = tuần trước.
+  int _direction = 1;
+  double _dragDx = 0;
+
+  static DateTime _norm(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  /// Lấy 7 ngày của tuần chứa [date] (bắt đầu từ Thứ Hai). Dùng DateTime(y,m,d)
+  /// thay vì cộng Duration để không lệch ngày quanh giờ mùa hè (DST).
   static List<DateTime> _weekDays(DateTime date) {
-    final monday = date.subtract(Duration(days: date.weekday - 1));
-    return List.generate(7, (i) => monday.add(Duration(days: i)));
+    final d = _norm(date);
+    return List.generate(
+      7,
+      (i) => DateTime(d.year, d.month, d.day - (d.weekday - 1) + i),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _WeekDaySelector old) {
+    super.didUpdateWidget(old);
+    final prev = _weekDays(old.selectedDate).first;
+    final next = _weekDays(widget.selectedDate).first;
+    if (next != prev) _direction = next.isAfter(prev) ? 1 : -1;
+  }
+
+  void _shiftDays(int days) {
+    final d = _norm(widget.selectedDate);
+    widget.onDateSelected(DateTime(d.year, d.month, d.day + days));
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    final v = details.primaryVelocity ?? 0;
+    final dx = _dragDx;
+    _dragDx = 0;
+    // Vuốt đủ nhanh hoặc đủ xa mới đổi tuần — chạm nhẹ không bị nhảy tuần.
+    final fling = v.abs() >= 250;
+    if (!fling && dx.abs() < 48) return;
+    final goingBack = (fling ? v : dx) > 0;
+    _shiftDays(goingBack ? -7 : 7);
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final step = HardwareKeyboard.instance.isShiftPressed ? 7 : 1;
+    if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+      _shiftDays(-step);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+      _shiftDays(step);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   @override
   Widget build(BuildContext context) {
-    final days = _weekDays(selectedDate);
-    final today = DateTime.now();
-    final todayNorm = DateTime(today.year, today.month, today.day);
-    final selectedNorm = DateTime(
-      selectedDate.year,
-      selectedDate.month,
-      selectedDate.day,
-    );
+    final days = _weekDays(widget.selectedDate);
+    final todayNorm = _norm(DateTime.now());
+    final selectedNorm = _norm(widget.selectedDate);
+    final dir = _direction.toDouble();
+    final rowKey = ValueKey(days.first);
 
-    return Row(
+    final row = Row(
+      key: rowKey,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: days.map((day) {
-        final dayNorm = DateTime(day.year, day.month, day.day);
-        final isSelected = dayNorm == selectedNorm;
-        final isToday = dayNorm == todayNorm;
         return _DayChip(
           day: day,
-          isSelected: isSelected,
-          isToday: isToday,
-          onTap: () => onDateSelected(day),
+          isSelected: day == selectedNorm,
+          isToday: day == todayNorm,
+          onTap: () => widget.onDateSelected(day),
         );
       }).toList(),
     );
+
+    return Focus(
+      autofocus: true,
+      onKeyEvent: _onKey,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragStart: (_) => _dragDx = 0,
+        onHorizontalDragUpdate: (d) => _dragDx += d.primaryDelta ?? 0,
+        onHorizontalDragEnd: _onDragEnd,
+        // Clip nới rộng để không cắt mất bóng neu của chip ở mép.
+        child: ClipRect(
+          clipper: const _InflatedClipper(12),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 260),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            layoutBuilder: (current, previous) => Stack(
+              alignment: Alignment.center,
+              children: [...previous, if (current != null) current],
+            ),
+            // Closure mới mỗi build → AnimatedSwitcher dựng lại transition cho
+            // cả tuần cũ đang rời đi, nên hướng trượt luôn đúng.
+            transitionBuilder: (child, animation) {
+              final incoming = child.key == rowKey;
+              final begin = Offset(incoming ? dir : -dir, 0);
+              return SlideTransition(
+                position: Tween(begin: begin, end: Offset.zero).animate(animation),
+                child: FadeTransition(opacity: animation, child: child),
+              );
+            },
+            child: row,
+          ),
+        ),
+      ),
+    );
   }
+}
+
+class _InflatedClipper extends CustomClipper<Rect> {
+  final double amount;
+  const _InflatedClipper(this.amount);
+
+  @override
+  Rect getClip(Size size) => (Offset.zero & size).inflate(amount);
+
+  @override
+  bool shouldReclip(_InflatedClipper old) => old.amount != amount;
 }
 
 class _DayChip extends StatelessWidget {
@@ -486,7 +623,7 @@ class _DayChip extends StatelessWidget {
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
                 color: isSelected
-                    ? Colors.white
+                    ? NeuTones.violet.onColor
                     : const Color(0xFF6B7280),
               ),
             ),
@@ -497,7 +634,7 @@ class _DayChip extends StatelessWidget {
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
                 color: isSelected
-                    ? Colors.white
+                    ? NeuTones.violet.onColor
                     : (isToday
                         ? const Color(0xFF7C3AED)
                         : const Color(0xFF1F2937)),
@@ -774,7 +911,7 @@ class _WeightSection extends StatelessWidget {
           const SizedBox(height: 6),
           // Neu input lõm (viền focus = BoxShadow ôm pill).
           NeuTextField(
-            hint: 'Cập nhật',
+            hint: 'Nhập',
             controller: controller,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             textInputAction: TextInputAction.done,
@@ -1118,7 +1255,7 @@ class _NutritionPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final kcalStr = meal.isFilled
         ? '${meal.calories.toStringAsFixed(0)} kcal'
-        : '000 kcal';
+        : '0 kcal';
     final fatStr = meal.isFilled ? '${_fmtNum(meal.fatG)}g' : '0g';
     final carbsStr = meal.isFilled ? '${_fmtNum(meal.carbsG)}g' : '0g';
     final proteinStr = meal.isFilled ? '${_fmtNum(meal.proteinG)}g' : '0g';

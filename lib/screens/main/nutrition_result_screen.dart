@@ -16,6 +16,7 @@ import '../../utils/responsive.dart';
 import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/nutrition/meal_score_card.dart';
+import '../../widgets/app_toast.dart';
 
 // ─── Màu cục bộ cho màn dinh dưỡng ───────────────────────────────────────────
 
@@ -362,12 +363,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
           .refreshIfSelected(_date);
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Đã lưu bữa ăn', style: GoogleFonts.inter()),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      AppToast.success(context, 'Đã lưu bữa ăn');
       context.go(AppRoutes.mainHome);
     } on ApiException catch (e) {
       _showSnack(e.friendlyMessage);
@@ -380,9 +376,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
 
   void _showSnack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
-    );
+    AppToast.error(context, message);
   }
 
   // ── Build ────────────────────────────────────────────────────────────────

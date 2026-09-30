@@ -16,107 +16,108 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          _ProfileHeader(),
-          // Màn rộng: danh sách căn giữa, tối đa 720px (mobile: lề 20 như cũ).
-          SliverLayoutBuilder(
-            builder: (context, constraints) => SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              _hPad(constraints.crossAxisExtent), 16, _hPad(constraints.crossAxisExtent),
-              // +6: độ dày neu của thanh nav (chỉ mobile có bottom nav).
-              context.isWide
-                  ? 32
-                  : 102 + MediaQuery.of(context).padding.bottom + 16,
-            ),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                // Stats row
-                _StatsRow(),
-                const SizedBox(height: 24),
+      // LayoutBuilder (box), không dùng SliverLayoutBuilder: constraints của
+      // sliver đổi theo vị trí cuộn → dựng lại cả list mỗi frame khi cuộn.
+      body: LayoutBuilder(
+          builder: (context, box) => CustomScrollView(
+                slivers: [
+                  _ProfileHeader(),
+                  // Màn rộng: danh sách căn giữa, tối đa 720px (mobile: lề 20 như cũ).
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      _hPad(box.maxWidth), 16, _hPad(box.maxWidth),
+                      // +6: độ dày neu của thanh nav (chỉ mobile có bottom nav).
+                      context.isWide
+                          ? 32
+                          : 102 + MediaQuery.of(context).padding.bottom + 16,
+                    ),
+                    sliver: SliverList(
+                      delegate: SliverChildListDelegate([
+                        // Stats row
+                        _StatsRow(),
+                        const SizedBox(height: 24),
 
-                // Bio
-                // Info card — neu trắng.
-                NeuCard(
-                  radius: NeuRadius.listItem,
-                  depth: 5,
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    'Sinh viên năm 4 ngành CNTT tại FPT University. Đam mê xây dựng sản phẩm công nghệ và khởi nghiệp.',
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      color: AppColors.textSecondary,
-                      height: 1.5,
+                        // Bio
+                        // Info card — neu trắng.
+                        NeuCard(
+                          radius: NeuRadius.listItem,
+                          depth: 5,
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          child: Text(
+                            'Sinh viên năm 4 ngành CNTT tại FPT University. Đam mê xây dựng sản phẩm công nghệ và khởi nghiệp.',
+                            style: GoogleFonts.inter(
+                              fontSize: 14,
+                              color: AppColors.textSecondary,
+                              height: 1.5,
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 24),
+                        const _SectionLabel('Cài đặt tài khoản'),
+                        const SizedBox(height: 8),
+                        _SettingsGroup(items: [
+                          _SettingItem(
+                              icon: Icons.person_outline_rounded,
+                              label: 'Chỉnh sửa hồ sơ',
+                              onTap: () => context.push(AppRoutes.profileEdit)),
+                          _SettingItem(
+                              icon: Icons.lock_outline_rounded,
+                              label: 'Đổi mật khẩu',
+                              onTap: () => context
+                                  .push(AppRoutes.profileChangePassword)),
+                          _SettingItem(
+                              icon: Icons.notifications_outlined,
+                              label: 'Thông báo',
+                              onTap: () {}),
+                          _SettingItem(
+                              icon: Icons.privacy_tip_outlined,
+                              label: 'Quyền riêng tư',
+                              onTap: () {}),
+                        ]),
+
+                        const SizedBox(height: 16),
+                        const _SectionLabel('Hỗ trợ'),
+                        const SizedBox(height: 8),
+                        _SettingsGroup(items: [
+                          _SettingItem(
+                              icon: Icons.help_outline_rounded,
+                              label: 'Trung tâm trợ giúp',
+                              onTap: () {}),
+                          _SettingItem(
+                              icon: Icons.feedback_outlined,
+                              label: 'Gửi phản hồi',
+                              onTap: () {}),
+                          _SettingItem(
+                              icon: Icons.info_outline_rounded,
+                              label: 'Về Snaf',
+                              onTap: () {}),
+                        ]),
+
+                        const SizedBox(height: 20),
+                        // Nút đăng xuất — NeuButton tone error.
+                        NeuButton(
+                          onPressed: () => _showLogoutDialog(context, ref),
+                          tone: NeuTones.error,
+                          height: 52,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.logout_rounded,
+                                  size: 20, color: Colors.white),
+                              const SizedBox(width: 8),
+                              Text('Đăng xuất', style: NeuText.button16Ink),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 32),
+                      ]),
                     ),
                   ),
-                ),
-
-                const SizedBox(height: 24),
-                const _SectionLabel('Cài đặt tài khoản'),
-                const SizedBox(height: 8),
-                _SettingsGroup(items: [
-                  _SettingItem(
-                      icon: Icons.person_outline_rounded,
-                      label: 'Chỉnh sửa hồ sơ',
-                      onTap: () => context.push(AppRoutes.profileEdit)),
-                  _SettingItem(
-                      icon: Icons.lock_outline_rounded,
-                      label: 'Đổi mật khẩu',
-                      onTap: () =>
-                          context.push(AppRoutes.profileChangePassword)),
-                  _SettingItem(
-                      icon: Icons.notifications_outlined,
-                      label: 'Thông báo',
-                      onTap: () {}),
-                  _SettingItem(
-                      icon: Icons.privacy_tip_outlined,
-                      label: 'Quyền riêng tư',
-                      onTap: () {}),
-                ]),
-
-                const SizedBox(height: 16),
-                const _SectionLabel('Hỗ trợ'),
-                const SizedBox(height: 8),
-                _SettingsGroup(items: [
-                  _SettingItem(
-                      icon: Icons.help_outline_rounded,
-                      label: 'Trung tâm trợ giúp',
-                      onTap: () {}),
-                  _SettingItem(
-                      icon: Icons.feedback_outlined,
-                      label: 'Gửi phản hồi',
-                      onTap: () {}),
-                  _SettingItem(
-                      icon: Icons.info_outline_rounded,
-                      label: 'Về Snaf',
-                      onTap: () {}),
-                ]),
-
-                const SizedBox(height: 20),
-                // Nút đăng xuất — NeuButton tone error.
-                NeuButton(
-                  onPressed: () => _showLogoutDialog(context, ref),
-                  tone: NeuTones.error,
-                  height: 52,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.logout_rounded,
-                          size: 20, color: Colors.white),
-                      const SizedBox(width: 8),
-                      Text('Đăng xuất', style: NeuText.button16Ink),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 32),
-              ]),
-            ),
-            ),
-          ),
-        ],
-      ),
+                ],
+              )),
     );
   }
 
@@ -207,8 +208,7 @@ class _ProfileHeader extends ConsumerWidget {
                         Container(
                           width: 72,
                           height: 72,
-                          margin:
-                              const EdgeInsets.only(bottom: NeuDepth.m),
+                          margin: const EdgeInsets.only(bottom: NeuDepth.m),
                           decoration: neuDeco(
                             NeuTones.mainWhite,
                             r: 36,
@@ -335,8 +335,8 @@ class _StatItem extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             label,
-            style: GoogleFonts.inter(
-                fontSize: 12, color: AppColors.textSecondary),
+            style:
+                GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary),
           ),
         ],
       ),
@@ -393,8 +393,7 @@ class _SettingsGroup extends StatelessWidget {
         child: Column(
           children: List.generate(items.length * 2 - 1, (i) {
             if (i.isOdd) {
-              return const Divider(
-                  height: 1, indent: 52, endIndent: 0);
+              return const Divider(height: 1, indent: 52, endIndent: 0);
             }
             return items[i ~/ 2];
           }),
@@ -441,8 +440,7 @@ class _SettingItem extends StatelessWidget {
       ),
       trailing: const Icon(Icons.chevron_right_rounded,
           color: AppColors.textHint, size: 18),
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
       minLeadingWidth: 0,
     );
   }

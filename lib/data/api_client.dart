@@ -109,11 +109,17 @@ class _AuthInterceptor extends Interceptor {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
-    if (!_isPublicPath(options.path)) {
-      final token = await _storage.readAccessToken();
-      if (token != null && token.isNotEmpty) {
-        options.headers['Authorization'] = 'Bearer $token';
+    // Luôn gọi handler: nếu interceptor async ném lỗi mà không gọi handler thì
+    // request của Dio treo vĩnh viễn (timeout không áp dụng).
+    try {
+      if (!_isPublicPath(options.path)) {
+        final token = await _storage.readAccessToken();
+        if (token != null && token.isNotEmpty) {
+          options.headers['Authorization'] = 'Bearer $token';
+        }
       }
+    } catch (_) {
+      // Không đọc được token → gửi không kèm Authorization (server trả 401).
     }
     handler.next(options);
   }

@@ -6,6 +6,7 @@ import '../../data/models/api_response.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
+import '../../widgets/app_toast.dart';
 
 // Regex kiểm tra mật khẩu: ít nhất 1 chữ thường, 1 chữ hoa, 1 chữ số.
 // (giống hệt reset_password_screen.dart)
@@ -49,33 +50,16 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
           );
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Đổi mật khẩu thành công. Vui lòng đăng nhập lại.',
-          ),
-          backgroundColor: Color(0xFF5826A8),
-        ),
-      );
+      AppToast.success(context, 'Đổi mật khẩu thành công. Vui lòng đăng nhập lại.');
       // Không điều hướng thủ công — state auth vừa đổi sang false sẽ khiến
       // go_router redirect tự đưa người dùng về màn đăng nhập, giống hệt
       // luồng "Đăng xuất" trong profile_screen.dart.
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.friendlyMessage),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      AppToast.error(context, e.friendlyMessage);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Có lỗi xảy ra, vui lòng thử lại.'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
