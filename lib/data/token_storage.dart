@@ -25,17 +25,30 @@ class TokenStorage {
     required String accessToken,
     required String refreshToken,
   }) async {
-    await Future.wait([
-      _storage.write(key: _kAccessToken, value: accessToken),
-      _storage.write(key: _kRefreshToken, value: refreshToken),
-    ]);
+    // Ghi TUẦN TỰ: trên web, lần ghi đầu tiên sinh khoá mã hoá; ghi song song
+    // sẽ sinh 2 khoá, khoá sau đè khoá trước → giá trị ghi trước không giải mã
+    // được nữa (request treo, không logout được).
+    await _storage.write(key: _kAccessToken, value: accessToken);
+    await _storage.write(key: _kRefreshToken, value: refreshToken);
+  }
+
+  /// Đọc an toàn: giá trị hỏng/không giải mã được thì xoá và coi như chưa có.
+  Future<String?> _safeRead(String key) async {
+    try {
+      return await _storage.read(key: key);
+    } catch (_) {
+      try {
+        await _storage.delete(key: key);
+      } catch (_) {}
+      return null;
+    }
   }
 
   /// Read the stored access token; returns null if none is saved.
-  Future<String?> readAccessToken() => _storage.read(key: _kAccessToken);
+  Future<String?> readAccessToken() => _safeRead(_kAccessToken);
 
   /// Read the stored refresh token; returns null if none is saved.
-  Future<String?> readRefreshToken() => _storage.read(key: _kRefreshToken);
+  Future<String?> readRefreshToken() => _safeRead(_kRefreshToken);
 
   /// Persist the logged-in user's email (backend only returns tokens, so the
   /// email is taken from the login form and cached for display on the profile).
@@ -43,7 +56,7 @@ class TokenStorage {
       _storage.write(key: _kEmail, value: email);
 
   /// Read the stored user email; returns null if none is saved.
-  Future<String?> readUserEmail() => _storage.read(key: _kEmail);
+  Future<String?> readUserEmail() => _safeRead(_kEmail);
 
   /// Erase tokens + cached email (e.g. on logout or when refresh fails).
   Future<void> clear() async {
