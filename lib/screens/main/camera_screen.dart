@@ -79,6 +79,10 @@ class _CameraScreenState extends State<CameraScreen>
   // Error message shown in the preview area on unexpected failures.
   String? _errorMessage;
 
+  // Web: lý do không mở được camera live (null = bình thường / đang khởi động).
+  // Khác null → hiện placeholder tải ảnh lên kèm thông báo này.
+  String? _webFallbackMessage;
+
   // Ảnh đang xem lại (null = đang ở chế độ camera live).
   XFile? _reviewImage;
 
@@ -101,6 +105,21 @@ class _CameraScreenState extends State<CameraScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (kIsWeb) {
+      // Web: 'inactive' bắn khi chuyển tab / mở hộp thoại chọn ảnh — không
+      // giải phóng camera (tránh preview đen). Chỉ khởi động lại khi quay lại
+      // nếu controller đã bị mất hoặc stream không còn hoạt động.
+      if (state == AppLifecycleState.resumed &&
+          _webFallbackMessage == null &&
+          _reviewImage == null &&
+          mounted) {
+        final c = _controller;
+        if (c == null || !c.value.isInitialized || c.value.hasError) {
+          _initController(_activeCameraIndex);
+        }
+      }
+      return;
+    }
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
       // Release the camera while the app is backgrounded.
@@ -126,9 +145,23 @@ class _CameraScreenState extends State<CameraScreen>
   // ── Permission & initialisation ────────────────────────────────────────────
 
   Future<void> _requestAndInit() async {
-    // Web: camera package cần HTTPS + permission_handler không hỗ trợ →
-    // dùng chế độ tải ảnh lên (image_picker) thay cho live preview.
-    if (kIsWeb) return;
+    // Web: permission_handler không hỗ trợ → để trình duyệt tự hỏi quyền khi
+    // controller.initialize(). Cần HTTPS (secure context), nếu không thì
+    // fallback sang chế độ tải ảnh lên (image_picker).
+    if (kIsWeb) {
+      final host = Uri.base.host;
+      final secure = Uri.base.scheme == 'https' ||
+          host == 'localhost' ||
+          host == '127.0.0.1';
+      if (!secure) {
+        setState(() => _webFallbackMessage =
+            'Trình duyệt chỉ cho dùng camera trên kết nối HTTPS. Hãy tải ảnh lên.');
+        return;
+      }
+      setState(() => _permission = _CameraPermission.granted);
+      await _initController(_activeCameraIndex);
+      return;
+    }
 
     final status = await Permission.camera.request();
     if (!mounted) return;
@@ -156,13 +189,28 @@ class _CameraScreenState extends State<CameraScreen>
         _cameras = await availableCameras();
       } catch (e) {
         if (!mounted) return;
+        if (kIsWeb) {
+          setState(() => _webFallbackMessage = _webCameraErrorMessage(e));
+          return;
+        }
         setState(() => _errorMessage = 'Không tìm thấy camera: $e');
         return;
+      }
+      // Web: ưu tiên camera sau, không có thì lấy camera đầu tiên.
+      if (kIsWeb && _cameras.isNotEmpty) {
+        final back = _cameras.indexWhere(
+            (c) => c.lensDirection == CameraLensDirection.back);
+        cameraIndex = back >= 0 ? back : 0;
       }
     }
 
     if (_cameras.isEmpty) {
       if (!mounted) return;
+      if (kIsWeb) {
+        setState(() =>
+            _webFallbackMessage = 'Không tìm thấy camera. Hãy tải ảnh lên.');
+        return;
+      }
       setState(() => _errorMessage = 'Thiết bị không có camera.');
       return;
     }
@@ -185,18 +233,49 @@ class _CameraScreenState extends State<CameraScreen>
     try {
       await controller.initialize();
     } catch (e) {
+      await controller.dispose().catchError((_) {});
       if (!mounted) return;
+      if (kIsWeb) {
+        setState(() => _webFallbackMessage = _webCameraErrorMessage(e));
+        return;
+      }
       setState(() => _errorMessage = 'Lỗi khởi động camera: $e');
       return;
     }
 
-    if (!mounted) return;
+    if (!mounted) {
+      await controller.dispose();
+      return;
+    }
 
     setState(() {
+      _webFallbackMessage = null;
       _controller = controller;
       _activeCameraIndex = index;
       _errorMessage = null;
     });
+  }
+
+  /// Dịch lỗi camera trên web thành thông báo tiếng Việt ngắn gọn.
+  String _webCameraErrorMessage(Object e) {
+    final raw = e is CameraException ? '${e.code} ${e.description}' : '$e';
+    final t = raw.toLowerCase();
+    if (t.contains('denied') ||
+        t.contains('notallowed') ||
+        t.contains('permission')) {
+      return 'Bạn chưa cấp quyền camera cho trình duyệt. Hãy cho phép camera '
+          'hoặc tải ảnh lên.';
+    }
+    if (t.contains('notfound') || t.contains('no camera')) {
+      return 'Không tìm thấy camera. Hãy tải ảnh lên.';
+    }
+    if (t.contains('notreadable') || t.contains('inuse')) {
+      return 'Camera đang được ứng dụng khác sử dụng. Hãy tải ảnh lên.';
+    }
+    if (t.contains('secure') || t.contains('https')) {
+      return 'Trình duyệt chỉ cho dùng camera trên kết nối HTTPS. Hãy tải ảnh lên.';
+    }
+    return 'Không thể mở camera. Hãy tải ảnh lên.';
   }
 
   Future<void> _disposeController() async {
@@ -363,7 +442,8 @@ class _CameraScreenState extends State<CameraScreen>
                               )
                             : _buildPreviewContent(),
                         // Overlay 4 góc khung — chỉ hiện khi đang ở chế độ live
-                        if (_reviewImage == null && !kIsWeb)
+                        if (_reviewImage == null &&
+                            !(kIsWeb && _webFallbackMessage != null))
                           const IgnorePointer(
                             child: _CornerBracketOverlay(),
                           ),
@@ -394,8 +474,8 @@ class _CameraScreenState extends State<CameraScreen>
                           ),
                         ],
                       )
-                    // Web: chỉ có nút chọn ảnh từ máy
-                    : kIsWeb
+                    // Web fallback (không mở được camera): chỉ có nút chọn ảnh từ máy
+                    : (kIsWeb && _webFallbackMessage != null)
                         ? Center(
                             child: _WebPickButton(
                               isBusy: _isBusy,
@@ -438,8 +518,13 @@ class _CameraScreenState extends State<CameraScreen>
   // ── Preview content: switches between live feed, placeholder, and error ──
 
   Widget _buildPreviewContent() {
-    // Web: không mở camera — mời user chọn ảnh từ máy.
-    if (kIsWeb) return _WebUploadPlaceholder(onPick: _pickFromGallery);
+    // Web: camera lỗi / bị từ chối → mời user chọn ảnh từ máy.
+    if (kIsWeb && _webFallbackMessage != null) {
+      return _WebUploadPlaceholder(
+        onPick: _pickFromGallery,
+        message: _webFallbackMessage,
+      );
+    }
 
     final controller = _controller;
 
@@ -499,8 +584,14 @@ class _LivePreview extends StatelessWidget {
 
     // Fallback dimensions if previewSize is unexpectedly null (should not
     // happen when isInitialized is true, but guards against edge cases).
-    final previewW = previewSize?.height ?? 1080.0; // sensor landscape width  → portrait box width
-    final previewH = previewSize?.width ?? 1920.0;  // sensor landscape height → portrait box height
+    // Web: previewSize là kích thước thật của video (đã đúng hướng) → không
+    // hoán đổi W/H; FittedBox cover sẽ phủ đầy khung mà không méo hình.
+    final previewW = kIsWeb
+        ? (previewSize?.width ?? 1080.0)
+        : (previewSize?.height ?? 1080.0); // sensor landscape width  → portrait box width
+    final previewH = kIsWeb
+        ? (previewSize?.height ?? 1920.0)
+        : (previewSize?.width ?? 1920.0);  // sensor landscape height → portrait box height
 
     return FittedBox(
       fit: BoxFit.cover,
@@ -667,8 +758,9 @@ class _ErrorPlaceholder extends StatelessWidget {
 
 class _WebUploadPlaceholder extends StatelessWidget {
   final VoidCallback onPick;
+  final String? message;
 
-  const _WebUploadPlaceholder({required this.onPick});
+  const _WebUploadPlaceholder({required this.onPick, this.message});
 
   @override
   Widget build(BuildContext context) {
@@ -697,7 +789,8 @@ class _WebUploadPlaceholder extends StatelessWidget {
               Text('Tải ảnh món ăn lên', style: _CS.placeholder),
               const SizedBox(height: 8),
               Text(
-                'Chọn một ảnh món ăn từ máy tính hoặc thiết bị của bạn để AI phân tích dinh dưỡng.',
+                message ??
+                    'Chọn một ảnh món ăn từ máy tính hoặc thiết bị của bạn để AI phân tích dinh dưỡng.',
                 style: _CS.placeholderDenied,
                 textAlign: TextAlign.center,
               ),
