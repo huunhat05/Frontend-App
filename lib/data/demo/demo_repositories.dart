@@ -1,6 +1,8 @@
 import '../models/app_status.dart';
+import '../models/billing.dart';
 import '../models/coach_message.dart';
 import '../models/daily_nutrition.dart';
+import '../models/entitlements.dart';
 import '../models/food_analysis.dart';
 import '../models/health_profile.dart';
 import '../models/meal_entry.dart';
@@ -9,6 +11,7 @@ import '../repositories/app_status_repository.dart';
 import '../repositories/coach_repository.dart';
 import '../repositories/nutrition_repository.dart';
 import '../repositories/profile_repository.dart';
+import '../repositories/subscription_repository.dart';
 import 'demo_store.dart';
 
 // ── Repository cho tài khoản demo ─────────────────────────────────────────────
@@ -184,6 +187,28 @@ class DemoCoachRepository implements CoachRepository {
 
   @override
   Future<void> clearHistory() => _fake(() => _store.clearCoachHistory());
+}
+
+// ── Gói Pro ───────────────────────────────────────────────────────────────────
+
+class DemoSubscriptionRepository implements SubscriptionRepository {
+  DemoSubscriptionRepository(this._store);
+
+  final DemoStore _store;
+
+  @override
+  Future<Entitlements> getEntitlements() => _fake(_store.entitlements);
+
+  @override
+  Future<CheckoutSession> createCheckout(BillingCycle cycle, PaymentMethod method) =>
+      _fake(() => _store.createCheckout(cycle, method));
+
+  @override
+  Future<CheckoutStatus> getCheckoutStatus(String id) =>
+      _fake(() => _store.checkoutStatus(id));
+
+  @override
+  Future<void> cancelCheckout(String id) => _fake(() => _store.cancelCheckout(id));
 }
 
 // ── App status ────────────────────────────────────────────────────────────────

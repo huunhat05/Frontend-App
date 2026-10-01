@@ -35,4 +35,17 @@ abstract final class AppRoutes {
 
   /// Màn kết quả phân tích dinh dưỡng — nhận imagePath qua GoRouterState.extra.
   static const mainNutrition = '/main/nutrition';
+
+  /// Gói Pro: giới thiệu + chọn gói → thanh toán → chờ thanh toán → hoàn tất.
+  /// Ngoài shell (toàn màn hình, không nav) để tập trung vào luồng mua.
+  static const pro = '/pro';
+
+  /// ?cycle=MONTHLY|YEARLY
+  static const proCheckout = '/pro/checkout';
+
+  /// extra: CheckoutSession
+  static const proPayment = '/pro/payment';
+
+  /// extra: BillingCycle?
+  static const proSuccess = '/pro/success';
 }

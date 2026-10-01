@@ -2,12 +2,15 @@ import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../navigation/navigation_types.dart';
+import '../../providers/subscription_provider.dart';
+import '../../widgets/pro/paywall_sheet.dart';
 import '../../utils/picked_image.dart';
 import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
@@ -396,6 +399,14 @@ class _CameraScreenState extends State<CameraScreen>
                   children: [
                     // Tiêu đề "Snaf" ở chính giữa
                     Text('Snaf', style: _CS.title),
+                    // Lượt chụp AI còn lại (chỉ gói Free) ở góc trái
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: EdgeInsets.only(left: 8),
+                        child: _PhotoQuotaChip(),
+                      ),
+                    ),
                     // Nút X ở góc phải
                     Align(
                       alignment: Alignment.centerRight,
@@ -1013,4 +1024,44 @@ class _CornerSpec {
     required this.hDir,
     required this.vDir,
   });
+}
+
+/// "Còn x/y lượt AI" cho gói Free — bấm để xem gói Pro. Pro thì ẩn.
+class _PhotoQuotaChip extends ConsumerWidget {
+  const _PhotoQuotaChip();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final e = ref.watch(entitlementsProvider).valueOrNull;
+    if (e == null || e.isPro) return const SizedBox.shrink();
+    final q = e.photoAnalysis;
+    final out = q.exhausted;
+    return Semantics(
+      button: true,
+      label: 'Còn ${q.remaining} trên ${q.limit} lượt phân tích AI hôm nay',
+      child: NeuChip(
+        onTap: () => showPaywall(context, out ? PaywallReason.photoLimit : PaywallReason.general),
+        selected: false,
+        height: 36,
+        radius: 18,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(out ? Icons.lock_rounded : Icons.auto_awesome_rounded,
+                size: 15, color: out ? const Color(0xFFB91C1C) : const Color(0xFF7C3AED)),
+            const SizedBox(width: 6),
+            Text(
+              '${q.remaining}/${q.limit} lượt AI',
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: out ? const Color(0xFFB91C1C) : const Color(0xFF1F2937),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

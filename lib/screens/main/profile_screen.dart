@@ -5,6 +5,9 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/profile_provider.dart';
+import '../../providers/subscription_provider.dart';
+import '../../widgets/pro/plan_card.dart';
+import '../../widgets/pro/pro_badge.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/app_status/neu_dialog_shell.dart';
@@ -33,6 +36,9 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                     sliver: SliverList(
                       delegate: SliverChildListDelegate([
+                        // Gói Free/Pro + lượt AI hôm nay
+                        const PlanCard(),
+                        const SizedBox(height: 20),
                         // Stats row
                         _StatsRow(),
                         const SizedBox(height: 24),
@@ -173,6 +179,7 @@ class _ProfileHeader extends ConsumerWidget {
         ? fullName
         : (localPart.isNotEmpty ? localPart : 'Người dùng Snaf');
     final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'S';
+    final isPro = ref.watch(entitlementsProvider).valueOrNull?.isPro ?? false;
     return SliverAppBar(
       expandedHeight: 200,
       pinned: true,
@@ -230,15 +237,25 @@ class _ProfileHeader extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                displayName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      displayName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                  if (isPro) ...[
+                                    const SizedBox(width: 8),
+                                    const ProBadge(fontSize: 10),
+                                  ],
+                                ],
                               ),
                               const SizedBox(height: 4),
                               Text(

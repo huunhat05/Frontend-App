@@ -9,6 +9,8 @@ import '../../data/models/food_analysis.dart';
 import '../../data/models/meal_entry.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/nutrition_provider.dart';
+import '../../providers/subscription_provider.dart';
+import '../../widgets/pro/paywall_sheet.dart';
 import '../../utils/debounced_request_runner.dart';
 import '../../utils/image_compress.dart';
 import '../../utils/picked_image.dart';
@@ -213,6 +215,8 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
         note: _noteCtrl.text,
         mealType: _mealType,
       );
+      // Cập nhật "còn x lượt" (hồ sơ, trang Pro) — chạy ngầm, không chờ.
+      ref.read(entitlementsProvider.notifier).refresh();
 
       if (!mounted) return;
 
@@ -248,6 +252,10 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
         _status = _Status.error;
         _error = e;
       });
+      if (e.code == 'ai_daily_limit_exceeded') {
+        ref.read(entitlementsProvider.notifier).markExhausted(AiFeature.photo);
+        showPaywall(context, PaywallReason.photoLimit);
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -265,7 +273,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
   String _friendlyErrorMessage(ApiException e) {
     switch (e.code) {
       case 'ai_daily_limit_exceeded':
-        return 'Bạn đã dùng hết lượt phân tích AI hôm nay.\nVui lòng thử lại vào ngày mai.';
+        return 'Bạn đã dùng hết lượt phân tích AI hôm nay.\nLượt mới có lúc 0h, hoặc nâng cấp Pro để chụp tiếp ngay.';
       case 'invalid_image':
         return 'Ảnh không hợp lệ. Vui lòng chụp lại ảnh khác\n(JPEG/PNG/WEBP, tối đa 8MB).';
       case 'ai_not_configured':
@@ -639,12 +647,19 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: NeuButton(
-                    onPressed: _analyze,
-                    tone: NeuTones.violetPink,
-                    height: 50,
-                    child: const _ButtonLabel('Thử lại'),
-                  ),
+                  child: _error?.code == 'ai_daily_limit_exceeded'
+                      ? NeuButton(
+                          onPressed: () => showPaywall(context, PaywallReason.photoLimit),
+                          tone: NeuTones.violetPink,
+                          height: 50,
+                          child: const _ButtonLabel('Nâng cấp Pro'),
+                        )
+                      : NeuButton(
+                          onPressed: _analyze,
+                          tone: NeuTones.violetPink,
+                          height: 50,
+                          child: const _ButtonLabel('Thử lại'),
+                        ),
                 ),
               ],
             ),

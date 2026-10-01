@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/api_response.dart';
+import '../models/billing.dart';
 import '../models/coach_message.dart';
 import '../models/daily_nutrition.dart';
+import '../models/entitlements.dart';
 import '../models/food_analysis.dart';
 import '../models/health_profile.dart';
 import '../models/meal_entry.dart';
@@ -199,6 +201,7 @@ class DemoStore {
   // ── Nutrition ────────────────────────────────────────────────────────────────
 
   NutritionDayData dayData(DateTime date) {
+    _assertHistory(date);
     final key = formatApiDate(date);
     final byType = _meals[key] ?? const {};
     final meals = [
@@ -272,6 +275,13 @@ class DemoStore {
   }
 
   FoodAnalysisResult analyzeImage({MealType? mealType}) {
+    if (_analyzeUsesToday >= _limits.photo) {
+      throw const ApiException(
+        code: 'ai_daily_limit_exceeded',
+        message: 'Bạn đã dùng hết lượt phân tích ảnh hôm nay',
+      );
+    }
+    _analyzeUsesToday++;
     const items = [
       FoodAnalysisItem(
         name: 'Bún bò Huế',
@@ -469,7 +479,7 @@ class DemoStore {
   // ── Gợi ý món còn thiếu (demo — canned) ──────────────────────────────────────
 
   int _suggestionUsesToday = 0;
-  static const _suggestionDailyLimit = 20;
+  int get _suggestionDailyLimit => _limits.suggestion;
 
   SuggestionsResult suggestions({
     required DateTime date,
@@ -577,7 +587,7 @@ class DemoStore {
 
   final List<CoachMessage> _coachMessages = [];
   int _coachUsesToday = 0;
-  static const coachDailyLimit = 20;
+  int get coachDailyLimit => _limits.coach;
   int _coachNextId = 1;
 
   static const _coachCannedReplies = [
@@ -599,6 +609,13 @@ class DemoStore {
 
   CoachMessagesPage coachMessages({String? before, int limit = 30}) {
     var list = List<CoachMessage>.from(_coachMessages);
+    var historyLocked = false;
+    if (_limits.coachHistory > 0) {
+      final cutoff = DateTime.now().subtract(Duration(days: _limits.coachHistory));
+      final visible = list.where((m) => !m.createdAt.isBefore(cutoff)).toList();
+      historyLocked = visible.length < list.length;
+      list = visible;
+    }
     if (before != null) {
       final idx = list.indexWhere((m) => m.id == before);
       if (idx >= 0) list = list.sublist(0, idx);
@@ -608,8 +625,9 @@ class DemoStore {
     return CoachMessagesPage(
       items: page,
       hasMore: hasMore,
-      remainingToday: coachDailyLimit - _coachUsesToday,
+      remainingToday: (coachDailyLimit - _coachUsesToday).clamp(0, coachDailyLimit),
       dailyLimit: coachDailyLimit,
+      historyLocked: historyLocked && !hasMore,
     );
   }
 
@@ -647,6 +665,111 @@ class DemoStore {
   void clearCoachHistory() {
     _coachMessages.clear();
   }
+
+  // ── Gói Free/Pro (demo) ──────────────────────────────────────────────────────
+  // Tài khoản demo bắt đầu ở gói FREE để thử được luồng nâng cấp. "Thanh toán" trong
+  // demo chỉ đổi state in-memory này.
+
+  static const _freeLimits =
+      (photo: 3, suggestion: 1, coach: 5, history: 30, coachHistory: 7);
+  static const _proLimits =
+      (photo: 30, suggestion: 20, coach: 20, history: 0, coachHistory: 0);
+
+  DateTime? _proExpiresAt;
+  PlanSource? _proSource;
+  int _analyzeUsesToday = 0;
+  final Map<String, ({CheckoutSession session, DateTime createdAt})> _checkouts = {};
+  final Set<String> _paidCheckouts = {};
+
+  /// Thời gian giả lập user quét QR và chuyển khoản. Test đặt về zero để
+  /// đơn được xác nhận ngay.
+  @visibleForTesting
+  Duration qrConfirmDelay = const Duration(seconds: 8);
+
+  bool get _isPro =>
+      _proExpiresAt != null && _proExpiresAt!.isAfter(DateTime.now());
+
+  ({int photo, int suggestion, int coach, int history, int coachHistory})
+      get _limits => _isPro ? _proLimits : _freeLimits;
+
+  void _assertHistory(DateTime date) {
+    final days = _limits.history;
+    if (days <= 0) return;
+    final now = DateTime.now();
+    final oldest = DateTime(now.year, now.month, now.day - (days - 1));
+    if (DateTime(date.year, date.month, date.day).isBefore(oldest)) {
+      throw ApiException(
+        code: 'pro_required',
+        message: 'Gói Free chỉ xem được $days ngày gần nhất. '
+            'Nâng cấp Pro để xem toàn bộ lịch sử.',
+      );
+    }
+  }
+
+  static Quota _quota(int limit, int used) {
+    final u = used.clamp(0, limit);
+    return Quota(limit: limit, used: u, remaining: limit - u);
+  }
+
+  Entitlements entitlements() {
+    final l = _limits;
+    return Entitlements(
+      plan: _isPro ? PlanType.pro : PlanType.free,
+      source: _isPro ? _proSource : null,
+      expiresAt: _isPro ? _proExpiresAt : null,
+      photoAnalysis: _quota(l.photo, _analyzeUsesToday),
+      suggestion: _quota(l.suggestion, _suggestionUsesToday),
+      coach: _quota(l.coach, _coachUsesToday),
+      historyDays: l.history,
+      coachHistoryDays: l.coachHistory,
+    );
+  }
+
+  CheckoutSession createCheckout(BillingCycle cycle, PaymentMethod method) {
+    final now = DateTime.now();
+    final id = _id('checkout');
+    final code = 'SNAF${now.millisecondsSinceEpoch % 1000000}';
+    final session = CheckoutSession(
+      id: id,
+      cycle: cycle,
+      method: method,
+      amount: cycle.price,
+      expiresAt: now.add(const Duration(minutes: 15)),
+      expiresInSeconds: 15 * 60,
+      qrPayload: method.showsQr
+          ? 'DEMO|KHONG-PHAI-MA-THAT|0000000000|${cycle.price}|$code'
+          : null,
+      redirectUrl: method.showsQr ? null : 'https://example.com/pay/$id',
+      bankName: 'Ngân hàng DEMO',
+      accountNumber: '0000000000',
+      accountName: 'SNAF DEMO',
+      transferNote: code,
+    );
+    _checkouts[id] = (session: session, createdAt: now);
+    return session;
+  }
+
+  /// Demo: đơn tự chuyển sang "đã thanh toán" sau ~8 giây (giả lập user quét
+  /// QR và chuyển khoản).
+  CheckoutStatus checkoutStatus(String id) {
+    if (_paidCheckouts.contains(id)) return CheckoutStatus.paid;
+    final entry = _checkouts[id];
+    if (entry == null) return CheckoutStatus.canceled;
+    final now = DateTime.now();
+    if (now.isAfter(entry.session.expiresAt)) return CheckoutStatus.expired;
+    if (now.difference(entry.createdAt) < qrConfirmDelay) return CheckoutStatus.pending;
+
+    // Đang Pro thì cộng nối tiếp vào hạn hiện tại.
+    final start = _isPro ? _proExpiresAt! : now;
+    _proExpiresAt = DateTime(start.year, start.month + entry.session.cycle.months,
+        start.day, start.hour, start.minute);
+    _proSource = PlanSource.payment;
+    _checkouts.remove(id);
+    _paidCheckouts.add(id);
+    return CheckoutStatus.paid;
+  }
+
+  void cancelCheckout(String id) => _checkouts.remove(id);
 
   // ── Profile ──────────────────────────────────────────────────────────────────
 
