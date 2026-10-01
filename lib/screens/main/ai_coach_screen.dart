@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/coach_message.dart';
 import '../../providers/coach_provider.dart';
+import '../../providers/subscription_provider.dart';
+import '../../widgets/pro/paywall_sheet.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
@@ -66,13 +68,27 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     _loadingMore = false;
   }
 
-  void _send([String? text]) {
+  Future<void> _send([String? text]) async {
     final content = (text ?? _inputCtrl.text).trim();
     if (content.isEmpty) return;
     _inputCtrl.clear();
     FocusScope.of(context).unfocus();
-    ref.read(coachChatNotifierProvider.notifier).send(content);
     // reverse:true list → 0.0 luôn là tin nhắn mới nhất, không cần animate.
+    _afterSend(await ref.read(coachChatNotifierProvider.notifier).send(content));
+  }
+
+  Future<void> _retry(CoachMessage msg) async {
+    _afterSend(await ref.read(coachChatNotifierProvider.notifier).retry(msg));
+  }
+
+  void _afterSend(bool limitExceeded) {
+    if (!mounted) return;
+    if (limitExceeded) {
+      ref.read(entitlementsProvider.notifier).markExhausted(AiFeature.coach);
+      showPaywall(context, PaywallReason.coachLimit);
+    } else {
+      ref.read(entitlementsProvider.notifier).refresh();
+    }
   }
 
   Future<void> _confirmClear() async {
@@ -172,7 +188,9 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
             controller: _scrollCtrl,
             reverse: true,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            itemCount: reversedMessages.length + (state.sending ? 1 : 0) + (state.loadingMore ? 1 : 0),
+            itemCount: reversedMessages.length +
+                (state.sending ? 1 : 0) +
+                (state.loadingMore || state.historyLocked ? 1 : 0),
             itemBuilder: (context, i) {
               if (state.sending && i == 0) {
                 return const _TypingIndicator();
@@ -182,9 +200,13 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
                 final msg = reversedMessages[i - offset];
                 return _MessageBubble(
                   message: msg,
-                  onRetry: msg.failed
-                      ? () => ref.read(coachChatNotifierProvider.notifier).retry(msg)
-                      : null,
+                  onRetry: msg.failed ? () => _retry(msg) : null,
+                );
+              }
+              // Gói Free: tin cũ hơn N ngày bị ẩn → dòng mời nâng cấp ở đầu lịch sử.
+              if (state.historyLocked) {
+                return _HistoryLockedBanner(
+                  onUpgrade: () => showPaywall(context, PaywallReason.coachHistory),
                 );
               }
               // Cuối danh sách (tin nhắn cũ nhất) — chỉ báo đang tải thêm.
@@ -208,16 +230,40 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
   }
 
   Widget _buildQuotaLine(CoachChatState state) {
+    final isPro = ref.watch(entitlementsProvider).valueOrNull?.isPro ?? false;
+    final text = Text(
+      state.limitReached
+          ? 'Bạn đã dùng hết lượt hỏi AI Coach hôm nay'
+          : 'Còn ${state.remainingToday}/${state.dailyLimit} lượt hôm nay',
+      style: GoogleFonts.inter(
+        fontSize: 11,
+        color: state.limitReached ? const Color(0xFFB91C1C) : _kMuted,
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
-      child: Text(
-        state.limitReached
-            ? 'Bạn đã dùng hết lượt hỏi AI Coach hôm nay'
-            : 'Còn ${state.remainingToday}/${state.dailyLimit} lượt hôm nay',
-        style: GoogleFonts.inter(
-          fontSize: 11,
-          color: state.limitReached ? const Color(0xFFB91C1C) : _kMuted,
-        ),
+      child: Row(
+        children: [
+          Flexible(child: text),
+          // Gói Free sắp/đã hết lượt → lối tắt nâng cấp ngay cạnh số lượt.
+          if (!isPro && state.remainingToday <= 2)
+            GestureDetector(
+              onTap: () => showPaywall(context, PaywallReason.coachLimit),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Text(
+                  'Nâng cấp Pro',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF7C3AED),
+                    decoration: TextDecoration.underline,
+                    decorationColor: const Color(0xFF7C3AED),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -486,6 +532,55 @@ class _ErrorBody extends StatelessWidget {
               child: Text('Thử lại', style: NeuText.button16Ink),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Đầu lịch sử chat khi gói Free không xem được tin cũ hơn.
+class _HistoryLockedBanner extends StatelessWidget {
+  final VoidCallback onUpgrade;
+
+  const _HistoryLockedBanner({required this.onUpgrade});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Center(
+        child: Material(
+          color: const Color(0xFFF6F0FF),
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onUpgrade,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.lock_clock_rounded, size: 16, color: Color(0xFF7C3AED)),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text.rich(
+                      TextSpan(children: [
+                        TextSpan(
+                          text: 'Tin nhắn cũ hơn đã được ẩn. ',
+                          style: GoogleFonts.inter(fontSize: 12, color: _kMuted),
+                        ),
+                        TextSpan(
+                          text: 'Xem với Pro',
+                          style: GoogleFonts.inter(
+                              fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF7C3AED)),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

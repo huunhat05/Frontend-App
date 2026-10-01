@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/profile_provider.dart';
+import '../../providers/subscription_provider.dart';
+import '../pro/pro_badge.dart';
 import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'curved_nav_bar.dart';
@@ -82,6 +86,7 @@ class SideNavBar extends ConsumerWidget {
                 const SizedBox(height: 10),
               ],
               const Spacer(),
+              _ProUpsell(extended: extended),
               _UserTile(
                 extended: extended,
                 selected: currentIndex == 4,
@@ -358,6 +363,66 @@ class _UserTile extends ConsumerWidget {
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: extended ? 12 : 0),
               child: content,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ô mời nâng cấp ở đáy sidebar (chỉ gói Free). Tablet (thu gọn) chỉ hiện icon.
+class _ProUpsell extends ConsumerWidget {
+  final bool extended;
+  const _ProUpsell({required this.extended});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final e = ref.watch(entitlementsProvider).valueOrNull;
+    if (e == null || e.isPro) return const SizedBox.shrink();
+    void open() => GoRouter.of(context).push(AppRoutes.pro);
+
+    if (!extended) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Center(
+          child: Tooltip(
+            message: 'Nâng cấp Snaf Pro',
+            child: InkWell(
+              onTap: open,
+              borderRadius: BorderRadius.circular(16),
+              child: const ProIconTile(size: 44),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final photo = e.photoAnalysis;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Material(
+        color: const Color(0xFFF6F0FF),
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          onTap: open,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const ProBadge(fontSize: 10),
+                const SizedBox(height: 8),
+                Text(
+                  'Nâng cấp Snaf Pro',
+                  style: GoogleFonts.baloo2(fontSize: 15, fontWeight: FontWeight.w700, color: ProColors.ink),
+                ),
+                Text(
+                  'Còn ${photo.remaining}/${photo.limit} lượt chụp AI hôm nay',
+                  style: GoogleFonts.inter(fontSize: 11.5, color: ProColors.muted),
+                ),
+              ],
             ),
           ),
         ),

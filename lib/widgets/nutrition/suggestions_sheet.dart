@@ -8,6 +8,8 @@ import '../../data/models/meal_entry.dart';
 import '../../data/models/suggestion.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/nutrition_provider.dart';
+import '../../providers/subscription_provider.dart';
+import '../pro/paywall_sheet.dart';
 import '../neu/neu.dart';
 import '../../utils/responsive.dart';
 import '../app_toast.dart';
@@ -75,12 +77,16 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
         _status = _LoadStatus.loaded;
         _addedNames.clear();
       });
+      if (!result.cached) ref.read(entitlementsProvider.notifier).refresh();
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
         _error = e;
         _status = _LoadStatus.error;
       });
+      if (e.code == 'ai_suggestion_limit_exceeded') {
+        ref.read(entitlementsProvider.notifier).markExhausted(AiFeature.suggestion);
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -218,7 +224,9 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
     if (code == 'ai_suggestion_limit_exceeded') {
       return _MessageBlock(
         icon: Icons.hourglass_bottom_rounded,
-        message: _error!.friendlyMessage,
+        message: '${_error!.friendlyMessage}.\nLượt mới có lúc 0h, hoặc nâng cấp Pro để gợi ý thêm ngay.',
+        actionLabel: 'Nâng cấp Pro',
+        onAction: () => showPaywall(context, PaywallReason.suggestionLimit),
       );
     }
     return _MessageBlock(

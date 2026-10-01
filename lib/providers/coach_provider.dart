@@ -6,6 +6,7 @@ import '../data/models/coach_message.dart';
 import '../data/repositories/coach_repository.dart';
 import 'auth_provider.dart';
 import 'demo_provider.dart';
+import 'subscription_provider.dart';
 
 part 'coach_provider.g.dart';
 
@@ -34,6 +35,9 @@ class CoachChatState {
   final int remainingToday;
   final int dailyLimit;
 
+  /// true khi tin cũ hơn bị ẩn do gói Free (xem CoachMessagesPage.historyLocked).
+  final bool historyLocked;
+
   const CoachChatState({
     this.messages = const [],
     this.hasMore = false,
@@ -41,6 +45,7 @@ class CoachChatState {
     this.sending = false,
     this.remainingToday = 0,
     this.dailyLimit = 0,
+    this.historyLocked = false,
   });
 
   bool get limitReached => remainingToday <= 0;
@@ -52,6 +57,7 @@ class CoachChatState {
     bool? sending,
     int? remainingToday,
     int? dailyLimit,
+    bool? historyLocked,
   }) {
     return CoachChatState(
       messages: messages ?? this.messages,
@@ -60,6 +66,7 @@ class CoachChatState {
       sending: sending ?? this.sending,
       remainingToday: remainingToday ?? this.remainingToday,
       dailyLimit: dailyLimit ?? this.dailyLimit,
+      historyLocked: historyLocked ?? this.historyLocked,
     );
   }
 }
@@ -73,6 +80,15 @@ class CoachChatNotifier extends _$CoachChatNotifier {
 
   @override
   Future<CoachChatState> build() async {
+    // Đổi gói (vd. Free -> Pro sau thanh toán) thì tải lại quota + lịch sử,
+    // tránh giữ cờ hết lượt / historyLocked của gói cũ.
+    ref.listen(entitlementsProvider, (prev, next) {
+      final before = prev?.valueOrNull?.plan;
+      final after = next.valueOrNull?.plan;
+      if (before != null && after != null && before != after) {
+        _reloadAfterPlanChange();
+      }
+    });
     final repo = ref.read(coachRepositoryProvider);
     final page = await repo.getMessages(limit: _kPageLimit);
     return CoachChatState(
@@ -80,7 +96,29 @@ class CoachChatNotifier extends _$CoachChatNotifier {
       hasMore: page.hasMore,
       remainingToday: page.remainingToday,
       dailyLimit: page.dailyLimit,
+      historyLocked: page.historyLocked,
     );
+  }
+
+  /// Tải lại trang tin mới nhất ngầm (không hiện loading) khi gói thay đổi.
+  /// Giữ bubble đang gửi/lỗi; lỗi mạng thì giữ state cũ.
+  Future<void> _reloadAfterPlanChange() async {
+    try {
+      final page = await ref.read(coachRepositoryProvider).getMessages(limit: _kPageLimit);
+      final latest = state.valueOrNull;
+      if (latest == null) return;
+      final local = latest.messages.where((m) => m.pending || m.failed).toList();
+      state = AsyncData(
+        latest.copyWith(
+          messages: [...page.items, ...local],
+          hasMore: page.hasMore,
+          loadingMore: false,
+          remainingToday: page.remainingToday,
+          dailyLimit: page.dailyLimit,
+          historyLocked: page.historyLocked,
+        ),
+      );
+    } catch (_) {}
   }
 
   /// Tải thêm tin nhắn cũ hơn (cuộn lên) — prepend vào đầu danh sách.
@@ -99,6 +137,7 @@ class CoachChatNotifier extends _$CoachChatNotifier {
         latest.copyWith(
           messages: [...page.items, ...latest.messages],
           hasMore: page.hasMore,
+          historyLocked: page.historyLocked,
           loadingMore: false,
         ),
       );
@@ -110,11 +149,13 @@ class CoachChatNotifier extends _$CoachChatNotifier {
 
   /// Gửi tin nhắn — thêm bubble optimistic ngay, hiện typing indicator trong
   /// lúc chờ, rồi thay bằng phản hồi thật hoặc đánh dấu lỗi để user "Thử lại".
-  Future<void> send(String content) async {
+  /// Trả về true nếu bị chặn vì hết lượt hôm nay (UI mở paywall).
+  Future<bool> send(String content) async {
     final trimmed = content.trim();
-    if (trimmed.isEmpty) return;
+    if (trimmed.isEmpty) return false;
     final current = state.valueOrNull;
-    if (current == null || current.sending || current.limitReached) return;
+    if (current == null || current.sending) return false;
+    if (current.limitReached) return true;
 
     final localId = _nextLocalId();
     final optimistic = CoachMessage(
@@ -135,7 +176,7 @@ class CoachChatNotifier extends _$CoachChatNotifier {
       final repo = ref.read(coachRepositoryProvider);
       final result = await repo.sendMessage(trimmed);
       final latest = state.valueOrNull;
-      if (latest == null) return;
+      if (latest == null) return false;
       final messages = latest.messages
           .where((m) => m.id != localId)
           .toList()
@@ -148,10 +189,14 @@ class CoachChatNotifier extends _$CoachChatNotifier {
           remainingToday: result.remainingToday,
         ),
       );
+      return false;
     } on ApiException catch (e) {
-      _markFailed(localId, limitExceeded: e.code == 'ai_coach_limit_exceeded');
+      final limited = e.code == 'ai_coach_limit_exceeded';
+      _markFailed(localId, limitExceeded: limited);
+      return limited;
     } catch (_) {
       _markFailed(localId);
+      return false;
     }
   }
 
@@ -172,16 +217,16 @@ class CoachChatNotifier extends _$CoachChatNotifier {
   }
 
   /// Thử gửi lại một tin nhắn đã lỗi — xoá bubble lỗi rồi gửi lại nội dung.
-  Future<void> retry(CoachMessage failedMessage) async {
+  Future<bool> retry(CoachMessage failedMessage) async {
     final current = state.valueOrNull;
-    if (current == null) return;
+    if (current == null) return false;
     state = AsyncData(
       current.copyWith(
         messages:
             current.messages.where((m) => m.id != failedMessage.id).toList(),
       ),
     );
-    await send(failedMessage.content);
+    return send(failedMessage.content);
   }
 
   /// Xoá toàn bộ lịch sử chat (sau khi user xác nhận ở dialog).

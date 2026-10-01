@@ -11,6 +11,8 @@ import '../../data/models/health_profile.dart';
 import '../../data/models/meal_entry.dart';
 import '../../providers/nutrition_provider.dart';
 import '../../providers/profile_provider.dart';
+import '../../providers/subscription_provider.dart';
+import '../../widgets/pro/paywall_sheet.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/nutrition/meal_item_form_sheet.dart';
@@ -170,9 +172,19 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   }
 
   Future<void> _selectDate(DateTime date) async {
+    // Gói Free: ngày ngoài historyDays → mời nâng cấp, không gọi API.
+    final ent = ref.read(entitlementsProvider).valueOrNull;
+    if (ent != null && !ent.canViewDate(date)) {
+      showPaywall(context, PaywallReason.history);
+      return;
+    }
     try {
       await ref.read(nutritionDayNotifierProvider.notifier).selectDate(date);
     } on ApiException catch (e) {
+      if (e.code == 'pro_required') {
+        if (mounted) showPaywall(context, PaywallReason.history);
+        return;
+      }
       _showError(e.friendlyMessage);
     } catch (_) {
       _showError('Không tải được dữ liệu ngày này, vui lòng thử lại.');
@@ -231,9 +243,11 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     );
 
     // 2. Bộ chọn ngày trong tuần
+    final ent = ref.watch(entitlementsProvider).valueOrNull;
     final weekSelector = _WeekDaySelector(
       selectedDate: state.selectedDate,
       onDateSelected: _selectDate,
+      isLocked: (d) => ent != null && !ent.canViewDate(d),
     );
 
     // Phần phụ thuộc dữ liệu ngày: mờ + khoá thao tác khi đang tải ngày mới
@@ -453,9 +467,13 @@ class _WeekDaySelector extends StatefulWidget {
   final DateTime selectedDate;
   final ValueChanged<DateTime> onDateSelected;
 
+  /// Ngày bị khoá theo gói (Free chỉ xem N ngày gần nhất).
+  final bool Function(DateTime day) isLocked;
+
   const _WeekDaySelector({
     required this.selectedDate,
     required this.onDateSelected,
+    required this.isLocked,
   });
 
   @override
@@ -535,6 +553,7 @@ class _WeekDaySelectorState extends State<_WeekDaySelector> {
           day: day,
           isSelected: day == selectedNorm,
           isToday: day == todayNorm,
+          locked: widget.isLocked(day),
           onTap: () => widget.onDateSelected(day),
         );
       }).toList(),
@@ -592,6 +611,7 @@ class _DayChip extends StatelessWidget {
   final DateTime day;
   final bool isSelected;
   final bool isToday;
+  final bool locked;
   final VoidCallback onTap;
 
   const _DayChip({
@@ -599,12 +619,38 @@ class _DayChip extends StatelessWidget {
     required this.isSelected,
     required this.isToday,
     required this.onTap,
+    this.locked = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final weekdayAbbr = _kChipWeekday[day.weekday] ?? '';
     final dayNum = day.day.toString();
+
+    if (locked) {
+      // Ngày ngoài phạm vi gói Free: mờ + ổ khoá, bấm vẫn được (mở paywall).
+      return Semantics(
+        label: '$weekdayAbbr $dayNum, cần gói Pro',
+        child: NeuChip(
+          onTap: onTap,
+          selected: false,
+          width: 40,
+          height: 58,
+          radius: NeuRadius.tag,
+          padding: EdgeInsets.zero,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(weekdayAbbr,
+                  style: GoogleFonts.inter(
+                      fontSize: 10, fontWeight: FontWeight.w600, color: const Color(0xFFB8B0C8))),
+              const SizedBox(height: 4),
+              const Icon(Icons.lock_rounded, size: 16, color: Color(0xFFB8A3DB)),
+            ],
+          ),
+        ),
+      );
+    }
 
     // Neu chip: chưa chọn = dayChip, chọn = violet (giữ gradient gốc).
     return NeuChip(
