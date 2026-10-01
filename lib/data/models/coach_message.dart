@@ -67,11 +67,15 @@ class CoachMessagesPage {
   final int remainingToday;
   final int dailyLimit;
 
+  /// true khi còn tin nhắn cũ hơn nhưng gói Free không được xem lại.
+  final bool historyLocked;
+
   const CoachMessagesPage({
     required this.items,
     required this.hasMore,
     required this.remainingToday,
     required this.dailyLimit,
+    this.historyLocked = false,
   });
 
   factory CoachMessagesPage.fromJson(Map<String, dynamic> json) {
@@ -83,6 +87,7 @@ class CoachMessagesPage {
       hasMore: json['hasMore'] as bool? ?? false,
       remainingToday: (json['remainingToday'] as num?)?.toInt() ?? 0,
       dailyLimit: (json['dailyLimit'] as num?)?.toInt() ?? 0,
+      historyLocked: json['historyLocked'] as bool? ?? false,
     );
   }
 }
