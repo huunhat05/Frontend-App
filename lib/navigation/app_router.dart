@@ -10,6 +10,7 @@ import 'auth_flow.dart';
 import 'main_shell.dart';
 import 'navigation_types.dart';
 import 'onboarding_flow.dart';
+import 'pro_flow.dart';
 import 'profile_flow.dart';
 
 // ── Root navigator key ─────────────────────────────────────────────────────────
@@ -143,6 +144,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ...authRoutes,
       ...onboardingRoutes,
       ...profileRoutes,
+      ...proRoutes,
       // StatefulShellRoute for the 4 persistent tabs (home/stats/messages/profile).
       mainShellRoute,
       // Camera là route toàn màn hình ngoài shell — CameraController không
