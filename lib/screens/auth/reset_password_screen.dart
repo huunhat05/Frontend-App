@@ -9,6 +9,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../data/models/api_response.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/auth/auth_hero.dart';
+import '../../widgets/brand/app_logo.dart' show BrandColors;
 import '../../widgets/layout/auth_frame.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
@@ -16,26 +18,6 @@ import '../../widgets/app_toast.dart';
 // ── Static TextStyle cache ─────────────────────────────────────────────────────
 // Hoisting sang static field giúp GoogleFonts chỉ resolve một lần mỗi app process.
 class _RPS {
-  static final appName = GoogleFonts.balooBhai2(
-    fontSize: 44,
-    fontWeight: FontWeight.w700,
-    color: Colors.black,
-    letterSpacing: -0.44,
-    height: 1.1,
-  );
-  static final heading = GoogleFonts.balooBhai2(
-    fontSize: 34,
-    fontWeight: FontWeight.w400,
-    color: Colors.black,
-    letterSpacing: -0.34,
-    height: 1.1,
-  );
-  static final subtitle = GoogleFonts.balooBhai2(
-    fontSize: 15,
-    fontWeight: FontWeight.w400,
-    color: const Color(0xFF808080),
-    letterSpacing: -0.15,
-  );
   static final emailLabel = GoogleFonts.balooBhai2(
     fontSize: 14,
     fontWeight: FontWeight.w500,
@@ -352,40 +334,20 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       ),
     );
 
-    final topArea = Padding(
-      padding: const EdgeInsets.fromLTRB(26, 14, 26, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          const SizedBox(height: 14),
-          Center(child: Text('Snaf', style: _RPS.appName)),
-          const SizedBox(height: 18),
-          Center(
-            child: Text(
-              'Đặt lại mật khẩu',
-              textAlign: TextAlign.center,
-              style: _RPS.heading,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Center(
-            child: Text(
-              'Nhập mã OTP đã gửi qua email và\nmật khẩu mới của bạn.',
-              textAlign: TextAlign.center,
-              style: _RPS.subtitle,
-            ),
-          ),
-          const SizedBox(height: 28),
-        ],
-      ),
+    final topArea = AuthHeroHeader(
+      title: 'Đặt lại mật khẩu',
+      subtitle: 'Nhập mã OTP đã gửi qua email và\nmật khẩu mới của bạn.',
+      compact: neuCompact(context),
     );
 
     return Scaffold(
-      // Màu nền kem xanh nhạt theo thiết kế mới.
-      backgroundColor: const Color(0xFFF9FFE3),
+      backgroundColor: BrandColors.top,
       body: AuthFrame(
+        cardColor: BrandColors.top,
+        child: AuthHeroBackground(
         child: SafeArea(
         child: _LayoutShell(topArea: topArea, card: card),
+        ),
         ),
       ),
     );

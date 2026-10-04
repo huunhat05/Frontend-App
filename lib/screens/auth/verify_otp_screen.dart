@@ -9,32 +9,14 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../data/models/api_response.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/auth/auth_hero.dart';
+import '../../widgets/brand/app_logo.dart' show BrandColors;
 import '../../widgets/layout/auth_frame.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
 
 // ── Static TextStyle cache ─────────────────────────────────────────────────────
 class _OS {
-  static final appName = GoogleFonts.balooBhai2(
-    fontSize: 44,
-    fontWeight: FontWeight.w700,
-    color: Colors.black,
-    letterSpacing: -0.44,
-    height: 1.1,
-  );
-  static final heading = GoogleFonts.balooBhai2(
-    fontSize: 34,
-    fontWeight: FontWeight.w400,
-    color: Colors.black,
-    letterSpacing: -0.34,
-    height: 1.1,
-  );
-  static final subtitle = GoogleFonts.balooBhai2(
-    fontSize: 15,
-    fontWeight: FontWeight.w400,
-    color: const Color(0xFF808080),
-    letterSpacing: -0.15,
-  );
   static final emailLabel = GoogleFonts.balooBhai2(
     fontSize: 14,
     fontWeight: FontWeight.w500,
@@ -258,39 +240,20 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
       ),
     );
 
-    final topArea = Padding(
-      padding: const EdgeInsets.fromLTRB(26, 14, 26, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          const SizedBox(height: 14),
-          Center(child: Text('Snaf', style: _OS.appName)),
-          const SizedBox(height: 18),
-          Center(
-            child: Text(
-              'Xác thực email',
-              textAlign: TextAlign.center,
-              style: _OS.heading,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Center(
-            child: Text(
-              'Chúng tôi đã gửi mã OTP đến email bên dưới.\nVui lòng kiểm tra hộp thư và nhập mã.',
-              textAlign: TextAlign.center,
-              style: _OS.subtitle,
-            ),
-          ),
-          const SizedBox(height: 28),
-        ],
-      ),
+    final topArea = AuthHeroHeader(
+      title: 'Xác thực email',
+      subtitle: 'Chúng tôi đã gửi mã OTP đến email bên dưới.\nVui lòng kiểm tra hộp thư và nhập mã.',
+      compact: neuCompact(context),
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FFE3),
+      backgroundColor: BrandColors.top,
       body: AuthFrame(
+        cardColor: BrandColors.top,
+        child: AuthHeroBackground(
         child: SafeArea(
         child: _OtpLayoutShell(topArea: topArea, card: card),
+        ),
         ),
       ),
     );

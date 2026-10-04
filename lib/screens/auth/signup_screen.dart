@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +7,8 @@ import '../../data/models/api_response.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/brand/app_logo.dart';
+import '../../widgets/auth/auth_hero.dart';
 import '../../widgets/layout/auth_frame.dart';
 import '../../widgets/auth/google_auth_button.dart';
 import '../../widgets/neu/neu.dart';
@@ -15,18 +16,6 @@ import '../../widgets/app_toast.dart';
 
 // Static TextStyle cache — same rationale as login_screen.dart.
 class _SS {
-  static final appName = GoogleFonts.balooBhai2(
-    fontSize: 44, fontWeight: FontWeight.w700,
-    color: Colors.black, letterSpacing: -0.44, height: 1.1,
-  );
-  static final gradientHeading = GoogleFonts.balooBhai2(
-    fontSize: 36, fontWeight: FontWeight.w400,
-    color: Colors.white, letterSpacing: -0.36,
-  );
-  static final subtitle = GoogleFonts.balooBhai2(
-    fontSize: 16, fontWeight: FontWeight.w400,
-    color: const Color(0xFF808080), letterSpacing: -0.17,
-  );
   static final accountText = GoogleFonts.balooBhai2(
     fontSize: 15, fontWeight: FontWeight.w500,
     color: Colors.black, letterSpacing: -0.15,
@@ -80,9 +69,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   bool _dobTouched = false;
   bool _genderTouched = false;
 
-  // Figma-hosted asset (expires 7 days — replace with assets/images/welcome_logo.png)
-  static const _logoUrl =
-      'https://www.figma.com/api/mcp/asset/22e36e3b-d0a1-4717-9ddd-727e2ea8c36c';
 
   @override
   void dispose() {
@@ -356,71 +342,24 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       ),
     );
 
-    // Top white area — does not depend on any local state, but is rebuilt
-    // whenever _SignupScreenState rebuilds.  Passing it as a parameter into
-    // _SignupLayoutShell prevents it from being recreated during
-    // inset-animation frames (which only rebuild _SignupLayoutShell).
-    // ShaderMask (gradient heading) is an expensive operation avoided this way.
-    final topArea = Padding(
-      padding: const EdgeInsets.fromLTRB(26, 14, 26, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Small logo (top-left)
-          CachedNetworkImage(
-            imageUrl: _logoUrl,
-            width: 52,
-            errorWidget: (_, __, ___) =>
-                const SizedBox(width: 52, height: 34),
-          ),
-          const SizedBox(height: 14),
-
-          // App name — centered
-          Center(
-            child: Text('Snaf', style: _SS.appName),
-          ),
-          const SizedBox(height: 18),
-
-          // Gradient title
-          Center(
-            child: ShaderMask(
-              shaderCallback: (bounds) =>
-                  const LinearGradient(
-                colors: [Color(0xFFE1B1E8), Color(0xFFBDFFFE)],
-              ).createShader(
-                Rect.fromLTWH(0, 0, bounds.width, bounds.height),
-              ),
-              blendMode: BlendMode.srcIn,
-              child: Text(
-                'Tạo tài khoản mới',
-                textAlign: TextAlign.center,
-                style: _SS.gradientHeading,
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-
-          // Subtitle
-          Center(
-            child: Text(
-              'Chào mừng bạn đến với snaf',
-              style: _SS.subtitle,
-            ),
-          ),
-          const SizedBox(height: 28),
-        ],
-      ),
+    final topArea = AuthHeroHeader(
+      title: 'Tạo tài khoản mới',
+      subtitle: 'Bắt đầu ăn uống thông minh cùng Snaf',
+      compact: neuCompact(context),
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FFE3),
+      backgroundColor: BrandColors.top,
       body: AuthFrame(
+        cardColor: BrandColors.top,
+        child: AuthHeroBackground(
         child: SafeArea(
         // _SignupLayoutShell is the only widget that reads MediaQuery.viewInsets.
         // Isolating it here means the keyboard-animation rebuilds are confined
         // to this thin wrapper; the topArea and card subtrees passed in are
         // not re-inflated on every inset-animation frame.
         child: _SignupLayoutShell(topArea: topArea, card: card),
+        ),
         ),
       ),
     );

@@ -10,6 +10,7 @@ import '../../providers/profile_provider.dart';
 import '../../providers/subscription_provider.dart';
 import '../pro/pro_badge.dart';
 import '../../theme/app_colors.dart';
+import '../brand/app_logo.dart';
 import '../neu/neu.dart';
 import 'curved_nav_bar.dart';
 
@@ -106,29 +107,13 @@ class _Brand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mark = NeuSurface(
-      tone: NeuTones.violet,
-      radius: 16,
-      depth: NeuDepth.m,
-      width: 44,
-      height: 44,
-      child: Center(
-        child: Text(
-          'S',
-          style: GoogleFonts.baloo2(
-            fontSize: 24,
-            fontWeight: FontWeight.w800,
-            color: NeuTones.violet.onColor,
-          ),
-        ),
-      ),
-    );
-    if (!extended) return Center(child: mark);
-    return Row(
+    const mark = AppLogo(size: 44);
+    if (!extended) return const Center(child: mark);
+    return const Row(
       children: [
         mark,
-        const SizedBox(width: 12),
-        Text('Snaf', style: NeuText.heading26),
+        SizedBox(width: 12),
+        BrandWordmark(size: 30),
       ],
     );
   }
@@ -416,11 +401,15 @@ class _ProUpsell extends ConsumerWidget {
                 const SizedBox(height: 8),
                 Text(
                   'Nâng cấp Snaf Pro',
-                  style: GoogleFonts.baloo2(fontSize: 15, fontWeight: FontWeight.w700, color: ProColors.ink),
+                  style: GoogleFonts.baloo2(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: ProColors.ink),
                 ),
                 Text(
                   'Còn ${photo.remaining}/${photo.limit} lượt chụp AI hôm nay',
-                  style: GoogleFonts.inter(fontSize: 11.5, color: ProColors.muted),
+                  style:
+                      GoogleFonts.inter(fontSize: 11.5, color: ProColors.muted),
                 ),
               ],
             ),

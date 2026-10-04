@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../providers/onboarding_provider.dart';
+import '../../widgets/brand/app_logo.dart';
 import '../../widgets/layout/auth_frame.dart';
 import '../../widgets/neu/neu.dart';
 
@@ -63,8 +64,6 @@ const _kSplashEllipse3 =
     'https://www.figma.com/api/mcp/asset/cd74cc73-e857-4eb6-a2de-2c07fec9341f';
 const _kSplashEllipse2 =
     'https://www.figma.com/api/mcp/asset/9233379f-f4f5-4ea2-be3b-262692f1996c';
-const _kLogoUrl =
-    'https://www.figma.com/api/mcp/asset/a958e68c-22fe-467d-90ee-2f35973a49fc';
 
 const _slides = [
   _Slide(
@@ -290,12 +289,7 @@ class _SlidesView extends StatelessWidget {
             padding: const EdgeInsets.only(left: 26, top: 14),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: CachedNetworkImage(
-                imageUrl: _kLogoUrl,
-                width: 52,
-                errorWidget: (_, __, ___) =>
-                    const SizedBox(width: 52, height: 34),
-              ),
+              child: const AppLogo(size: 46),
             ),
           ),
 
