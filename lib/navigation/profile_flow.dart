@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'navigation_types.dart';
+import 'page_transitions.dart';
 import '../screens/profile/profile_form_screen.dart';
 import '../screens/profile/change_password_screen.dart';
 
@@ -8,14 +9,14 @@ import '../screens/profile/change_password_screen.dart';
 final profileRoutes = <RouteBase>[
   GoRoute(
     path: AppRoutes.profileSetup,
-    builder: (_, __) => const ProfileFormScreen(mode: ProfileFormMode.setup),
+    pageBuilder: (_, state) => fadeThroughPage(state: state, child: const ProfileFormScreen(mode: ProfileFormMode.setup)),
   ),
   GoRoute(
     path: AppRoutes.profileEdit,
-    builder: (_, __) => const ProfileFormScreen(mode: ProfileFormMode.edit),
+    pageBuilder: (_, state) => fadeThroughPage(state: state, child: const ProfileFormScreen(mode: ProfileFormMode.edit)),
   ),
   GoRoute(
     path: AppRoutes.profileChangePassword,
-    builder: (_, __) => const ChangePasswordScreen(),
+    pageBuilder: (_, state) => fadeThroughPage(state: state, child: const ChangePasswordScreen()),
   ),
 ];

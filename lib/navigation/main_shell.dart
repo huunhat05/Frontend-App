@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'navigation_types.dart';
+import 'page_transitions.dart';
 import '../screens/main/ai_coach_screen.dart';
 import '../screens/main/camera_screen.dart';
 import '../screens/main/home_screen.dart';
@@ -11,6 +12,11 @@ import '../utils/responsive.dart';
 import '../widgets/layout/max_width_box.dart';
 import '../widgets/nav_bar/curved_nav_bar.dart';
 import '../widgets/nav_bar/side_nav_bar.dart';
+
+// Tab giữ NoTransitionPage có chủ đích: StatefulShellRoute.indexedStack chỉ đổi
+// visibility giữa các branch (không push/pop page) nên transition của page
+// không chạy khi đổi tab; muốn crossfade phải bọc AnimatedSwitcher/Opacity quanh
+// IndexedStack → rebuild/repaint các màn nặng. Giữ chuyển tab tức thì.
 
 // ─── Shell route ──────────────────────────────────────────────────────────────
 //
@@ -82,14 +88,16 @@ final mainShellRoute = StatefulShellRoute.indexedStack(
 // giữ state.  Query param `?from=` giúp nút đóng trở về tab đã mở camera.
 final cameraRoute = GoRoute(
   path: AppRoutes.mainCamera,
-  pageBuilder: (_, __) => const NoTransitionPage(child: CameraScreen()),
+  pageBuilder: (_, state) => fadePage(state: state, child: const CameraScreen()),
 );
 
 // Route màn kết quả dinh dưỡng — nhận imagePath qua extra.
 final nutritionRoute = GoRoute(
   path: AppRoutes.mainNutrition,
-  builder: (context, state) =>
-      NutritionResultScreen(imagePath: state.extra as String),
+  pageBuilder: (context, state) => fadeThroughPage(
+    state: state,
+    child: NutritionResultScreen(imagePath: state.extra as String),
+  ),
 );
 
 // ─── Shell scaffold ───────────────────────────────────────────────────────────
