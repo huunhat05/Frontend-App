@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +7,8 @@ import '../../data/models/api_response.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/brand/app_logo.dart';
+import '../../widgets/auth/auth_hero.dart';
 import '../../widgets/layout/auth_frame.dart';
 import '../../widgets/auth/google_auth_button.dart';
 import '../../widgets/neu/neu.dart';
@@ -19,18 +20,6 @@ import '../../widgets/app_toast.dart';
 // devices that haven't cached the font yet). Hoisting to static fields means
 // the lookup runs at most once per app process.
 class _LS {
-  static final appName = GoogleFonts.balooBhai2(
-    fontSize: 44, fontWeight: FontWeight.w700,
-    color: Colors.black, letterSpacing: -0.44, height: 1.1,
-  );
-  static final heading = GoogleFonts.balooBhai2(
-    fontSize: 40, fontWeight: FontWeight.w400,
-    color: Colors.black, letterSpacing: -0.40, height: 0.9,
-  );
-  static final subtitle = GoogleFonts.balooBhai2(
-    fontSize: 16, fontWeight: FontWeight.w400,
-    color: Colors.black, letterSpacing: -0.17,
-  );
   static final forgotPassword = GoogleFonts.balooBhai2(
     fontSize: 13, fontWeight: FontWeight.w500,
     color: const Color(0xFF5826A8), letterSpacing: -0.13,
@@ -46,10 +35,6 @@ class _LS {
   static final dividerLabel = GoogleFonts.balooBhai2(
     fontSize: 17, fontWeight: FontWeight.w700,
     color: Colors.black54, letterSpacing: -0.17,
-  );
-  static final headingCompact = GoogleFonts.balooBhai2(
-    fontSize: 34, fontWeight: FontWeight.w400,
-    color: Colors.black, letterSpacing: -0.34, height: 0.9,
   );
   static final submitButton = GoogleFonts.balooBhai2(
     fontSize: 19, fontWeight: FontWeight.w700,
@@ -75,9 +60,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _isLoading = false;
   bool _isGoogleLoading = false;
 
-  // Figma-hosted asset (expires 7 days — replace with assets/images/welcome_logo.png)
-  static const _logoUrl =
-      'https://www.figma.com/api/mcp/asset/66882031-2d55-4fb5-b6ca-b29e4ecca99b';
 
   @override
   void dispose() {
@@ -285,62 +267,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ),
     );
 
-    // Top white area — does not depend on any local state, but is rebuilt
-    // whenever _LoginScreenState rebuilds.  Passing it as a parameter into
-    // _LoginLayoutShell prevents it from being recreated during
-    // inset-animation frames (which only rebuild _LoginLayoutShell).
-    final topArea = Padding(
-      padding: const EdgeInsets.fromLTRB(26, 14, 26, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Small logo (top-left)
-          CachedNetworkImage(
-            imageUrl: _logoUrl,
-            width: 52,
-            errorWidget: (_, __, ___) =>
-                const SizedBox(width: 52, height: 34),
-          ),
-          SizedBox(height: compact ? 6 : 14),
-
-          // App name — centered
-          Center(
-            child: Text('Snaf', style: _LS.appName),
-          ),
-          SizedBox(height: compact ? 8 : 18),
-
-          // "chào mừng" — plain black (không có gradient như signup)
-          Center(
-            child: Text(
-              'chào mừng',
-              textAlign: TextAlign.center,
-              style: compact ? _LS.headingCompact : _LS.heading,
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          // Subtitle
-          Center(
-            child: Text(
-              'Chào mừng bạn quay lại với snaf',
-              textAlign: TextAlign.center,
-              style: _LS.subtitle,
-            ),
-          ),
-          SizedBox(height: compact ? 20 : 28),
-        ],
-      ),
+    final topArea = AuthHeroHeader(
+      title: 'Chào mừng trở lại',
+      subtitle: 'Đăng nhập để tiếp tục theo dõi bữa ăn của bạn',
+      compact: neuCompact(context),
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FFE3),
+      backgroundColor: BrandColors.top,
       body: AuthFrame(
+        cardColor: BrandColors.top,
+        child: AuthHeroBackground(
         child: SafeArea(
         // _LoginLayoutShell is the only widget that reads MediaQuery.viewInsets.
         // Isolating it here means the keyboard-animation rebuilds are confined
         // to this thin wrapper; the topArea and card subtrees passed in are
         // not re-inflated on every inset-animation frame.
         child: _LoginLayoutShell(topArea: topArea, card: card),
+        ),
         ),
       ),
     );

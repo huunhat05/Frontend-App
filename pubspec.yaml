@@ -60,3 +60,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    # Font google_fonts đóng gói sẵn (package tự nhận theo tên <Family>-<Variant>.ttf)
+    # → tải cùng origin, không phải gọi fonts.gstatic.com lúc chạy.
+    - assets/google_fonts/

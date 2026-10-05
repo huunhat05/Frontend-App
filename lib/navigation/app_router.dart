@@ -10,6 +10,7 @@ import 'auth_flow.dart';
 import 'main_shell.dart';
 import 'navigation_types.dart';
 import 'onboarding_flow.dart';
+import 'page_transitions.dart';
 import 'pro_flow.dart';
 import 'profile_flow.dart';
 
@@ -139,7 +140,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Maintenance blocker — accessible without authentication.
       GoRoute(
         path: AppRoutes.maintenance,
-        builder: (_, __) => const MaintenanceScreen(),
+        pageBuilder: (_, state) =>
+            fadeThroughPage(state: state, child: const MaintenanceScreen()),
       ),
       ...authRoutes,
       ...onboardingRoutes,

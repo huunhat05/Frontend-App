@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'navigation_types.dart';
+import 'page_transitions.dart';
 import '../screens/auth/forgot_password_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/reset_password_screen.dart';
@@ -10,34 +11,34 @@ import '../screens/auth/welcome_screen.dart';
 final authRoutes = <RouteBase>[
   GoRoute(
     path: AppRoutes.authWelcome,
-    builder: (_, __) => const WelcomeScreen(),
+    pageBuilder: (_, state) => fadeThroughPage(state: state, child: const WelcomeScreen()),
   ),
   GoRoute(
     path: AppRoutes.authLogin,
-    builder: (_, __) => const LoginScreen(),
+    pageBuilder: (_, state) => fadeThroughPage(state: state, child: const LoginScreen()),
   ),
   GoRoute(
     path: AppRoutes.authSignup,
-    builder: (_, __) => const SignupScreen(),
+    pageBuilder: (_, state) => fadeThroughPage(state: state, child: const SignupScreen()),
   ),
   GoRoute(
     path: AppRoutes.authForgotPassword,
-    builder: (_, __) => const ForgotPasswordScreen(),
+    pageBuilder: (_, state) => fadeThroughPage(state: state, child: const ForgotPasswordScreen()),
   ),
   GoRoute(
     // /auth/verify-otp?email=user@example.com
     path: AppRoutes.authVerifyOtp,
-    builder: (_, state) {
+    pageBuilder: (_, state) {
       final email = state.uri.queryParameters['email'] ?? '';
-      return VerifyOtpScreen(email: email);
+      return fadeThroughPage(state: state, child: VerifyOtpScreen(email: email));
     },
   ),
   GoRoute(
     // /auth/reset-password?email=user@example.com
     path: AppRoutes.authResetPassword,
-    builder: (_, state) {
+    pageBuilder: (_, state) {
       final email = state.uri.queryParameters['email'] ?? '';
-      return ResetPasswordScreen(email: email);
+      return fadeThroughPage(state: state, child: ResetPasswordScreen(email: email));
     },
   ),
 ];

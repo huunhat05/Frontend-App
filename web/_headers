@@ -1,0 +1,9 @@
+# Cloudflare Pages: header cho file tĩnh.
+# Font đóng gói: khai báo đúng Content-Type để Cloudflare nén (br/gzip) và cho
+# trình duyệt cache 7 ngày (tên file không có hash nên không để immutable).
+/assets/assets/google_fonts/*
+  Content-Type: font/ttf
+  Cache-Control: public, max-age=604800
+
+/splash_mark.png
+  Cache-Control: public, max-age=604800
