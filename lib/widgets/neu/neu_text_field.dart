@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/neu_tokens.dart';
+import 'neu_field_error.dart';
 import 'neu_surface.dart';
 
 /// Vỏ input neumorphism: LUÔN ở trạng thái inset (chìm) — 2 bóng cùng-sắc-nền
@@ -33,7 +34,8 @@ class NeuInsetShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = fill ?? (main ? NeuTones.mainWhite.base : NeuTones.authWhite.base);
+    final base =
+        fill ?? (main ? NeuTones.mainWhite.base : NeuTones.authWhite.base);
     final depth = focused ? 6.0 : 4.5;
     NeuSurfaceStyle? style;
     if (hasError) {
@@ -63,7 +65,8 @@ class NeuInsetShell extends StatelessWidget {
 /// InputDecoration trần cho TextField đặt trong [NeuInsetShell] — ghi đè MỌI viền/nền
 /// của inputDecorationTheme (theme có filled + OutlineInputBorder), nếu không sẽ lộ
 /// thêm 1 ô trắng có viền bên trong vỏ neu.
-InputDecoration neuBareInputDecoration({String? hintText, TextStyle? hintStyle, int? hintMaxLines}) {
+InputDecoration neuBareInputDecoration(
+    {String? hintText, TextStyle? hintStyle, int? hintMaxLines}) {
   return InputDecoration(
     hintText: hintText,
     hintStyle: hintStyle,
@@ -78,11 +81,6 @@ InputDecoration neuBareInputDecoration({String? hintText, TextStyle? hintStyle, 
     focusedErrorBorder: InputBorder.none,
     disabledBorder: InputBorder.none,
   );
-}
-
-TextStyle _errStyle(TextStyle? s) {
-  final base = s ?? const TextStyle(fontSize: 11);
-  return base.color == null ? base.copyWith(color: NeuColors.errorRing) : base;
 }
 
 /// Text field neu inset. Là [FormField] để error text nằm NGOÀI khối.
@@ -195,12 +193,17 @@ class _NeuTextFieldState extends State<NeuTextField> {
           textAlign: widget.textAlign,
           enabled: widget.enabled,
           textAlignVertical: TextAlignVertical.center,
-          cursorColor: widget.main ? const Color(0xFF7B5EA7) : const Color(0xFF5826A8),
+          cursorColor:
+              widget.main ? const Color(0xFF7B5EA7) : const Color(0xFF5826A8),
           onChanged: (v) {
             field.didChange(v);
             widget.onChanged?.call(v);
           },
           onSubmitted: widget.onSubmitted,
+          // Mobile mặc định KHÔNG bỏ focus khi chạm ra ngoài → con trỏ + bàn
+          // phím cứ nằm lại. Vỏ neu bọc TextFieldTapRegion bên dưới nên chạm
+          // vào prefix/suffix (vd nút hiện mật khẩu) không tính là "ra ngoài".
+          onTapOutside: (_) => _focus.unfocus(),
           decoration: InputDecoration(
             hintText: widget.hint,
             hintStyle: widget.hintStyle,
@@ -220,51 +223,52 @@ class _NeuTextFieldState extends State<NeuTextField> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            NeuInsetShell(
-              height: widget.height,
-              focused: _focused,
-              hasError: hasError,
-              main: widget.main,
-              child: Row(
-                children: [
-                  if (widget.prefixIcon != null)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 14),
-                      child: widget.prefixIcon,
-                    ),
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        left: widget.prefixIcon != null
-                            ? 10
-                            : widget.horizontalPadding,
-                        right: widget.suffixIcon != null
-                            ? (widget.horizontalPadding > 12 ? 0 : 4)
-                            : widget.horizontalPadding,
+            NeuErrorShake(
+              error: field.errorText,
+              child: TextFieldTapRegion(
+                child: NeuInsetShell(
+                  height: widget.height,
+                  focused: _focused,
+                  hasError: hasError,
+                  main: widget.main,
+                  child: Row(
+                    children: [
+                      if (widget.prefixIcon != null)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 14),
+                          child: widget.prefixIcon,
+                        ),
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            left: widget.prefixIcon != null
+                                ? 10
+                                : widget.horizontalPadding,
+                            right: widget.suffixIcon != null
+                                ? (widget.horizontalPadding > 12 ? 0 : 4)
+                                : widget.horizontalPadding,
+                          ),
+                          child: textField,
+                        ),
                       ),
-                      child: textField,
-                    ),
+                      if (widget.suffixIcon != null)
+                        Padding(
+                          padding: EdgeInsets.only(
+                            right: widget.horizontalPadding > 12
+                                ? 4
+                                : widget.horizontalPadding,
+                          ),
+                          child: widget.suffixIcon,
+                        ),
+                    ],
                   ),
-                  if (widget.suffixIcon != null)
-                    Padding(
-                      padding: EdgeInsets.only(
-                        right: widget.horizontalPadding > 12
-                            ? 4
-                            : widget.horizontalPadding,
-                      ),
-                      child: widget.suffixIcon,
-                    ),
-                ],
-              ),
-            ),
-            if (hasError)
-              Padding(
-                padding: const EdgeInsets.only(left: 22, top: 5),
-                child: Text(
-                  field.errorText!,
-                  style: _errStyle(widget.errorStyle),
                 ),
               ),
+            ),
+            NeuFieldError(
+              message: hasError ? field.errorText : null,
+              style: widget.errorStyle,
+            ),
           ],
         );
       },
@@ -306,37 +310,36 @@ class NeuTapField extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          button: true,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onTap,
-            child: NeuInsetShell(
-              height: height,
-              hasError: hasError,
-              main: main,
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: isPlaceholder ? hintStyle : style,
+        NeuErrorShake(
+          error: errorText,
+          child: Semantics(
+            button: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: NeuInsetShell(
+                height: height,
+                hasError: hasError,
+                main: main,
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: isPlaceholder ? hintStyle : style,
+                      ),
                     ),
-                  ),
-                  Icon(icon, color: NeuColors.hint, size: 20),
-                ],
+                    Icon(icon, color: NeuColors.hint, size: 20),
+                  ],
+                ),
               ),
             ),
           ),
         ),
-        if (hasError)
-          Padding(
-            padding: const EdgeInsets.only(left: 22, top: 5),
-            child: Text(errorText!, style: _errStyle(errorStyle)),
-          ),
+        NeuFieldError(message: errorText, style: errorStyle),
       ],
     );
   }
