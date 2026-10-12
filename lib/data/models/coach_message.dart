@@ -43,8 +43,10 @@ class CoachMessage {
       id: json['id'] as String? ?? '',
       role: CoachRole.fromApi(json['role'] as String?),
       content: json['content'] as String? ?? '',
-      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
-          DateTime.now(),
+      // Backend trả kèm offset múi giờ (vd ...T07:52:00Z) → đổi về giờ máy.
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '')?.toLocal() ??
+              DateTime.now(),
     );
   }
 
