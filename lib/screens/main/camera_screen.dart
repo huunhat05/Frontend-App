@@ -186,7 +186,31 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
-  Future<void> _initController(int cameraIndex) async {
+  // Các lần khởi động camera xếp hàng chạy lần lượt. Trước đây ngay sau khi
+  // bấm "Cho phép", _requestAndInit() và sự kiện resumed (hộp thoại quyền
+  // đóng lại) cùng gọi init → 2 controller khởi động song song giẫm lên nhau
+  // trong plugin CameraX → "Null check operator used on a null value".
+  Future<void> _initQueue = Future.value();
+
+  Future<void> _initController(int cameraIndex, {bool force = false}) {
+    final run = _initQueue.then((_) => _doInitController(cameraIndex, force));
+    _initQueue = run.catchError((_) {});
+    return run;
+  }
+
+  /// Camera [index] đang chạy tốt → lần init trùng (đã xếp hàng) bỏ qua.
+  bool _isRunning(int index) {
+    final c = _controller;
+    return c != null &&
+        c.value.isInitialized &&
+        !c.value.hasError &&
+        _activeCameraIndex == index;
+  }
+
+  Future<void> _doInitController(int cameraIndex, bool force) async {
+    if (!mounted) return;
+    if (!force && _cameras.isNotEmpty && _isRunning(cameraIndex)) return;
+
     // Fetch available cameras once.
     if (_cameras.isEmpty) {
       try {
@@ -225,30 +249,54 @@ class _CameraScreenState extends State<CameraScreen>
     // Dispose any previous controller before creating a new one.
     await _disposeController();
 
-    final controller = CameraController(
-      _cameras[index],
-      ResolutionPreset.high,
-      // Audio not needed for still capture.
-      enableAudio: false,
-      // Improve startup on some Android devices.
-      imageFormatGroup: ImageFormatGroup.jpeg,
-    );
+    CameraController newController() => CameraController(
+          _cameras[index],
+          ResolutionPreset.high,
+          // Audio not needed for still capture.
+          enableAudio: false,
+          // Improve startup on some Android devices.
+          imageFormatGroup: ImageFormatGroup.jpeg,
+        );
 
+    var controller = newController();
     try {
       await controller.initialize();
-    } catch (e) {
+    } catch (first) {
       await controller.dispose().catchError((_) {});
       if (!mounted) return;
       if (kIsWeb) {
-        setState(() => _webFallbackMessage = _webCameraErrorMessage(e));
+        setState(() => _webFallbackMessage = _webCameraErrorMessage(first));
         return;
       }
-      setState(() => _errorMessage = 'Lỗi khởi động camera: $e');
-      return;
+      // Mobile: lỗi thoáng qua (activity vừa quay lại từ hộp thoại quyền /
+      // camera chưa kịp nhả) → chờ một nhịp rồi thử lại 1 lần trước khi báo.
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      if (!mounted) return;
+      controller = newController();
+      try {
+        await controller.initialize();
+      } catch (e) {
+        debugPrint('Camera init failed: $e');
+        await controller.dispose().catchError((_) {});
+        if (!mounted) return;
+        setState(() => _errorMessage =
+            'Không mở được camera. Bấm "Thử lại" hoặc chọn ảnh từ thư viện.');
+        return;
+      }
     }
 
     if (!mounted) {
       await controller.dispose();
+      return;
+    }
+
+    // App đã vào nền trong lúc khởi động → nhả camera; resumed sẽ init lại.
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (!kIsWeb &&
+        (lifecycle == AppLifecycleState.paused ||
+            lifecycle == AppLifecycleState.hidden ||
+            lifecycle == AppLifecycleState.detached)) {
+      await controller.dispose().catchError((_) {});
       return;
     }
 
@@ -556,7 +604,13 @@ class _CameraScreenState extends State<CameraScreen>
 
     // Error state.
     if (_errorMessage != null) {
-      return _ErrorPlaceholder(message: _errorMessage!);
+      return _ErrorPlaceholder(
+        message: _errorMessage!,
+        onRetry: () {
+          setState(() => _errorMessage = null);
+          _initController(_activeCameraIndex, force: true);
+        },
+      );
     }
 
     // Loading / unknown (initialising).
@@ -716,8 +770,9 @@ class _PermissionDeniedPlaceholder extends StatelessWidget {
 
 class _ErrorPlaceholder extends StatelessWidget {
   final String message;
+  final VoidCallback onRetry;
 
-  const _ErrorPlaceholder({required this.message});
+  const _ErrorPlaceholder({required this.message, required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -749,6 +804,21 @@ class _ErrorPlaceholder extends StatelessWidget {
                 message,
                 style: _CS.placeholderDenied,
                 textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              NeuButton(
+                onPressed: onRetry,
+                tone: NeuTones.violetPink,
+                width: 150,
+                height: 44,
+                child: Text(
+                  'Thử lại',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: NeuTones.violetPink.onColor,
+                  ),
+                ),
               ),
             ],
           ),
