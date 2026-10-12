@@ -85,3 +85,118 @@ class NutritionDayData {
     );
   }
 }
+
+/// Tóm tắt 1 ngày trong tổng quan tháng (GET /nutrition/month).
+class MonthDaySummary {
+  final DateTime date;
+
+  /// Tổng dinh dưỡng của ngày — null khi [locked].
+  final DailyNutrition? totals;
+
+  /// Số bữa có món trong ngày (0-4).
+  final int mealCount;
+  final double? weightKg;
+
+  /// true = ngoài phạm vi lịch sử của gói Free.
+  final bool locked;
+
+  const MonthDaySummary({
+    required this.date,
+    this.totals,
+    this.mealCount = 0,
+    this.weightKg,
+    this.locked = false,
+  });
+
+  bool get hasData => !locked && mealCount > 0;
+
+  factory MonthDaySummary.fromJson(Map<String, dynamic> json) {
+    return MonthDaySummary(
+      date: DateTime.parse(json['date'] as String),
+      totals: json['totals'] != null
+          ? DailyNutrition.fromJson(json['totals'] as Map<String, dynamic>)
+          : null,
+      mealCount: (json['mealCount'] as num?)?.toInt() ?? 0,
+      weightKg: (json['weightKg'] as num?)?.toDouble(),
+      locked: json['locked'] as bool? ?? false,
+    );
+  }
+}
+
+/// Tổng quan dinh dưỡng của 1 tháng: đủ mọi ngày + tổng/trung bình.
+class NutritionMonthData {
+  /// Ngày 1 của tháng.
+  final DateTime month;
+  final NutritionTargets? targets;
+
+  /// Số ngày có ghi ít nhất 1 món.
+  final int loggedDays;
+  final DailyNutrition totals;
+
+  /// Trung bình mỗi ngày CÓ GHI.
+  final DailyNutrition average;
+  final List<MonthDaySummary> days;
+
+  const NutritionMonthData({
+    required this.month,
+    required this.targets,
+    required this.loggedDays,
+    required this.totals,
+    required this.average,
+    required this.days,
+  });
+
+  /// Dựng từ danh sách ngày (dùng cho dữ liệu demo) — tự tính tổng/trung bình.
+  factory NutritionMonthData.fromDays({
+    required DateTime month,
+    required NutritionTargets? targets,
+    required List<MonthDaySummary> days,
+  }) {
+    final logged = days.where((d) => d.hasData).toList();
+    double sum(double Function(DailyNutrition) pick) =>
+        logged.fold(0.0, (s, d) => s + pick(d.totals!));
+    final totals = DailyNutrition(
+      calories: sum((t) => t.calories),
+      fatG: sum((t) => t.fatG),
+      carbsG: sum((t) => t.carbsG),
+      proteinG: sum((t) => t.proteinG),
+    );
+    final n = logged.length;
+    return NutritionMonthData(
+      month: DateTime(month.year, month.month),
+      targets: targets,
+      loggedDays: n,
+      totals: totals,
+      average: n == 0
+          ? const DailyNutrition(calories: 0, fatG: 0, carbsG: 0, proteinG: 0)
+          : DailyNutrition(
+              calories: totals.calories / n,
+              fatG: totals.fatG / n,
+              carbsG: totals.carbsG / n,
+              proteinG: totals.proteinG / n,
+            ),
+      days: days,
+    );
+  }
+
+  factory NutritionMonthData.fromJson(Map<String, dynamic> json) {
+    final parts = (json['month'] as String).split('-');
+    final daysJson = json['days'] as List<dynamic>? ?? const [];
+    return NutritionMonthData(
+      month: DateTime(int.parse(parts[0]), int.parse(parts[1])),
+      targets: json['targets'] != null
+          ? NutritionTargets.fromJson(json['targets'] as Map<String, dynamic>)
+          : null,
+      loggedDays: (json['loggedDays'] as num?)?.toInt() ?? 0,
+      totals: DailyNutrition.fromJson(
+        json['totals'] as Map<String, dynamic>? ?? const {},
+      ),
+      average: DailyNutrition.fromJson(
+        json['average'] as Map<String, dynamic>? ?? const {},
+      ),
+      days: daysJson
+          .map((e) => MonthDaySummary.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}

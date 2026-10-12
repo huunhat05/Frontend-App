@@ -1,3 +1,5 @@
+import 'demo_home.dart';
+import '../models/home_summary.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/api_response.dart';
@@ -213,6 +215,71 @@ class DemoStore {
       meals: meals,
       targets: profile.targets,
       weightKg: _weights[key],
+    );
+  }
+
+  /// Tổng quan tháng: ngày ngoài phạm vi gói → locked thay vì ném lỗi.
+  NutritionMonthData monthData(DateTime month) {
+    final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+    final historyDays = _limits.history;
+    final now = DateTime.now();
+    final oldest = historyDays <= 0
+        ? null
+        : DateTime(now.year, now.month, now.day - (historyDays - 1));
+    final days = <MonthDaySummary>[];
+    for (var d = 1; d <= daysInMonth; d++) {
+      final date = DateTime(month.year, month.month, d);
+      if (oldest != null && date.isBefore(oldest)) {
+        days.add(MonthDaySummary(date: date, locked: true));
+        continue;
+      }
+      final key = formatApiDate(date);
+      final entries = [
+        for (final type in MealType.values) _toEntry(_meals[key]?[type], type),
+      ];
+      days.add(MonthDaySummary(
+        date: date,
+        totals: DailyNutrition.fromMeals(entries),
+        mealCount: entries.where((m) => m.items.isNotEmpty).length,
+        weightKg: _weights[key],
+      ));
+    }
+    return NutritionMonthData.fromDays(
+      month: month,
+      targets: profile.targets,
+      days: days,
+    );
+  }
+
+  /// Dữ liệu trang chủ — tính từ toàn bộ nhật ký demo (xem demo_home.dart).
+  HomeSummary homeSummary(DateTime today) {
+    final days = <DateTime, DemoDay>{};
+    _meals.forEach((key, byType) {
+      final entries = [
+        for (final type in MealType.values) _toEntry(byType[type], type),
+      ];
+      final types = {
+        for (final m in entries)
+          if (m.items.isNotEmpty) m.type,
+      };
+      if (types.isEmpty) return;
+      final d = DateTime.parse(key);
+      days[DateTime(d.year, d.month, d.day)] = DemoDay(
+        totals: DailyNutrition.fromMeals(entries),
+        mealTypes: types,
+      );
+    });
+    return buildDemoHomeSummary(
+      today: today,
+      days: days,
+      weightDates: {
+        for (final key in _weights.keys)
+          () {
+            final d = DateTime.parse(key);
+            return DateTime(d.year, d.month, d.day);
+          }(),
+      },
+      targets: profile.targets,
     );
   }
 

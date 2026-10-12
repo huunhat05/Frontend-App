@@ -5,10 +5,12 @@ import '../models/daily_nutrition.dart';
 import '../models/entitlements.dart';
 import '../models/food_analysis.dart';
 import '../models/health_profile.dart';
+import '../models/home_summary.dart';
 import '../models/meal_entry.dart';
 import '../models/suggestion.dart';
 import '../repositories/app_status_repository.dart';
 import '../repositories/coach_repository.dart';
+import '../repositories/home_repository.dart';
 import '../repositories/nutrition_repository.dart';
 import '../repositories/profile_repository.dart';
 import '../repositories/subscription_repository.dart';
@@ -36,6 +38,10 @@ class DemoNutritionRepository implements NutritionRepository {
   @override
   Future<NutritionDayData> getDayData(DateTime date) =>
       _fake(() => _store.dayData(date));
+
+  @override
+  Future<NutritionMonthData> getMonthData(DateTime month) =>
+      _fake(() => _store.monthData(month));
 
   @override
   Future<FoodAnalysisResult> analyzeImage(
@@ -214,6 +220,16 @@ class DemoSubscriptionRepository implements SubscriptionRepository {
 // ── App status ────────────────────────────────────────────────────────────────
 
 /// Demo: không bảo trì, không update, không thông báo.
+class DemoHomeRepository implements HomeRepository {
+  DemoHomeRepository(this._store);
+
+  final DemoStore _store;
+
+  @override
+  Future<HomeSummary> getSummary(DateTime today) =>
+      _fake(() => _store.homeSummary(today));
+}
+
 class DemoAppStatusRepository implements AppStatusRepository {
   const DemoAppStatusRepository();
 

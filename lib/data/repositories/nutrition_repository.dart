@@ -16,6 +16,10 @@ abstract interface class NutritionRepository {
   /// GET /nutrition?date=yyyy-MM-dd — trả dữ liệu dinh dưỡng của ngày [date].
   Future<NutritionDayData> getDayData(DateTime date);
 
+  /// GET /nutrition/month?month=yyyy-MM — tổng quan cả tháng chứa [month].
+  /// Ngày ngoài phạm vi gói Free trả về `locked` (không ném pro_required).
+  Future<NutritionMonthData> getMonthData(DateTime month);
+
   /// POST /meals/analyze — gửi ảnh món ăn (multipart, field `image`) để AI
   /// phân tích. Có thể mất 5-15s nên dùng receiveTimeout riêng, dài hơn mặc
   /// định của [ApiClient]. Ném [ApiException] nếu thất bại (xem các mã lỗi
@@ -128,6 +132,24 @@ class DioNutritionRepository implements NutritionRepository {
       final apiResponse = ApiResponse.fromJson(
         data,
         (json) => NutritionDayData.fromJson(json as Map<String, dynamic>),
+      );
+      return apiResponse.result!;
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  @override
+  Future<NutritionMonthData> getMonthData(DateTime month) async {
+    try {
+      final resp = await _dio.get(
+        '/nutrition/month',
+        queryParameters: {'month': DateFormat('yyyy-MM').format(month)},
+      );
+      final data = resp.data as Map<String, dynamic>;
+      final apiResponse = ApiResponse.fromJson(
+        data,
+        (json) => NutritionMonthData.fromJson(json as Map<String, dynamic>),
       );
       return apiResponse.result!;
     } on DioException catch (e) {

@@ -6,6 +6,7 @@ import '../data/models/meal_entry.dart';
 import '../data/repositories/nutrition_repository.dart';
 import 'auth_provider.dart';
 import 'demo_provider.dart';
+import 'home_provider.dart';
 
 part 'nutrition_provider.g.dart';
 
@@ -140,6 +141,8 @@ class NutritionDayNotifier extends _$NutritionDayNotifier {
     required MealType mealType,
     String? eatenTime,
     required MealItemInput item,
+    // Món/cân nặng vừa đổi → điểm, nhiệm vụ, chuỗi ngày ở Home phải tính lại.
+    ref.invalidate(homeSummaryProvider);
   }) async {
     final current = state.valueOrNull;
     final date = current?.selectedDate ?? DateTime.now();
@@ -186,3 +189,4 @@ class NutritionDayNotifier extends _$NutritionDayNotifier {
     }
   }
 }
+      ref.invalidate(homeSummaryProvider);
