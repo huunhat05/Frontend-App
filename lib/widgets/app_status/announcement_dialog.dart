@@ -7,15 +7,24 @@ import 'neu_dialog_shell.dart';
 
 /// Dialog shown when [Announcement.hasAnnouncement] is true.
 ///
-/// Deduplication (once-per-day-per-id) is enforced by the caller before this
-/// widget is ever instantiated, so this widget only handles presentation.
-class AnnouncementDialog extends StatelessWidget {
+/// Việc có hiện hay không (đã đăng nhập, chưa bị ẩn) do nơi gọi quyết định.
+/// Dialog pop về `true` khi người dùng tick "Không hiển thị lại" rồi đóng;
+/// `false`/`null` (bấm ra ngoài) nghĩa là chỉ đóng lần này.
+class AnnouncementDialog extends StatefulWidget {
   final Announcement announcement;
 
   const AnnouncementDialog({super.key, required this.announcement});
 
   @override
+  State<AnnouncementDialog> createState() => _AnnouncementDialogState();
+}
+
+class _AnnouncementDialogState extends State<AnnouncementDialog> {
+  bool _dontShowAgain = false;
+
+  @override
   Widget build(BuildContext context) {
+    final announcement = widget.announcement;
     final hasActionUrl =
         announcement.actionUrl != null && announcement.actionUrl!.isNotEmpty;
 
@@ -26,12 +35,52 @@ class AnnouncementDialog extends StatelessWidget {
           ? announcement.message!
           : null,
       actions: [
+        // Tick để không hiện lại thông báo này (thông báo mới vẫn hiện).
+        Semantics(
+          checked: _dontShowAgain,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() => _dontShowAgain = !_dontShowAgain),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: Checkbox(
+                      value: _dontShowAgain,
+                      activeColor: AppColors.primary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      onChanged: (v) =>
+                          setState(() => _dontShowAgain = v ?? false),
+                    ),
+                  ),
+                  const Flexible(
+                    child: Text(
+                      'Không hiển thị lại thông báo này',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+
         // "Close" is the primary action — always visible.
         NeuButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => Navigator.of(context).pop(_dontShowAgain),
           tone: NeuTones.primary,
           height: 48,
-          child: Text('Đã hiểu', style: NeuText.button16Ink),
+          child: Text('Đóng', style: NeuText.button16Ink),
         ),
 
         // Optional "See more" link when actionUrl is provided.

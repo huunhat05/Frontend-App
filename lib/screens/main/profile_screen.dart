@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import '../../data/models/health_profile.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/home_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/subscription_provider.dart';
 import '../../widgets/pro/plan_card.dart';
@@ -29,39 +32,27 @@ class ProfileScreen extends ConsumerWidget {
                   SliverPadding(
                     padding: EdgeInsets.fromLTRB(
                       _hPad(box.maxWidth), 16, _hPad(box.maxWidth),
-                      // +6: độ dày neu của thanh nav (chỉ mobile có bottom nav).
+                      // Mobile: shell dùng extendBody nên padding.bottom ĐÃ
+                      // gồm chiều cao thanh nav — chỉ cộng thêm 16 cho thoáng
+                      // (cộng nữa là cuối trang trống một mảng lớn).
                       context.isWide
                           ? 32
-                          : 102 + MediaQuery.of(context).padding.bottom + 16,
+                          : MediaQuery.of(context).padding.bottom + 16,
                     ),
                     sliver: SliverList(
                       delegate: SliverChildListDelegate([
                         // Gói Free/Pro + lượt AI hôm nay
                         const PlanCard(),
                         const SizedBox(height: 20),
-                        // Stats row
-                        _StatsRow(),
-                        const SizedBox(height: 24),
+                        // Chuỗi ngày / kỷ lục / điểm — số thật từ GET /home.
+                        const _StatsRow(),
+                        const SizedBox(height: 20),
+                        const _SectionLabel('Chỉ số cơ thể'),
+                        const SizedBox(height: 8),
+                        const _BodyCard(),
 
-                        // Bio
-                        // Info card — neu trắng.
-                        NeuCard(
-                          radius: NeuRadius.listItem,
-                          depth: 5,
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(16),
-                          child: Text(
-                            'Sinh viên năm 4 ngành CNTT tại FPT University. Đam mê xây dựng sản phẩm công nghệ và khởi nghiệp.',
-                            style: GoogleFonts.inter(
-                              fontSize: 14,
-                              color: AppColors.textSecondary,
-                              height: 1.5,
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 24),
-                        const _SectionLabel('Cài đặt tài khoản'),
+                        const SizedBox(height: 20),
+                        const _SectionLabel('Tài khoản'),
                         const SizedBox(height: 8),
                         _SettingsGroup(items: [
                           _SettingItem(
@@ -74,31 +65,9 @@ class ProfileScreen extends ConsumerWidget {
                               onTap: () => context
                                   .push(AppRoutes.profileChangePassword)),
                           _SettingItem(
-                              icon: Icons.notifications_outlined,
-                              label: 'Thông báo',
-                              onTap: () {}),
-                          _SettingItem(
-                              icon: Icons.privacy_tip_outlined,
-                              label: 'Quyền riêng tư',
-                              onTap: () {}),
-                        ]),
-
-                        const SizedBox(height: 16),
-                        const _SectionLabel('Hỗ trợ'),
-                        const SizedBox(height: 8),
-                        _SettingsGroup(items: [
-                          _SettingItem(
-                              icon: Icons.help_outline_rounded,
-                              label: 'Trung tâm trợ giúp',
-                              onTap: () {}),
-                          _SettingItem(
-                              icon: Icons.feedback_outlined,
-                              label: 'Gửi phản hồi',
-                              onTap: () {}),
-                          _SettingItem(
                               icon: Icons.info_outline_rounded,
                               label: 'Về Snaf',
-                              onTap: () {}),
+                              onTap: () => _showAboutDialog(context)),
                         ]),
 
                         const SizedBox(height: 20),
@@ -110,15 +79,13 @@ class ProfileScreen extends ConsumerWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.logout_rounded,
-                                  size: 20, color: Colors.white),
+                              Icon(Icons.logout_rounded,
+                                  size: 20, color: NeuTones.error.onColor),
                               const SizedBox(width: 8),
                               Text('Đăng xuất', style: NeuText.button16Ink),
                             ],
                           ),
                         ),
-
-                        const SizedBox(height: 32),
                       ]),
                     ),
                   ),
@@ -129,6 +96,34 @@ class ProfileScreen extends ConsumerWidget {
 
   static double _hPad(double extent) =>
       extent > 720 + 40 ? (extent - 720) / 2 : 20;
+
+  Future<void> _showAboutDialog(BuildContext context) async {
+    String version = '';
+    try {
+      final info = await PackageInfo.fromPlatform();
+      version = 'Phiên bản ${info.version} (${info.buildNumber})\n';
+    } catch (_) {
+      // Không đọc được version → chỉ hiện mô tả.
+    }
+    if (!context.mounted) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => NeuDialogShell(
+        icon: Icons.restaurant_rounded,
+        title: 'Snaf',
+        message: '${version}Chụp món ăn, AI tính calo và dinh dưỡng, '
+            'theo dõi mục tiêu mỗi ngày.',
+        actions: [
+          NeuButton(
+            onPressed: () => Navigator.pop(ctx),
+            tone: NeuTones.violetPink,
+            height: 48,
+            child: Text('Đóng', style: NeuText.button16Ink),
+          ),
+        ],
+      ),
+    );
+  }
 
   void _showLogoutDialog(BuildContext context, WidgetRef ref) {
     showDialog(
@@ -180,8 +175,9 @@ class _ProfileHeader extends ConsumerWidget {
         : (localPart.isNotEmpty ? localPart : 'Người dùng Snaf');
     final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'S';
     final isPro = ref.watch(entitlementsProvider).valueOrNull?.isPro ?? false;
+    final goal = profile?.goal;
     return SliverAppBar(
-      expandedHeight: 200,
+      expandedHeight: 180,
       pinned: true,
       flexibleSpace: FlexibleSpaceBar(
         background: Stack(
@@ -267,22 +263,24 @@ class _ProfileHeader extends ConsumerWidget {
                                   color: Colors.white.withValues(alpha: 0.75),
                                 ),
                               ),
-                              const SizedBox(height: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(8),
+                              if (goal != null) ...[
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    'Mục tiêu: ${goal.label}',
+                                    style: GoogleFonts.inter(
+                                        fontSize: 11,
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w500),
+                                  ),
                                 ),
-                                child: Text(
-                                  'FPT University',
-                                  style: GoogleFonts.inter(
-                                      fontSize: 11,
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w500),
-                                ),
-                              ),
+                              ],
                             ],
                           ),
                         ),
@@ -310,22 +308,160 @@ class _ProfileHeader extends ConsumerWidget {
   }
 }
 
-class _StatsRow extends StatelessWidget {
+class _StatsRow extends ConsumerWidget {
+  const _StatsRow();
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final home = ref.watch(homeSummaryProvider).valueOrNull;
+    String n(int? v) => v == null ? '—' : '$v';
     return NeuCard(
       radius: NeuRadius.listItem,
       depth: 5,
       padding: const EdgeInsets.all(16),
       child: Row(
         children: [
-          const _StatItem(value: '3', label: 'Dự án'),
+          _StatItem(value: n(home?.streak.current), label: 'Chuỗi ngày'),
           _Vline(),
-          const _StatItem(value: '128', label: 'Người theo dõi'),
+          _StatItem(value: n(home?.streak.best), label: 'Kỷ lục'),
           _Vline(),
-          const _StatItem(value: '47', label: 'Đang theo dõi'),
+          _StatItem(value: n(home?.points.total), label: 'Điểm'),
         ],
       ),
+    );
+  }
+}
+
+/// Chỉ số cơ thể lấy từ hồ sơ sức khỏe; chạm để sửa. Hồ sơ chưa xong → lời
+/// mời hoàn thiện thay cho các ô trống.
+class _BodyCard extends ConsumerWidget {
+  const _BodyCard();
+
+  static String _num(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
+  static String _bmiLabel(double bmi) {
+    if (bmi < 18.5) return 'Thiếu cân';
+    if (bmi < 25) return 'Bình thường';
+    if (bmi < 30) return 'Thừa cân';
+    return 'Béo phì';
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final HealthProfile? p = ref.watch(profileNotifierProvider).valueOrNull;
+    final h = p?.heightCm;
+    final w = p?.weightKg;
+    final Widget child;
+    if (p == null || h == null || w == null || h <= 0) {
+      child = Row(
+        children: [
+          const Icon(Icons.monitor_weight_outlined,
+              size: 22, color: AppColors.textSecondary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Hoàn thiện hồ sơ để Snaf tính mục tiêu calo cho bạn.',
+              style: GoogleFonts.inter(
+                  fontSize: 13, color: AppColors.textSecondary, height: 1.4),
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded,
+              color: AppColors.textHint, size: 18),
+        ],
+      );
+    } else {
+      final bmi = w / ((h / 100) * (h / 100));
+      final target = p.targetWeightKg;
+      final kcal = p.targets?.calories;
+      child = Column(
+        children: [
+          Row(
+            children: [
+              _StatItem(value: '${_num(w)} kg', label: 'Cân nặng'),
+              _Vline(),
+              _StatItem(value: '${_num(h)} cm', label: 'Chiều cao'),
+              _Vline(),
+              _StatItem(value: bmi.toStringAsFixed(1), label: 'BMI'),
+            ],
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Divider(height: 1),
+          ),
+          _BodyLine(
+            icon: Icons.monitor_weight_outlined,
+            label: 'Phân loại BMI',
+            value: _bmiLabel(bmi),
+          ),
+          const SizedBox(height: 8),
+          _BodyLine(
+            icon: Icons.local_fire_department_outlined,
+            label: 'Mục tiêu calo',
+            value: kcal != null ? '${kcal.toStringAsFixed(0)} kcal/ngày' : '—',
+          ),
+          if (target != null) ...[
+            const SizedBox(height: 8),
+            _BodyLine(
+              icon: Icons.flag_outlined,
+              label: 'Cân nặng mục tiêu',
+              value: '${_num(target)} kg',
+            ),
+          ],
+          if (p.activityLevel != null) ...[
+            const SizedBox(height: 8),
+            _BodyLine(
+              icon: Icons.directions_run_rounded,
+              label: 'Mức vận động',
+              value: p.activityLevel!.label,
+            ),
+          ],
+        ],
+      );
+    }
+    return Semantics(
+      button: true,
+      label: 'Chỉnh sửa chỉ số cơ thể',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => context.push(AppRoutes.profileEdit),
+        child: NeuCard(
+          radius: NeuRadius.listItem,
+          depth: 5,
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class _BodyLine extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const _BodyLine(
+      {required this.icon, required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: AppColors.textSecondary),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(label,
+              style: GoogleFonts.inter(
+                  fontSize: 13, color: AppColors.textSecondary)),
+        ),
+        Text(value,
+            style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary)),
+      ],
     );
   }
 }
@@ -343,8 +479,10 @@ class _StatItem extends StatelessWidget {
         children: [
           Text(
             value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: GoogleFonts.inter(
-              fontSize: 22,
+              fontSize: 20,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),
@@ -352,6 +490,9 @@ class _StatItem extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
             style:
                 GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary),
           ),

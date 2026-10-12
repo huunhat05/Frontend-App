@@ -1,110 +1,128 @@
 # Snaf Frontend — Kiến trúc
 
-Tài liệu này mô tả kiến trúc code base để dev team nắm nhanh trước khi phát triển tiếp.
+Tài liệu này mô tả kiến trúc code để nắm nhanh trước khi phát triển tiếp.
 
 ---
 
-## 1. Bối cảnh & mục tiêu
+## 1. Bối cảnh
 
-- **Sản phẩm:** Snaf — nền tảng cộng đồng cho sinh viên khởi nghiệp.
-- **Phạm vi repo:** chỉ frontend, **target web** (Flutter Web).
-- **Trạng thái:** UI hoàn chỉnh cho các luồng chính; **backend đang được mock** ở tầng
-  provider. Mục tiêu kế tiếp của dev team là thay phần mock bằng API thật.
+- **Sản phẩm:** Snaf — theo dõi dinh dưỡng bằng ảnh chụp món ăn, có AI phân tích, gợi ý
+  món và AI Coach.
+- **Phạm vi repo:** frontend Flutter, chạy trên **Android** và **web** (webapp trên điện
+  thoại và bản PC). Chưa có target iOS.
+- **Backend:** repo `Backend-App` (Spring Boot). Mọi dữ liệu đi qua REST API; app còn có
+  **chế độ demo** thay toàn bộ lớp dữ liệu bằng bản giả trong bộ nhớ.
 
 ## 2. Stack công nghệ
 
-| Lớp                | Lựa chọn                          |
-| ------------------ | --------------------------------- |
-| UI                 | Flutter, Material 3, font Inter   |
-| Điều hướng         | `go_router` ^14.2                 |
-| State management   | `flutter_riverpod` ^2.5           |
-| Lưu trữ cục bộ     | `shared_preferences` ^2.3         |
-| Ảnh / SVG          | `cached_network_image`, `flutter_svg` |
-| Utils              | `intl`                            |
-| Codegen (dev)      | `build_runner`, `riverpod_generator` |
+| Lớp                 | Lựa chọn                                                         |
+| ------------------- | ---------------------------------------------------------------- |
+| UI                  | Flutter, Material 3, font đóng gói sẵn qua `google_fonts`        |
+| Điều hướng          | `go_router` ^14.2 (`StatefulShellRoute` cho các tab chính)       |
+| State management    | `flutter_riverpod` ^2.5 + `riverpod_annotation` (code-gen)       |
+| Gọi API             | `dio` ^5.7                                                       |
+| Lưu token           | `flutter_secure_storage`                                         |
+| Lưu cục bộ khác     | `shared_preferences` (onboarding, thông báo đã ẩn...)            |
+| Camera / ảnh        | `camera`, `image_picker`, `permission_handler`, `flutter_image_compress` |
+| Đăng nhập Google    | `google_sign_in`, `google_sign_in_web`                           |
+| Khác                | `cached_network_image`, `qr_flutter`, `package_info_plus`, `url_launcher`, `intl` |
+| Codegen (dev)       | `build_runner`, `riverpod_generator`                             |
 
-## 3. Sơ đồ tổng thể
+## 3. Các tầng
 
 ```
-                         main.dart
-                  (ProviderScope → SnafApp)
-                            │
-                  MaterialApp.router(theme, router)
-                            │
-                     routerProvider  ──────────────► AppTheme.light
-                            │                          (theme/)
-        ┌───────────────────┼────────────────────┐
-        │ redirect() lắng nghe authProvider       │
-        ▼                   ▼                      ▼
-   authRoutes        onboardingRoutes        mainShellRoute
-   (/auth/*)          (/onboarding)           (ShellRoute)
-   welcome            onboarding              ┌─────────────────────┐
-   login                                      │  CurvedNavBar       │
-   signup                                     │  Home  Stats        │
-   forgot-password                            │  Camera(FAB)        │
-                                              │  Messages  Profile  │
-                                              └─────────────────────┘
+screens/ + widgets/        Giao diện. Đọc state qua ref.watch, gọi hành động qua notifier.
+        │
+providers/                 Riverpod: state theo màn / theo tính năng.
+        │
+data/repositories/         Interface + bản thật (Dio*) gọi API.
+data/demo/                 Bản giả (Demo*) dùng chung DemoStore — cho chế độ demo.
+        │
+data/api_client.dart       Dio: gắn access token, tự refresh khi gặp 401.
+data/token_storage.dart    Access / refresh token trong secure storage.
 ```
 
-## 4. Điều hướng (Navigation)
+Mỗi tính năng có một `*RepositoryProvider` quyết định dùng bản thật hay bản demo dựa
+trên `demoSessionProvider`. Màn hình và notifier không biết mình đang chạy với dữ liệu
+nào.
 
-Tất cả định tuyến nằm trong `lib/navigation/`.
+## 4. Điều hướng
 
-- **`navigation_types.dart`** — `AppRoutes`: nguồn duy nhất chứa mọi đường dẫn dạng
-  hằng số (vd `/auth/welcome`, `/main/home`). Luôn tham chiếu hằng số này thay vì
-  viết string thủ công.
-- **`app_router.dart`** — `routerProvider` tạo `GoRouter` với một hàm **`redirect`**
-  tập trung:
-  - Nếu **chưa đăng nhập** → ép về `/auth/welcome` (trừ khi đã ở trong `/auth/*`).
-  - Nếu **đã đăng nhập** mà cố vào `/auth/*` hoặc `/onboarding` → đẩy về `/main/home`.
-  - `_RouterNotifier` lắng nghe `authProvider` và gọi `notifyListeners()` để router
-    **tự redirect** ngay khi trạng thái đăng nhập đổi.
-- **`auth_flow.dart` / `onboarding_flow.dart`** — khai báo các `GoRoute` cho từng nhánh.
-- **`main_shell.dart`** — `ShellRoute` bọc 5 tab chính + `MainShell` (Scaffold) chứa
-  **`_CurvedNavBar`**: thanh nav bo cong tự vẽ bằng `CustomPainter`
-  (`_NavBarPainter`), có notch trượt mượt theo tab active và FAB Camera ở giữa.
-  Khi vào tab Camera, nav bar bị ẩn để camera chiếm toàn màn hình.
+Tất cả nằm trong `lib/navigation/`.
 
-## 5. State management (Riverpod)
+- **`navigation_types.dart`** — `AppRoutes`: nguồn duy nhất của mọi đường dẫn. Luôn dùng
+  hằng số này, không viết string tay.
+- **`app_router.dart`** — `routerProvider` tạo `GoRouter` với một hàm `redirect` tập
+  trung. `_RouterNotifier` lắng nghe các provider liên quan nên router tự chạy lại
+  `redirect` khi trạng thái đổi. Thứ tự ưu tiên:
+  1. **Bảo trì** (trạng thái app từ `GET /app/status`): chặn mọi route, hoặc chỉ cho vào
+     `/auth/*` nếu `allowLogin`.
+  2. **Chưa đăng nhập** → `/auth/welcome`.
+  3. **Chưa xem onboarding** → `/onboarding`.
+  4. **Hồ sơ sức khỏe chưa hoàn thiện** (`GET /profile` trả `completed == false`) →
+     `/profile/setup`.
+  5. Còn lại → khu vực chính.
+- **`auth_flow.dart`, `onboarding_flow.dart`, `profile_flow.dart`, `pro_flow.dart`** —
+  khai báo route của từng nhánh.
+- **`main_shell.dart`** — `StatefulShellRoute.indexedStack` giữ trạng thái từng tab:
+  Home, Thống kê, Camera, AI Coach, Hồ sơ. Màn hẹp dùng thanh nav cong ở đáy
+  (`CurvedNavBar`, nút chụp ở giữa); màn rộng dùng thanh bên (`SideNavBar`).
+- **`page_transitions.dart`** — hiệu ứng chuyển màn dùng chung.
 
-Đặt trong `lib/providers/`. Pattern hiện tại: `ChangeNotifier` + `ChangeNotifierProvider`.
+Hộp thoại **cập nhật** và **thông báo** được mở từ `main.dart` qua `rootNavigatorKey`:
+cập nhật hiện cả khi chưa đăng nhập; thông báo chỉ hiện sau khi đăng nhập và người dùng
+có thể chọn không hiện lại.
 
-- **`auth_provider.dart`** — `AuthNotifier`:
-  - `isAuthenticated`, `isLoading`.
-  - `login()` / `logout()` ghi/xoá cờ `isAuthenticated` trong `shared_preferences`.
-  - **Đây là điểm mock cần thay** bằng gọi API thật + lưu token.
-- **`onboarding_provider.dart`** — `OnboardingNotifier`: cờ `hasCompletedOnboarding`.
+## 5. State management
 
-> Lưu ý cho dev: project đã khai báo `riverpod_generator` + `riverpod_annotation`
-> trong dev dependencies. Nếu mở rộng, có thể cân nhắc chuyển sang provider dạng
-> code-gen (`@riverpod`) cho các service/API mới, và chạy `dart run build_runner build`.
+Đặt trong `lib/providers/`.
 
-## 6. Theme & Design system
+- Provider khai báo bằng `@riverpod` có file `*.g.dart` đi kèm (auth, onboarding,
+  profile, nutrition, coach, app status). Sửa các provider này xong phải chạy
+  `dart run build_runner build --delete-conflicting-outputs`. Không sửa tay `*.g.dart`.
+- Một số provider viết tay (`home_provider.dart`, `subscription_provider.dart`,
+  `demo_provider.dart`, và `nutritionMonthProvider`).
+- Dữ liệu phụ thuộc nhau được làm mới bằng `ref.invalidate`: ví dụ thêm / sửa món hoặc
+  ghi cân nặng sẽ làm mới cả `homeSummaryProvider` để điểm và nhiệm vụ ở Home cập nhật.
+- Quyền theo gói (lượt AI còn lại, số ngày lịch sử xem được) nằm ở
+  `entitlementsProvider`.
 
-`lib/theme/`:
+## 6. Giao diện
 
-- **`app_colors.dart`** — `AppColors`: màu thương hiệu (`primary 0xFF4F46E5`,
-  `secondary 0xFF7C3AED`), gradient, màu semantic (success/error/warning) và neutral.
-- **`app_theme.dart`** — `AppTheme.light`: `ThemeData` Material 3, seed từ
-  `AppColors.primary`, font Inter, và style sẵn cho input / button / card / nav bar.
+- **`lib/theme/neu_tokens.dart`** — bảng màu (`NeuTones`), bán kính, độ nổi và cách tính
+  bóng. Đổi màu nút hoặc thẻ thì đổi ở đây, không hardcode trong màn hình.
+- **`lib/widgets/neu/`** — bộ widget dùng chung: `NeuButton`, `NeuCard`, `NeuChip`,
+  `NeuIconButton`, `NeuSegmented`, `NeuTextField`, `NeuFieldError`.
+- **Nguyên tắc nổi / phẳng:** chỉ phần cần bấm hoặc quan trọng nhất mới nổi kiểu
+  neumorphism (nút, ô nhập, thanh nav, chip đang chọn, và tối đa một hai thẻ chính mỗi
+  trang qua `NeuCard(raised: true)`). Thẻ thông tin mặc định **phẳng** (nền + viền mảnh)
+  để trang không chói.
+- **Responsive:** `lib/utils/responsive.dart` — mobile `< 600`, tablet `600–1023`,
+  desktop `>= 1024`. Giao diện mobile là gốc; tablet / desktop chỉ bổ sung bố cục
+  (thường là hai cột).
+- **`app_colors.dart` / `app_theme.dart`** — màu thương hiệu và `ThemeData` Material 3.
 
-`lib/widgets/` chứa widget tái sử dụng (`app_button.dart`, `app_text_field.dart`) — ưu
-tiên dùng lại thay vì tạo widget mới trùng chức năng.
+## 7. Chế độ demo
 
-## 7. Luồng dữ liệu (Data flow)
+- Bật bằng `kDemoLoginEnabled` (`SNAF_DEMO_LOGIN`; mặc định bật ở debug, tắt ở release).
+- Đăng nhập tài khoản demo → `demoSessionProvider` = `true` → mọi repository provider
+  trả bản `Demo*`, tất cả dùng chung một `DemoStore` trong bộ nhớ.
+- Các quy tắc tính toán phía backend (điểm bữa ăn, điểm và nhiệm vụ ở Home, gợi ý món)
+  được **viết lại bằng Dart** trong `lib/data/demo/`. Khi đổi quy tắc ở backend cần cập
+  nhật cả bản demo, nếu không số liệu demo sẽ lệch với bản thật.
 
-1. App khởi động → `AuthNotifier._init()` đọc `shared_preferences` (giai đoạn
-   `isLoading = true`, router không redirect).
-2. Khi đọc xong → `notifyListeners()` → router chạy `redirect` → đưa user vào đúng khu vực.
-3. User thao tác login/logout → notifier cập nhật prefs + `notifyListeners()` → router
-   tự điều hướng lại.
+## 8. Test
 
-## 8. Điểm cần lưu ý / Hướng mở rộng
+`test/` có unit test và widget test (model, điểm bữa ăn, luồng thanh toán, màn Pro, bố
+cục responsive, màn Thống kê...). Chạy bằng `flutter test`.
 
-- **Tích hợp API:** thêm package HTTP (vd `dio`/`http`), tạo lớp `services/` +
-  `models/`, và thay phần mock trong `auth_provider.dart`.
-- **Quản lý token:** hiện chỉ lưu cờ boolean; khi có backend cần lưu access/refresh
-  token an toàn.
-- **Đa nền tảng:** repo mới chỉ có target `web`. Nếu cần mobile, chạy
-  `flutter create --platforms=android,ios .` để sinh thêm thư mục nền tảng.
-- **Testing:** mới có 1 widget test mẫu — nên bổ sung test cho provider & navigation.
+Chưa có test cho: trang Home, chế độ Tháng, camera, hộp thoại thông báo.
+
+## 9. Lưu ý khi phát triển
+
+- Thêm API mới: model trong `data/models/`, interface + bản `Dio*` trong
+  `data/repositories/`, bản `Demo*` trong `data/demo/`, rồi provider.
+- Ảnh món ăn dùng URL ký tạm (query đổi mỗi lần tải) — khi hiển thị bằng
+  `CachedNetworkImage` phải đặt `cacheKey` bỏ phần query, nếu không ảnh sẽ tải lại liên tục.
+- Trên web, bóng neumorphism được vẽ sẵn thành ảnh và cache (`neu_surface.dart`) để cuộn
+  không giật.

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../data/models/api_response.dart';
 import '../../data/models/coach_message.dart';
+import '../../providers/home_provider.dart';
 import '../../providers/coach_provider.dart';
 import '../../providers/subscription_provider.dart';
 import '../../widgets/pro/paywall_sheet.dart';
@@ -134,9 +135,22 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     AppToast.error(context, message);
   }
 
+  /// Điền sẵn câu hỏi do thẻ nhận xét ở Home gửi sang (không tự gửi — để
+  /// người dùng xem/sửa rồi bấm gửi, vì mỗi tin nhắn tốn 1 lượt Coach).
+  void _applyDraft(String? draft) {
+    if (draft == null || draft.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _inputCtrl.text = draft;
+      _inputCtrl.selection = TextSelection.collapsed(offset: draft.length);
+      ref.read(coachDraftProvider.notifier).state = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final asyncState = ref.watch(coachChatNotifierProvider);
+    _applyDraft(ref.watch(coachDraftProvider));
 
     return Scaffold(
       appBar: AppBar(

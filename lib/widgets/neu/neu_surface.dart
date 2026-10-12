@@ -22,6 +22,11 @@ class NeuSurfacePainter extends CustomPainter {
   final bool inset;
   final bool elevated;
 
+  /// Khối PHẲNG: chỉ màu nền + viền mảnh cùng sắc, không bóng. Dùng cho phần
+  /// thông tin để trang không chói vì quá nhiều quầng sáng; [inset] vẫn thắng
+  /// (chip phẳng khi nhấn vẫn lõm xuống).
+  final bool flat;
+
   NeuSurfacePainter({
     required this.style,
     required this.radius,
@@ -29,6 +34,7 @@ class NeuSurfacePainter extends CustomPainter {
     this.press,
     this.inset = false,
     this.elevated = true,
+    this.flat = false,
   }) : super(repaint: press);
 
   static double _sigma(double blur) => Shadow.convertRadiusToSigma(blur);
@@ -61,6 +67,10 @@ class NeuSurfacePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final t = inset ? 1.0 : (press?.value ?? 0.0).clamp(0.0, 1.0);
+    if (flat && t == 0) {
+      _paintFlat(canvas, size);
+      return;
+    }
     // Web không có raster cache: mỗi khung hình khi cuộn đều vẽ lại toàn bộ
     // bóng blur (2 MaskFilter/khối) → giật. Khối đứng yên (không đang nhấn)
     // được vẽ sẵn thành ảnh 1 lần rồi chỉ drawImage — rẻ hơn nhiều.
@@ -121,6 +131,20 @@ class NeuSurfacePainter extends CustomPainter {
     return image;
   }
 
+  void _paintFlat(Canvas canvas, Size size) {
+    final r = radius.clamp(0.0, size.shortestSide / 2);
+    final rrect =
+        RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(r));
+    canvas.drawRRect(rrect, Paint()..color = style.base);
+    canvas.drawRRect(
+      rrect.deflate(.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = Color.lerp(style.base, style.dark, .38)!,
+    );
+  }
+
   void _paintSurface(Canvas canvas, Size size, double t) {
     final rect = Offset.zero & size;
     final r = radius.clamp(0.0, size.shortestSide / 2);
@@ -163,7 +187,8 @@ class NeuSurfacePainter extends CustomPainter {
       old.depth != depth ||
       old.press != press ||
       old.inset != inset ||
-      old.elevated != elevated;
+      old.elevated != elevated ||
+      old.flat != flat;
 }
 
 /// Key ảnh cache: mọi thứ ảnh hưởng tới hình vẽ của khối.
@@ -236,6 +261,7 @@ class NeuSurface extends StatefulWidget {
   final Animation<double>? press;
   final bool inset;
   final bool elevated;
+  final bool flat;
   final double? width;
   final double? height;
 
@@ -249,6 +275,7 @@ class NeuSurface extends StatefulWidget {
     this.press,
     this.inset = false,
     this.elevated = true,
+    this.flat = false,
     this.width,
     this.height,
   });
@@ -282,6 +309,7 @@ class _NeuSurfaceState extends State<NeuSurface> {
           press: widget.press,
           inset: widget.inset,
           elevated: widget.elevated,
+          flat: widget.flat,
         ),
         child: SizedBox(
           width: widget.width,

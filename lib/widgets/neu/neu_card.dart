@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import '../../theme/neu_tokens.dart';
 import 'neu_surface.dart';
 
-/// Card neumorphism: khối phẳng cùng màu nền, raised nhờ 2 bóng đối xứng.
+/// Card. Mặc định PHẲNG (nền + viền mảnh) — phần lớn card chỉ chứa thông tin,
+/// nếu cái nào cũng nổi bóng 2 chiều thì cả trang chói và không còn điểm nhấn.
+/// Truyền [raised] cho card QUAN TRỌNG NHẤT của trang (tối đa 1–2 cái) hoặc
+/// card nổi trên lớp phủ (dialog).
 class NeuCard extends StatelessWidget {
   final Widget child;
   final NeuTone tone;
@@ -11,6 +14,7 @@ class NeuCard extends StatelessWidget {
   final double depth;
   final EdgeInsetsGeometry padding;
   final double? width;
+  final bool raised;
 
   const NeuCard({
     super.key,
@@ -20,6 +24,7 @@ class NeuCard extends StatelessWidget {
     this.depth = NeuDepth.l,
     this.padding = const EdgeInsets.all(20),
     this.width,
+    this.raised = false,
   });
 
   /// List item (Messages/Profile): r24 d5 padding (16,14).
@@ -29,6 +34,7 @@ class NeuCard extends StatelessWidget {
     this.tone = NeuTones.mainWhite,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     this.width,
+    this.raised = false,
   })  : radius = NeuRadius.listItem,
         depth = 5;
 
@@ -39,6 +45,7 @@ class NeuCard extends StatelessWidget {
       radius: radius,
       depth: depth,
       width: width,
+      flat: !raised,
       child: Padding(padding: padding, child: child),
     );
   }

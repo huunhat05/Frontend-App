@@ -31,6 +31,7 @@ class _FreePlan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return NeuCard(
+      raised: true,
       radius: NeuRadius.listItem,
       depth: 5,
       padding: const EdgeInsets.all(18),
@@ -40,18 +41,29 @@ class _FreePlan extends StatelessWidget {
           Row(
             children: [
               Text('Gói Free',
-                  style: GoogleFonts.baloo2(fontSize: 18, fontWeight: FontWeight.w700, color: ProColors.ink)),
+                  style: GoogleFonts.baloo2(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: ProColors.ink)),
               const SizedBox(width: 8),
               Text('· lượt AI hôm nay',
-                  style: GoogleFonts.inter(fontSize: 12.5, color: ProColors.muted)),
+                  style: GoogleFonts.inter(
+                      fontSize: 12.5, color: ProColors.muted)),
             ],
           ),
           const SizedBox(height: 14),
-          QuotaMeter(icon: Icons.photo_camera_rounded, label: 'Chụp ảnh AI', quota: e.photoAnalysis),
+          QuotaMeter(
+              icon: Icons.photo_camera_rounded,
+              label: 'Chụp ảnh AI',
+              quota: e.photoAnalysis),
           const SizedBox(height: 12),
-          QuotaMeter(icon: Icons.restaurant_menu_rounded, label: 'Gợi ý món', quota: e.suggestion),
+          QuotaMeter(
+              icon: Icons.restaurant_menu_rounded,
+              label: 'Gợi ý món',
+              quota: e.suggestion),
           const SizedBox(height: 12),
-          QuotaMeter(icon: Icons.forum_rounded, label: 'AI Coach', quota: e.coach),
+          QuotaMeter(
+              icon: Icons.forum_rounded, label: 'AI Coach', quota: e.coach),
           const SizedBox(height: 16),
           const _UpgradeButton(label: 'Nâng cấp Snaf Pro'),
         ],
@@ -72,7 +84,10 @@ class _UpgradeButton extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: ProColors.gradient,
           borderRadius: BorderRadius.circular(26),
-          boxShadow: const [BoxShadow(color: Color(0x33A855F7), blurRadius: 14, offset: Offset(0, 6))],
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x33A855F7), blurRadius: 14, offset: Offset(0, 6))
+          ],
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -84,12 +99,16 @@ class _UpgradeButton extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 18),
+                  const Icon(Icons.auto_awesome_rounded,
+                      color: Colors.white, size: 18),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(label,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.baloo2(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
+                        style: GoogleFonts.baloo2(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white)),
                   ),
                 ],
               ),
@@ -107,14 +126,19 @@ class _ProPlan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final until = e.expiresAt != null ? DateFormat('dd/MM/yyyy').format(e.expiresAt!) : '—';
-    final daysLeft = e.expiresAt == null ? null : e.expiresAt!.difference(DateTime.now()).inDays + 1;
+    final until = e.expiresAt != null
+        ? DateFormat('dd/MM/yyyy').format(e.expiresAt!)
+        : '—';
+    final daysLeft = e.expiresAt == null
+        ? null
+        : e.expiresAt!.difference(DateTime.now()).inDays + 1;
     final expiringSoon = daysLeft != null && daysLeft <= 7;
     return Material(
       color: Colors.transparent,
       child: Ink(
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFFF3ECFF), Color(0xFFFFF4E6)]),
+          gradient: const LinearGradient(
+              colors: [Color(0xFFF3ECFF), Color(0xFFFFF4E6)]),
           borderRadius: BorderRadius.circular(NeuRadius.listItem),
           border: Border.all(color: const Color(0xFFE4D6FA)),
         ),
@@ -125,7 +149,8 @@ class _ProPlan extends StatelessWidget {
             padding: const EdgeInsets.all(18),
             child: Row(
               children: [
-                const ProIconTile(icon: Icons.workspace_premium_rounded, size: 46),
+                const ProIconTile(
+                    icon: Icons.workspace_premium_rounded, size: 46),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -135,23 +160,34 @@ class _ProPlan extends StatelessWidget {
                         children: [
                           Text('Snaf Pro',
                               style: GoogleFonts.baloo2(
-                                  fontSize: 18, fontWeight: FontWeight.w700, color: ProColors.ink)),
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  color: ProColors.ink)),
                         ],
                       ),
                       Text(
-                        expiringSoon ? 'Còn $daysLeft ngày · hết hạn $until' : 'Hiệu lực đến $until',
+                        expiringSoon
+                            ? 'Còn $daysLeft ngày · hết hạn $until'
+                            : 'Hiệu lực đến $until',
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
-                          color: expiringSoon ? const Color(0xFFB45309) : ProColors.muted,
-                          fontWeight: expiringSoon ? FontWeight.w600 : FontWeight.w400,
+                          color: expiringSoon
+                              ? const Color(0xFFB45309)
+                              : ProColors.muted,
+                          fontWeight:
+                              expiringSoon ? FontWeight.w600 : FontWeight.w400,
                         ),
                       ),
                     ],
                   ),
                 ),
                 Text(expiringSoon ? 'Gia hạn' : 'Chi tiết',
-                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: ProColors.violet)),
-                const Icon(Icons.chevron_right_rounded, color: ProColors.violet),
+                    style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: ProColors.violet)),
+                const Icon(Icons.chevron_right_rounded,
+                    color: ProColors.violet),
               ],
             ),
           ),

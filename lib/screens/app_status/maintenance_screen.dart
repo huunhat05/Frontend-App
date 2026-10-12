@@ -99,10 +99,10 @@ class MaintenanceScreen extends ConsumerWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.login_rounded,
                             size: 18,
-                            color: Colors.white,
+                            color: NeuTones.primary.onColor,
                           ),
                           const SizedBox(width: 8),
                           Text('Đăng nhập', style: NeuText.button16Ink),

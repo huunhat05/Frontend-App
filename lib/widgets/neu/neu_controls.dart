@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/neu_tokens.dart';
+import 'neu_field_error.dart';
 import 'neu_surface.dart';
 import 'neu_text_field.dart';
 
@@ -80,8 +81,8 @@ class _NeuIconButtonState extends State<NeuIconButton> {
   }
 }
 
-/// Chip neu: chưa chọn = dayChip (phẳng theo nền), chọn = violet (điểm nhấn
-/// ở chữ/icon, KHÔNG phải nền đặc màu).
+/// Chip: chưa chọn = PHẲNG (nền + viền mảnh), đang chọn = nổi neu màu violet.
+/// Nhờ vậy trong một hàng chip chỉ cái đang chọn có bóng.
 class NeuChip extends StatefulWidget {
   final Widget child;
   final bool selected;
@@ -130,6 +131,7 @@ class _NeuChipState extends State<NeuChip> {
       width: widget.width,
       height: widget.height,
       inset: _down && tappable,
+      flat: !widget.selected,
       child: Padding(
         padding: widget.padding,
         child: Align(alignment: Alignment.center, child: widget.child),
@@ -191,79 +193,74 @@ class NeuSegmented<T> extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        NeuInsetShell(
-          height: height,
-          hasError: hasError,
-          main: main,
-          padding: const EdgeInsets.all(pad),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 150),
-                  opacity: idx < 0 ? 0 : 1,
-                  child: AnimatedAlign(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutBack,
-                    alignment: Alignment(
-                      n <= 1 ? 0 : -1 + 2 * (idx < 0 ? 0 : idx) / (n - 1),
-                      -1,
-                    ),
-                    child: FractionallySizedBox(
-                      widthFactor: 1 / n,
-                      child: NeuSurface(
-                        tone: thumbTone,
-                        radius: inner / 2,
-                        depth: NeuDepth.s,
-                        height: inner,
+        NeuErrorShake(
+          error: errorText,
+          child: NeuInsetShell(
+            height: height,
+            hasError: hasError,
+            main: main,
+            padding: const EdgeInsets.all(pad),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 150),
+                    opacity: idx < 0 ? 0 : 1,
+                    child: AnimatedAlign(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutBack,
+                      alignment: Alignment(
+                        n <= 1 ? 0 : -1 + 2 * (idx < 0 ? 0 : idx) / (n - 1),
+                        -1,
+                      ),
+                      child: FractionallySizedBox(
+                        widthFactor: 1 / n,
+                        child: NeuSurface(
+                          tone: thumbTone,
+                          radius: inner / 2,
+                          depth: NeuDepth.s,
+                          height: inner,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              Row(
-                children: [
-                  for (var i = 0; i < n; i++)
-                    Expanded(
-                      child: Semantics(
-                        button: true,
-                        selected: i == idx,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => onChanged(options[i].$1),
-                          child: SizedBox(
-                            height: inner,
-                            child: Center(
-                              child: AnimatedDefaultTextStyle(
-                                duration: const Duration(milliseconds: 150),
-                                style: i == idx
-                                    ? selectedStyle
-                                    : unselectedStyle,
-                                child: Text(
-                                  options[i].$2,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    for (var i = 0; i < n; i++)
+                      Expanded(
+                        child: Semantics(
+                          button: true,
+                          selected: i == idx,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => onChanged(options[i].$1),
+                            child: SizedBox(
+                              height: inner,
+                              child: Center(
+                                child: AnimatedDefaultTextStyle(
+                                  duration: const Duration(milliseconds: 150),
+                                  style: i == idx
+                                      ? selectedStyle
+                                      : unselectedStyle,
+                                  child: Text(
+                                    options[i].$2,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        if (hasError)
-          Padding(
-            padding: const EdgeInsets.only(left: 22, top: 5),
-            child: Text(
-              errorText!,
-              style: errorStyle ??
-                  const TextStyle(fontSize: 11, color: NeuColors.errorRing),
+                  ],
+                ),
+              ],
             ),
           ),
+        ),
+        NeuFieldError(message: errorText, style: errorStyle),
       ],
     );
   }

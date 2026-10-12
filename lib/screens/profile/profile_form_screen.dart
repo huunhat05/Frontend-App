@@ -457,14 +457,7 @@ class _ChoiceChips<T> extends StatelessWidget {
             );
           }).toList(),
         ),
-        if (errorText != null)
-          Padding(
-            padding: const EdgeInsets.only(left: 4, top: 6),
-            child: Text(
-              errorText!,
-              style: const TextStyle(fontSize: 11, color: NeuColors.errorRing),
-            ),
-          ),
+        NeuFieldError(message: errorText, tailX: 16),
       ],
     );
   }

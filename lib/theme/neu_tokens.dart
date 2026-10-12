@@ -28,14 +28,20 @@ abstract final class NeuTones {
   static const authWhite = NeuTone(base: Color(0xFFEEE6F6));
 
   // ── CTA nổi bật (tím nhạt, KHÔNG phải tím đậm 5826A8 đặc) ──────────────
+  // Đậm hơn nền một bậc rõ (L≈84% so với nền 96%): nhạt hơn nữa thì nút gần
+  // như trắng, cộng bóng sáng neu → chói trên màn điện thoại.
   static const authPurple =
-      NeuTone(base: Color(0xFFE6D9F5), onColor: Color(0xFF5826A8));
+      NeuTone(base: Color(0xFFD3C0EC), onColor: Color(0xFF5826A8));
   static const welcomeCta =
-      NeuTone(base: Color(0xFFE7DAF5), onColor: Color(0xFF5826A8));
+      NeuTone(base: Color(0xFFD3C0EC), onColor: Color(0xFF5826A8));
   static const onboardingCta =
-      NeuTone(base: Color(0xFFE7DAF5), onColor: Color(0xFF5826A8));
+      NeuTone(base: Color(0xFFD3C0EC), onColor: Color(0xFF5826A8));
   static const violetPink =
-      NeuTone(base: Color(0xFFE6D9F5), onColor: Color(0xFF5826A8));
+      NeuTone(base: Color(0xFFD3C0EC), onColor: Color(0xFF5826A8));
+
+  /// Nút phụ ("Gợi ý khác", "Chụp lại"...): xám tím, đậm hơn nền một bậc để
+  /// vẫn đọc ra là nút mà không trắng chói như [mainWhite].
+  static const secondaryButton = NeuTone(base: Color(0xFFE3DDEE));
 
   // ── Pill / chip / card phẳng theo nền ──────────────────────────────────
   static const pastelPill = NeuTone(base: Color(0xFFF4F2F8));
@@ -44,23 +50,23 @@ abstract final class NeuTones {
 
   /// Trạng thái chọn (chip/thumb) — điểm nhấn chỉ ở chữ/icon.
   static const violet =
-      NeuTone(base: Color(0xFFDCCBEF), onColor: Color(0xFF5826A8));
+      NeuTone(base: Color(0xFFC9B3E6), onColor: Color(0xFF5826A8));
   static const mauve =
       NeuTone(base: Color(0xFFEDE7F4), onColor: Color(0xFF5826A8));
 
   static const primary =
-      NeuTone(base: Color(0xFFE3E1FA), onColor: Color(0xFF4F46E5));
+      NeuTone(base: Color(0xFFD0CDF4), onColor: Color(0xFF4F46E5));
   static const primarySoft =
       NeuTone(base: Color(0xFFE7E5FA), onColor: Color(0xFF4F46E5));
 
   static const error =
-      NeuTone(base: Color(0xFFF7DEDE), onColor: Color(0xFFB91C1C));
+      NeuTone(base: Color(0xFFEDBBBB), onColor: Color(0xFFB91C1C));
   static const errorSoft =
       NeuTone(base: Color(0xFFF8E4E4), onColor: Color(0xFFB91C1C));
   static const success =
-      NeuTone(base: Color(0xFFDCF0E7), onColor: Color(0xFF0A8A60));
+      NeuTone(base: Color(0xFFBFE3D2), onColor: Color(0xFF0A8A60));
   static const warning =
-      NeuTone(base: Color(0xFFF7EFDD), onColor: Color(0xFF92650A));
+      NeuTone(base: Color(0xFFEEDDB2), onColor: Color(0xFF92650A));
   static const warningSoft =
       NeuTone(base: Color(0xFFF7EFDD), onColor: Color(0xFF92650A));
 

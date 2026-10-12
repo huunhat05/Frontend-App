@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'data/models/app_status.dart';
 import 'navigation/app_router.dart';
 import 'providers/app_status_provider.dart';
+import 'providers/auth_provider.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_status/announcement_dialog.dart';
 import 'widgets/app_status/update_dialog.dart';
@@ -97,6 +98,9 @@ class _SnafAppState extends ConsumerState<SnafApp> with WidgetsBindingObserver {
   bool _updateDialogVisible = false;
   bool _announcementDialogVisible = false;
 
+  // Id thông báo đã hiện trong phiên đăng nhập này (reset khi đăng xuất).
+  String? _announcementSeenThisSession;
+
   @override
   void initState() {
     super.initState();
@@ -122,10 +126,14 @@ class _SnafAppState extends ConsumerState<SnafApp> with WidgetsBindingObserver {
 
   // ── Dialog presentation ───────────────────────────────────────────────────────
 
-  /// Called whenever [appStatusNotifierProvider] emits a new [AppStatus].
-  /// Shows the appropriate dialog(s) via [rootNavigatorKey], which guarantees
-  /// a valid BuildContext even when called from a lifecycle callback.
-  void _handleAppStatus(AppStatus status) {
+  /// Called whenever [appStatusNotifierProvider] emits a new [AppStatus] or the
+  /// auth state changes.  Shows the appropriate dialog(s) via
+  /// [rootNavigatorKey], which guarantees a valid BuildContext even when
+  /// called from a lifecycle callback.
+  void _evaluateDialogs() {
+    final status = ref.read(appStatusNotifierProvider).valueOrNull;
+    if (status == null) return;
+
     // Do not show dialogs while maintenance is active — the blocker screen
     // occupies the full UI and dialogs stacking on top would be confusing.
     if (status.maintenance.active) return;
@@ -145,41 +153,52 @@ class _SnafAppState extends ConsumerState<SnafApp> with WidgetsBindingObserver {
       ).whenComplete(() => _updateDialogVisible = false);
       return;
     }
+    if (_updateDialogVisible) return;
 
-    // Announcement — once per day per id, dedup handled here before showing.
+    // Announcement — chỉ hiện sau khi đã đăng nhập.
+    final isAuth = ref.read(authNotifierProvider).valueOrNull ?? false;
     final announcement = status.announcement;
-    if (announcement.hasAnnouncement &&
+    if (isAuth &&
+        announcement.hasAnnouncement &&
         announcement.id != null &&
         !_announcementDialogVisible) {
-      _maybeShowAnnouncement(context, announcement);
+      _maybeShowAnnouncement(announcement);
     }
   }
 
-  Future<void> _maybeShowAnnouncement(
-    BuildContext context,
-    Announcement announcement,
-  ) async {
-    final prefs = await SharedPreferences.getInstance();
-    final key = 'announcement_shown_${announcement.id}';
-    final now = DateTime.now();
-    final todayStr =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-
-    // Already shown today for this id — skip.
-    if (prefs.getString(key) == todayStr) return;
-
-    // Mark as shown BEFORE displaying so rapid resumes (e.g. user switches
-    // away and back) cannot race and show two dialogs with the same id.
-    await prefs.setString(key, todayStr);
-
-    if (!context.mounted) return;
-
+  /// Hiện thông báo mỗi lần mở app / đăng nhập (một lần cho mỗi phiên đăng
+  /// nhập, không lặp lại mỗi lần quay lại app) cho tới khi người dùng chọn
+  /// "Không hiển thị lại".  Lựa chọn đó lưu theo id nên thông báo mới (id
+  /// khác) vẫn hiện.
+  Future<void> _maybeShowAnnouncement(Announcement announcement) async {
+    final id = announcement.id!;
+    if (_announcementSeenThisSession == id) return;
+    // Đánh dấu TRƯỚC các await để resume/refetch dồn dập không mở 2 dialog.
+    _announcementSeenThisSession = id;
     _announcementDialogVisible = true;
-    await showDialog<void>(
-      context: context,
-      builder: (_) => AnnouncementDialog(announcement: announcement),
-    );
-    _announcementDialogVisible = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final hiddenKey = 'announcement_hidden_$id';
+      if (prefs.getBool(hiddenKey) ?? false) return;
+
+      // Chờ điều hướng sau đăng nhập ổn định: dialog gắn vào trang đang ở trên
+      // cùng, nếu router thay trang ngay sau đó thì dialog bị gỡ theo.
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      final context = rootNavigatorKey.currentContext;
+      final stillAuth = ref.read(authNotifierProvider).valueOrNull ?? false;
+      if (!mounted || context == null || !context.mounted || !stillAuth) {
+        _announcementSeenThisSession = null;
+        return;
+      }
+
+      final dontShowAgain = await showDialog<bool>(
+        context: context,
+        builder: (_) => AnnouncementDialog(announcement: announcement),
+      );
+      if (dontShowAgain ?? false) await prefs.setBool(hiddenKey, true);
+    } finally {
+      _announcementDialogVisible = false;
+    }
   }
 
   // ── Build ─────────────────────────────────────────────────────────────────────
@@ -192,8 +211,18 @@ class _SnafAppState extends ConsumerState<SnafApp> with WidgetsBindingObserver {
     // by the router redirect; dialogs (update/announcement) are handled here.
     ref.listen<AsyncValue<AppStatus>>(
       appStatusNotifierProvider,
-      (_, next) => next.whenData(_handleAppStatus),
+      (_, next) => next.whenData((_) => _evaluateDialogs()),
     );
+    // Thông báo chỉ hiện khi đã đăng nhập → xét lại ngay khi đăng nhập xong;
+    // đăng xuất thì lần đăng nhập sau hiện lại.
+    ref.listen<AsyncValue<bool>>(authNotifierProvider, (_, next) {
+      final isAuth = next.valueOrNull;
+      if (isAuth == true) {
+        _evaluateDialogs();
+      } else if (isAuth == false) {
+        _announcementSeenThisSession = null;
+      }
+    });
 
     return MaterialApp.router(
       title: 'Snaf',

@@ -1,18 +1,41 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../data/models/post.dart';
+
+import '../../data/models/api_response.dart';
+import '../../data/models/home_summary.dart';
+import '../../data/models/meal_entry.dart';
+import '../../navigation/navigation_types.dart';
+import '../../providers/home_provider.dart';
+import '../../providers/profile_provider.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/neu/neu.dart';
+import '../../widgets/nutrition/suggestions_sheet.dart';
 
-// ─── Cached text styles ───────────────────────────────────────────────────────
-// Hoisted to static fields so GoogleFonts is resolved once per process, not
-// on every rebuild.  The _PostCard is a StatefulWidget that calls setState
-// on like-tap; without hoisting, every like toggle triggers a GoogleFonts
-// lookup for every Text widget in the card.
+// ─── Trang chủ ────────────────────────────────────────────────────────────────
+// "Hôm nay làm gì & giữ động lực" — khác tab Thống kê (xem số liệu chi tiết):
+//   1. Dòng tóm tắt calo hôm nay (bấm → Thống kê)
+//   2. Bữa tiếp theo + chụp món / xem gợi ý
+//   3. Nhiệm vụ hằng ngày & điểm, chuỗi ngày
+//   4. Nhận xét từ AI Coach
+//   5. Thành tích (huy hiệu)
+// Dữ liệu: homeSummaryProvider (GET /home).
 
+const _kInk = Color(0xFF1F2937);
+const _kMuted = Color(0xFF6B7280);
+const _kFaint = Color(0xFF9CA3AF);
+const _kViolet = Color(0xFF7C3AED);
+const _kGreen = Color(0xFF10B981);
+
+const _kPurpleGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [Color(0xFFA78BFA), Color(0xFF818CF8)],
+);
+
+// Cached text styles — GoogleFonts chỉ resolve một lần cho cả process.
 class _HS {
-  // App bar / logo
   static final appBarTitle = GoogleFonts.balooBhai2(
     fontSize: 32,
     fontWeight: FontWeight.w400,
@@ -20,163 +43,156 @@ class _HS {
     height: 1,
     letterSpacing: -0.5,
   );
-  static final pillPoints = GoogleFonts.balooBhai2(
+  static final pill = GoogleFonts.balooBhai2(
     fontSize: 12,
     color: Colors.black87,
     height: 1,
-    fontWeight: FontWeight.w500,
-  );
-  // Post card — rebuilt on each like toggle
-  static final postUser = GoogleFonts.baloo2(
-    fontSize: 15,
     fontWeight: FontWeight.w600,
-    color: Colors.black,
-    height: 1.1,
   );
-  static final postDate = GoogleFonts.baloo2(
-    fontSize: 10,
-    color: Colors.black54,
+  static final greeting = GoogleFonts.baloo2(
+    fontSize: 22,
+    fontWeight: FontWeight.w700,
+    color: _kInk,
+    height: 1.15,
+  );
+  static final greetingSub = GoogleFonts.inter(
+    fontSize: 13,
+    fontWeight: FontWeight.w500,
+    color: _kMuted,
+  );
+  static final cardTitle = GoogleFonts.baloo2(
+    fontSize: 16,
+    fontWeight: FontWeight.w700,
+    color: _kInk,
     height: 1.2,
   );
-  static final postCaptionBody = GoogleFonts.baloo2(
-    fontSize: 11,
-    color: Colors.black87,
-    height: 1.45,
-    fontWeight: FontWeight.w400,
-  );
-  static final postCaptionHash = GoogleFonts.baloo2(
-    fontSize: 11,
-    color: const Color(0xFF626FFA),
-    fontWeight: FontWeight.w500,
-  );
-  static final postActionCount = GoogleFonts.baloo2(
+  static final label = GoogleFonts.inter(
     fontSize: 12,
-    color: Colors.black54,
-    height: 1,
-  );
-  static final howToCook = GoogleFonts.baloo2(
-    fontSize: 10,
-    color: Colors.black87,
-    fontWeight: FontWeight.w500,
-    height: 1,
-  );
-  // Nutrition overlay — const widget, but styles used in build
-  static final nutrientNormal = GoogleFonts.baloo2(
-    fontSize: 9.5,
-    color: Colors.white,
-    fontWeight: FontWeight.w500,
-    height: 1,
-  );
-  static final nutrientHeader = GoogleFonts.baloo2(
-    fontSize: 11,
-    color: Colors.black87,
     fontWeight: FontWeight.w600,
-    height: 1,
+    color: _kMuted,
+  );
+  static final body = GoogleFonts.inter(
+    fontSize: 13,
+    fontWeight: FontWeight.w500,
+    color: _kMuted,
+    height: 1.4,
+  );
+  static final bigNumber = GoogleFonts.baloo2(
+    fontSize: 26,
+    fontWeight: FontWeight.w700,
+    color: _kInk,
+    height: 1.05,
+  );
+  static final small = GoogleFonts.inter(
+    fontSize: 11.5,
+    fontWeight: FontWeight.w500,
+    color: _kFaint,
+  );
+  static final link = GoogleFonts.inter(
+    fontSize: 12.5,
+    fontWeight: FontWeight.w700,
+    color: _kViolet,
+  );
+  static final onGradientTitle = GoogleFonts.baloo2(
+    fontSize: 20,
+    fontWeight: FontWeight.w700,
+    color: Colors.white,
+    height: 1.15,
+  );
+  static final onGradient = GoogleFonts.inter(
+    fontSize: 13,
+    fontWeight: FontWeight.w500,
+    color: Colors.white,
+    height: 1.4,
+  );
+  static final onGradientLabel = GoogleFonts.inter(
+    fontSize: 11.5,
+    fontWeight: FontWeight.w700,
+    color: Colors.white,
+    letterSpacing: 0.3,
+  );
+  static final actionOnWhite = GoogleFonts.baloo2(
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
+    color: _kViolet,
+  );
+  static final missionTitle = GoogleFonts.inter(
+    fontSize: 13.5,
+    fontWeight: FontWeight.w600,
+    color: _kInk,
+  );
+  static final badgeTitle = GoogleFonts.inter(
+    fontSize: 11.5,
+    fontWeight: FontWeight.w700,
+    color: _kInk,
+    height: 1.2,
   );
 }
 
-// ─── Color constants ──────────────────────────────────────────────────────────
+/// 1280 → "1.280" (dấu chấm ngăn nghìn kiểu Việt Nam).
+String _fmtInt(num v) {
+  final s = v.round().abs().toString();
+  final buf = StringBuffer(v < 0 ? '-' : '');
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
+    buf.write(s[i]);
+  }
+  return buf.toString();
+}
 
-const _storyRingGradient = SweepGradient(
-  startAngle: 0,
-  endAngle: 6.28,
-  colors: [
-    Color(0xFFDEC3EC),
-    Color(0xFF9EAEF8),
-    Color(0xFFCAE7FC),
-    Color(0xFFDBFCFB),
-    Color(0xFFDEC3EC),
-  ],
-  stops: [0.0, 0.25, 0.5, 0.75, 1.0],
-);
+const _kMealLabel = {
+  MealType.breakfast: 'Bữa sáng',
+  MealType.lunch: 'Bữa trưa',
+  MealType.dinner: 'Bữa tối',
+  MealType.snack: 'Bữa phụ',
+};
 
-// ─── Home Screen ─────────────────────────────────────────────────────────────
-
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    // LayoutBuilder (box) thay cho SliverLayoutBuilder: SliverConstraints đổi
-    // theo vị trí cuộn → SliverLayoutBuilder dựng lại cả list MỖI frame khi
-    // cuộn (build + layout lại mọi card) → giật. Box constraints thì không.
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(homeSummaryProvider);
+    // Đang tải lại (sau khi thêm món...) vẫn giữ dữ liệu cũ, không nhấp nháy.
+    final summary = async.valueOrNull;
+
+    final Widget content;
+    if (summary != null) {
+      content = _HomeContent(summary: summary);
+    } else if (async.hasError) {
+      final e = async.error;
+      content = _HomeError(
+        message: e is ApiException
+            ? e.friendlyMessage
+            : 'Không tải được dữ liệu, vui lòng thử lại.',
+        onRetry: () => ref.invalidate(homeSummaryProvider),
+      );
+    } else {
+      content = const Padding(
+        padding: EdgeInsets.only(top: 120),
+        child: Center(
+          child: CircularProgressIndicator(color: Color(0xFFA78BFA)),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: Colors.white,
-      body: LayoutBuilder(
-          builder: (context, box) => CustomScrollView(
-                physics: const BouncingScrollPhysics(),
-                // Pre-build cards up to 900 logical pixels beyond the visible edge.
-                // Each PostCard has a SweepGradient/RadialGradient + BoxShadow that
-                // triggers a heavy rasterization pass the frame the card enters the
-                // viewport. A larger cacheExtent moves that work to frames where the
-                // card is still off-screen, eliminating the "scroll-in spike" that
-                // makes up/down panning feel janky.
-                // 900 lp ≈ ~2 cards on most phones (each card ≈ ~380 lp tall).
-                cacheExtent: 900,
-                slivers: [
-                  const _HomeAppBar(),
-                  const _SliverStoriesRow(),
-                  // Nội dung rộng (web/desktop): feed 2 cột; còn lại giữ list 1 cột.
-                  if (box.maxWidth >= kWideContentWidth)
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                      sliver: SliverToBoxAdapter(child: _TwoColumnFeed()),
-                    )
-                  else
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
-                      sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                          // NeuCard tự chừa 6px lớp đáy → 10 + 6 ≈ gap cũ.
-                          // RepaintBoundary: cô lập raster từng card (gradient + bóng).
-                          (_, i) => Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: RepaintBoundary(
-                              child: _PostCard(post: _mockPosts[i]),
-                            ),
-                          ),
-                          childCount: _mockPosts.length,
-                        ),
-                      ),
-                    ),
-                  // +6 cho độ dày neu của thanh nav.
-                  const SliverPadding(padding: EdgeInsets.only(bottom: 116)),
-                ],
-              )),
-    );
-  }
-}
-
-// ─── Feed 2 cột (màn rộng) ───────────────────────────────────────────────────
-//
-// Card có chiều cao tuỳ caption → chia post xen kẽ vào 2 cột (kiểu masonry)
-// thay vì SliverGrid với mainAxisExtent cố định để tránh overflow.
-
-class _TwoColumnFeed extends StatelessWidget {
-  Widget _column(Iterable<Post> posts) => Column(
-        children: [
-          for (final post in posts)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: RepaintBoundary(child: _PostCard(post: post)),
-            ),
-        ],
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final left = <Post>[];
-    final right = <Post>[];
-    for (var i = 0; i < _mockPosts.length; i++) {
-      (i.isEven ? left : right).add(_mockPosts[i]);
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(child: _column(left)),
-        const SizedBox(width: 20),
-        Expanded(child: _column(right)),
-      ],
+      body: RefreshIndicator(
+        color: _kViolet,
+        onRefresh: () => ref.refresh(homeSummaryProvider.future),
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          slivers: [
+            _HomeAppBar(streak: summary?.streak, points: summary?.points),
+            SliverToBoxAdapter(child: content),
+            // +6 cho độ dày neu của thanh nav.
+            const SliverPadding(padding: EdgeInsets.only(bottom: 116)),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -184,10 +200,14 @@ class _TwoColumnFeed extends StatelessWidget {
 // ─── App Bar ──────────────────────────────────────────────────────────────────
 
 class _HomeAppBar extends StatelessWidget {
-  const _HomeAppBar();
+  final HomeStreak? streak;
+  final HomePoints? points;
+
+  const _HomeAppBar({required this.streak, required this.points});
 
   @override
   Widget build(BuildContext context) {
+    final current = streak?.current ?? 0;
     return SliverAppBar(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
@@ -203,44 +223,27 @@ class _HomeAppBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 18),
         child: Row(
           children: [
-            // Menu button
-            const _MenuButton(),
-            // Logo
-            const Spacer(),
             Text('Snaf', style: _HS.appBarTitle),
             const Spacer(),
-            // Right: fire + points
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _GradientPill(
-                  width: 38,
-                  height: 34,
-                  child: Icon(
-                    Icons.local_fire_department_rounded,
-                    size: 20,
-                    color: Colors.deepOrange.shade500,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                _GradientPill(
-                  width: 92,
-                  height: 34,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.emoji_events_rounded,
-                        size: 15,
-                        color: Color(0xFF7B5EA7),
-                      ),
-                      const SizedBox(width: 4),
-                      Text('0 point', style: _HS.pillPoints),
-                    ],
-                  ),
-                ),
-              ],
+            Semantics(
+              label: 'Chuỗi $current ngày',
+              excludeSemantics: true,
+              child: _Pill(
+                icon: Icons.local_fire_department_rounded,
+                // Chuỗi đang chạy → lửa cam; chưa có chuỗi → xám.
+                iconColor: current > 0 ? Colors.deepOrange.shade500 : _kFaint,
+                text: '$current',
+              ),
+            ),
+            const SizedBox(width: 6),
+            Semantics(
+              label: '${points?.total ?? 0} điểm',
+              excludeSemantics: true,
+              child: _Pill(
+                icon: Icons.emoji_events_rounded,
+                iconColor: const Color(0xFF7B5EA7),
+                text: '${_fmtInt(points?.total ?? 0)} điểm',
+              ),
             ),
           ],
         ),
@@ -249,118 +252,293 @@ class _HomeAppBar extends StatelessWidget {
   }
 }
 
-class _MenuButton extends StatelessWidget {
-  const _MenuButton();
+class _Pill extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String text;
+
+  const _Pill(
+      {required this.icon, required this.iconColor, required this.text});
 
   @override
   Widget build(BuildContext context) {
-    // Neu icon button pastel.
-    return NeuIconButton(
-      icon: Icons.menu_rounded,
-      size: 42,
-      iconSize: 20,
-      iconColor: const Color(0xFF5C3E7E),
+    return NeuChip(
       tone: NeuTones.pastelPill,
-      onPressed: () => HapticFeedback.lightImpact(),
+      height: 34,
+      radius: 17,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: iconColor),
+          const SizedBox(width: 4),
+          Text(text, style: _HS.pill),
+        ],
+      ),
     );
   }
 }
 
-class _GradientPill extends StatelessWidget {
-  final double width;
-  final double height;
-  final Widget child;
+// ─── Nội dung ─────────────────────────────────────────────────────────────────
 
-  const _GradientPill({
-    required this.width,
-    required this.height,
-    required this.child,
+class _HomeContent extends ConsumerWidget {
+  final HomeSummary summary;
+
+  const _HomeContent({required this.summary});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fullName = ref.watch(profileNotifierProvider).valueOrNull?.fullName;
+
+    final greeting = _Greeting(fullName: fullName, streak: summary.streak);
+    final today = _TodayStrip(today: summary.today);
+    final nextMeal = _NextMealCard(today: summary.today);
+    final streakPoints =
+        _StreakPointsRow(streak: summary.streak, points: summary.points);
+    final missions =
+        _MissionsCard(missions: summary.missions, points: summary.points);
+    final insight = summary.insight;
+    final insightCard = insight == null ? null : _InsightCard(insight: insight);
+    final achievements = _Achievements(items: summary.achievements);
+
+    return LayoutBuilder(
+      builder: (context, c) {
+        // Màn rộng (web/desktop): 2 cột, thành tích trải ngang bên dưới.
+        if (c.maxWidth >= kWideContentWidth) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                greeting,
+                const SizedBox(height: 18),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          today,
+                          const SizedBox(height: 16),
+                          nextMeal,
+                          const SizedBox(height: 16),
+                          streakPoints,
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 28),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          missions,
+                          if (insightCard != null) ...[
+                            const SizedBox(height: 16),
+                            insightCard,
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                achievements,
+              ],
+            ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(18, 6, 18, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              greeting,
+              const SizedBox(height: 14),
+              today,
+              const SizedBox(height: 14),
+              nextMeal,
+              const SizedBox(height: 14),
+              streakPoints,
+              const SizedBox(height: 14),
+              missions,
+              if (insightCard != null) ...[
+                const SizedBox(height: 14),
+                insightCard,
+              ],
+              const SizedBox(height: 22),
+              achievements,
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Greeting extends StatelessWidget {
+  final String? fullName;
+  final HomeStreak streak;
+
+  const _Greeting({required this.fullName, required this.streak});
+
+  @override
+  Widget build(BuildContext context) {
+    // Tên gọi của người Việt là từ cuối cùng trong họ tên.
+    final parts = (fullName ?? '').trim().split(RegExp(r'\s+'));
+    final name = parts.last;
+    final hour = DateTime.now().hour;
+    final hello = hour < 11
+        ? 'Chào buổi sáng'
+        : hour < 14
+            ? 'Chào buổi trưa'
+            : hour < 18
+                ? 'Chào buổi chiều'
+                : 'Chào buổi tối';
+    final sub = streak.loggedToday
+        ? 'Hôm nay bạn đã bắt đầu ghi rồi, tiếp tục nhé.'
+        : streak.current > 0
+            ? 'Ghi một bữa hôm nay để giữ chuỗi ${streak.current} ngày.'
+            : 'Ghi bữa đầu tiên để bắt đầu chuỗi ngày của bạn.';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          name.isEmpty ? '$hello!' : '$hello, $name!',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: _HS.greeting,
+        ),
+        const SizedBox(height: 2),
+        Text(sub, style: _HS.greetingSub),
+      ],
+    );
+  }
+}
+
+// ─── 1. Tóm tắt hôm nay ───────────────────────────────────────────────────────
+
+class _TodayStrip extends StatelessWidget {
+  final HomeToday today;
+
+  const _TodayStrip({required this.today});
+
+  @override
+  Widget build(BuildContext context) {
+    final eaten = today.totals.calories;
+    final target = today.targets?.calories;
+    final ratio = (target == null || target <= 0)
+        ? 0.0
+        : (eaten / target).clamp(0.0, 1.0);
+    final String note;
+    if (target == null) {
+      note = 'Hoàn thiện hồ sơ để có mục tiêu calo';
+    } else if (eaten > target) {
+      note = 'Vượt ${_fmtInt(eaten - target)} kcal';
+    } else {
+      note = 'Còn ${_fmtInt(target - eaten)} kcal';
+    }
+
+    return Semantics(
+      button: true,
+      label: 'Hôm nay đã ăn ${_fmtInt(eaten)} kcal. $note. Xem chi tiết',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => context.go(AppRoutes.mainStats),
+        child: NeuCard(
+          raised: true,
+          tone: NeuTones.lavenderCard,
+          padding: const EdgeInsets.fromLTRB(18, 14, 14, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text('Hôm nay', style: _HS.label)),
+                  Text('Chi tiết', style: _HS.link),
+                  const Icon(Icons.chevron_right_rounded,
+                      size: 18, color: _kViolet),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(_fmtInt(eaten), style: _HS.bigNumber),
+                  const SizedBox(width: 5),
+                  Text(
+                    target != null ? '/ ${_fmtInt(target)} kcal' : 'kcal',
+                    style: _HS.body,
+                  ),
+                  Expanded(
+                    child: Text(
+                      note,
+                      textAlign: TextAlign.end,
+                      maxLines: 2,
+                      style: _HS.label.copyWith(
+                        color: target != null && eaten > target
+                            ? const Color(0xFFF43F5E)
+                            : _kMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: _Bar(
+                    ratio: ratio.toDouble(),
+                    height: 10,
+                    gradient: _kPurpleGradient),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Thanh tiến độ bo tròn, có animation khi giá trị đổi.
+class _Bar extends StatelessWidget {
+  final double ratio;
+  final double height;
+  final Gradient? gradient;
+  final Color? color;
+
+  const _Bar({
+    required this.ratio,
+    this.height = 6,
+    this.gradient,
+    this.color,
   });
 
   @override
   Widget build(BuildContext context) {
-    // Neu chip pastel (không bấm được — giữ như bản gốc).
-    return NeuChip(
-      tone: NeuTones.pastelPill,
-      width: width,
-      height: height,
-      radius: height / 2,
-      padding: EdgeInsets.zero,
-      child: child,
-    );
-  }
-}
-
-// ─── Stories Row ─────────────────────────────────────────────────────────────
-
-class _SliverStoriesRow extends StatelessWidget {
-  const _SliverStoriesRow();
-
-  @override
-  Widget build(BuildContext context) {
-    return SliverToBoxAdapter(
-      child: Container(
-        height: 88,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x18000000),
-              blurRadius: 6,
-              offset: Offset(0, 3),
-            ),
-          ],
-        ),
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-          itemCount: 9,
-          separatorBuilder: (_, __) => const SizedBox(width: 14),
-          itemBuilder: (_, i) =>
-              i == 0 ? const _AddStory() : _StoryAvatar(index: i),
-        ),
-      ),
-    );
-  }
-}
-
-class _AddStory extends StatelessWidget {
-  const _AddStory();
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => HapticFeedback.lightImpact(),
-      child: Center(
+    final r = BorderRadius.circular(height);
+    return ClipRRect(
+      borderRadius: r,
+      child: SizedBox(
+        height: height,
         child: Stack(
-          clipBehavior: Clip.none,
+          fit: StackFit.expand,
           children: [
-            // Nút tạo story — neu icon button 60 pastel.
-            NeuIconButton(
-              icon: Icons.person_rounded,
-              size: 60,
-              iconSize: 28,
-              iconColor: const Color(0xFF7B5EA7),
-              tone: NeuTones.pastelPill,
-              onPressed: () => HapticFeedback.lightImpact(),
-            ),
-            // Badge "+" — khối neu mauve, lớp đáy S.
-            Positioned(
-              right: -2,
-              bottom: 2,
-              child: IgnorePointer(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: NeuDepth.s),
-                  child: Container(
-                    width: 22,
-                    height: 22,
-                    decoration: neuDeco(
-                      NeuTones.mauve,
-                      r: 11,
-                      d: NeuDepth.s,
-                      glow: false,
-                    ),
-                    child: const Icon(Icons.add, size: 14, color: Colors.white),
+            const ColoredBox(color: Color(0x1F7C3AED)),
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: ratio.clamp(0.0, 1.0).toDouble()),
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.easeOutCubic,
+              builder: (context, v, _) => FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: v,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: gradient,
+                    color: gradient == null ? color : null,
+                    borderRadius: r,
                   ),
                 ),
               ),
@@ -372,445 +550,299 @@ class _AddStory extends StatelessWidget {
   }
 }
 
-const _storyBgColors = [
-  Color(0xFFEDD3E9),
-  Color(0xFFD3DCF5),
-  Color(0xFFD3EEF5),
-  Color(0xFFEED3D3),
-  Color(0xFFD3F5EE),
-  Color(0xFFF5EED3),
-  Color(0xFFE5D3F5),
-  Color(0xFFD3F5D5),
-];
+// ─── 2. Bữa tiếp theo ─────────────────────────────────────────────────────────
 
-class _StoryAvatar extends StatelessWidget {
-  final int index;
+/// Bữa nên ghi tiếp theo theo giờ hiện tại; null khi đã ghi đủ 3 bữa chính.
+MealType? _nextMeal(Set<MealType> logged, int hour) {
+  const mains = [MealType.breakfast, MealType.lunch, MealType.dinner];
+  // Khung giờ khớp với backend (MealType.inferFromTime).
+  final byTime = hour >= 5 && hour < 10
+      ? MealType.breakfast
+      : hour >= 10 && hour < 14
+          ? MealType.lunch
+          : hour >= 17 && hour < 22
+              ? MealType.dinner
+              : MealType.snack;
+  if (!logged.contains(byTime)) {
+    // Giờ ăn phụ nhưng còn thiếu bữa chính trước đó thì vẫn mời bữa phụ.
+    return byTime;
+  }
+  final from = mains.indexOf(byTime);
+  for (var i = from < 0 ? 0 : from + 1; i < mains.length; i++) {
+    if (!logged.contains(mains[i])) return mains[i];
+  }
+  return mains.every(logged.contains)
+      ? null
+      : mains.firstWhere((m) => !logged.contains(m));
+}
 
-  const _StoryAvatar({required this.index});
+class _NextMealCard extends StatelessWidget {
+  final HomeToday today;
+
+  const _NextMealCard({required this.today});
+
+  static const _gradients = {
+    MealType.breakfast: [Color(0xFF38BDF8), Color(0xFF818CF8)],
+    MealType.lunch: [Color(0xFFFBBF24), Color(0xFFF97316)],
+    MealType.dinner: [Color(0xFFF472B6), Color(0xFFA855F7)],
+    MealType.snack: [Color(0xFF34D399), Color(0xFF14B8A6)],
+  };
+  static const _icons = {
+    MealType.breakfast: Icons.wb_twilight_rounded,
+    MealType.lunch: Icons.wb_sunny_rounded,
+    MealType.dinner: Icons.nightlight_round,
+    MealType.snack: Icons.cookie_rounded,
+  };
 
   @override
   Widget build(BuildContext context) {
-    final bg = _storyBgColors[(index - 1) % _storyBgColors.length];
+    final meal = _nextMeal(today.loggedMealTypes, DateTime.now().hour);
+    final targets = today.targets;
+    final colors = meal == null
+        ? const [Color(0xFF34D399), Color(0xFF10B981)]
+        : _gradients[meal]!;
 
-    return GestureDetector(
-      onTap: () => HapticFeedback.lightImpact(),
-      child: Container(
-        width: 64,
-        height: 64,
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: _storyRingGradient,
+    final String title;
+    final String subtitle;
+    if (meal == null) {
+      title = 'Đã ghi đủ 3 bữa chính';
+      subtitle = 'Tuyệt vời! Còn ăn thêm gì thì ghi vào bữa phụ nhé.';
+    } else {
+      title = _kMealLabel[meal]!;
+      if (targets == null) {
+        subtitle = 'Chụp món để Snaf tính calo và dinh dưỡng giúp bạn.';
+      } else {
+        final kcal = targets.calories - today.totals.calories;
+        final protein = targets.proteinG - today.totals.proteinG;
+        subtitle = kcal <= 0
+            ? 'Bạn đã đủ calo hôm nay, nên chọn món thật nhẹ.'
+            : 'Hôm nay còn ${_fmtInt(kcal)} kcal'
+                '${protein > 0 ? ' và ${_fmtInt(protein)}g protein' : ''}.';
+      }
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(NeuRadius.card),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors,
         ),
-        child: Center(
-          child: Container(
-            width: 54,
-            height: 54,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: bg,
-            ),
-            child:
-                const Icon(Icons.person_rounded, size: 24, color: Colors.white),
+        boxShadow: [
+          BoxShadow(
+            color: colors.last.withValues(alpha: 0.35),
+            offset: const Offset(0, 10),
+            blurRadius: 22,
           ),
-        ),
+        ],
       ),
-    );
-  }
-}
-
-// ─── Post Card ────────────────────────────────────────────────────────────────
-//
-// Mock feed data — replaces the old parallel arrays.
-// Note: the original code had 4 card gradients and 6 image gradients, so
-// cardGradient wrapped with modulo 4 (posts 4 & 5 reuse grads 0 & 1).
-// Those values are baked in explicitly below to preserve identical rendering.
-
-final _mockPosts = <Post>[
-  const Post(
-    caption: 'Mỗi ngày một bước nhỏ, kiên trì sẽ tạo nên kết quả lớn.',
-    hashtag: '#Lunch #Healthy',
-    likes: 142,
-    comments: 23,
-    foodIcon: Icons.ramen_dining_rounded,
-    cardGradient: RadialGradient(
-      center: Alignment(0, -0.45),
-      radius: 1.25,
-      colors: [
-        Color(0xFFE1B4E7),
-        Color(0xFF9EAEF8),
-        Color(0xFFBDD5FC),
-        Color(0xFFDBFCFB),
-      ],
-      stops: [0.0, 0.22, 0.61, 1.0],
-    ),
-    imageGradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFFE8D5F5), Color(0xFFBFC8F8)],
-    ),
-    date: '08:30  •  17/06/2026',
-  ),
-  const Post(
-    caption: 'Bữa trưa lành mạnh cho ngày năng động!',
-    hashtag: '#Dinner #CleanEat',
-    likes: 89,
-    comments: 11,
-    foodIcon: Icons.lunch_dining_rounded,
-    cardGradient: RadialGradient(
-      center: Alignment(0, -0.4),
-      radius: 1.15,
-      colors: [
-        Color(0xFFBDC8FF),
-        Color(0xFFE4E3F6),
-        Color(0xFFEDCAF1),
-        Color(0xFFE7DAF4),
-        Color(0xFFDBFCFB),
-      ],
-      stops: [0.18, 0.40, 0.53, 0.65, 1.0],
-    ),
-    imageGradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFFD5E5F8), Color(0xFFBFE5E8)],
-    ),
-    date: '08:30  •  xx/xx/xxxx',
-  ),
-  const Post(
-    caption: 'Healthy eating starts with a healthy choice.',
-    hashtag: '#Breakfast #Fit',
-    likes: 214,
-    comments: 45,
-    foodIcon: Icons.rice_bowl_rounded,
-    cardGradient: SweepGradient(
-      startAngle: 1.57,
-      endAngle: 7.85,
-      colors: [
-        Color(0xFF9EAEF8),
-        Color(0xFFBDD6FB),
-        Color(0xFFE1B4E7),
-        Color(0xFFDBFCFB),
-        Color(0xFFBDD5FC),
-        Color(0xFF9EAEF8),
-      ],
-      stops: [0.0, 0.31, 0.75, 0.93, 0.96, 1.0],
-    ),
-    imageGradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFFDEF0D8), Color(0xFFD5EEF5)],
-    ),
-    date: '08:30  •  xx/xx/xxxx',
-  ),
-  const Post(
-    caption: 'Món ăn yêu thích hôm nay thật tuyệt vời!',
-    hashtag: '#Salad #FoodLover',
-    likes: 67,
-    comments: 8,
-    foodIcon: Icons.set_meal_rounded,
-    cardGradient: SweepGradient(
-      startAngle: 1.57,
-      endAngle: 7.85,
-      colors: [
-        Color(0xFFDBFCFB),
-        Color(0xFFE1B4E7),
-        Color(0xFFDEDCF2),
-        Color(0xFF9EAEF8),
-        Color(0xFFBCD5FC),
-        Color(0xFFDBFCFB),
-      ],
-      stops: [0.0, 0.13, 0.31, 0.55, 0.71, 0.87],
-    ),
-    imageGradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFFF8E8D5), Color(0xFFF5D5E8)],
-    ),
-    date: '08:30  •  xx/xx/xxxx',
-  ),
-  const Post(
-    caption: 'Clean eating, happy living 🌿',
-    hashtag: '#Smoothie #Detox',
-    likes: 103,
-    comments: 17,
-    foodIcon: Icons.breakfast_dining_rounded,
-    // cardGradient wraps: post[4] reuses _postGradients[0]
-    cardGradient: RadialGradient(
-      center: Alignment(0, -0.45),
-      radius: 1.25,
-      colors: [
-        Color(0xFFE1B4E7),
-        Color(0xFF9EAEF8),
-        Color(0xFFBDD5FC),
-        Color(0xFFDBFCFB),
-      ],
-      stops: [0.0, 0.22, 0.61, 1.0],
-    ),
-    imageGradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFFE8F5D5), Color(0xFFD5F5EE)],
-    ),
-    date: '08:30  •  xx/xx/xxxx',
-  ),
-  const Post(
-    caption: 'Dinh dưỡng cân bằng, cơ thể khoẻ mạnh.',
-    hashtag: '#Protein #Energy',
-    likes: 57,
-    comments: 6,
-    foodIcon: Icons.local_pizza_rounded,
-    // cardGradient wraps: post[5] reuses _postGradients[1]
-    cardGradient: RadialGradient(
-      center: Alignment(0, -0.4),
-      radius: 1.15,
-      colors: [
-        Color(0xFFBDC8FF),
-        Color(0xFFE4E3F6),
-        Color(0xFFEDCAF1),
-        Color(0xFFE7DAF4),
-        Color(0xFFDBFCFB),
-      ],
-      stops: [0.18, 0.40, 0.53, 0.65, 1.0],
-    ),
-    imageGradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFFF5D5EE), Color(0xFFD5D5F8)],
-    ),
-    date: '08:30  •  xx/xx/xxxx',
-  ),
-];
-
-class _PostCard extends StatefulWidget {
-  final Post post;
-
-  const _PostCard({required this.post});
-
-  @override
-  State<_PostCard> createState() => _PostCardState();
-}
-
-class _PostCardState extends State<_PostCard>
-    with SingleTickerProviderStateMixin {
-  bool _liked = false;
-  late final AnimationController _heartCtrl;
-  late final Animation<double> _heartScale;
-
-  @override
-  void initState() {
-    super.initState();
-    _heartCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-    );
-    _heartScale = TweenSequence([
-      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.35), weight: 50),
-      TweenSequenceItem(tween: Tween(begin: 1.35, end: 1.0), weight: 50),
-    ]).animate(CurvedAnimation(parent: _heartCtrl, curve: Curves.easeOut));
-  }
-
-  @override
-  void dispose() {
-    _heartCtrl.dispose();
-    super.dispose();
-  }
-
-  void _toggleLike() {
-    HapticFeedback.lightImpact();
-    setState(() => _liked = !_liked);
-    _heartCtrl.forward(from: 0);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final post = widget.post;
-
-    // Neu card r28: giữ gradient gốc của post; lớp đáy/glow tone pastel
-    // (lệch spec mainWhite → pastelPill: lớp đáy trắng quá nhạt dưới card
-    // nhiều màu). Không clip — nội dung đã có padding trong, không chạm mép.
-    return NeuCard(
-      tone: NeuTones.pastelPill,
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── User header
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF9EAEF8).withValues(alpha: 0.3),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.person_rounded,
-                    size: 20,
-                    color: Color(0xFF7B5EA7),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('User', style: _HS.postUser),
-                      Text(post.date, style: _HS.postDate),
-                    ],
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () => HapticFeedback.lightImpact(),
-                  child: const Icon(
-                    Icons.more_horiz_rounded,
-                    size: 20,
-                    color: Colors.black45,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // ── Food image + nutrition overlay
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: SizedBox(
-                height: 220,
-                child: Stack(
-                  fit: StackFit.expand,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Placeholder image
-                    Container(
-                      decoration: BoxDecoration(gradient: post.imageGradient),
-                      child: Icon(
-                        post.foodIcon,
-                        size: 72,
-                        color: Colors.white.withValues(alpha: 0.55),
-                      ),
+                    Text(
+                      meal == null ? 'HÔM NAY' : 'BỮA TIẾP THEO',
+                      style: _HS.onGradientLabel,
                     ),
-                    // Bottom fade
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.transparent,
-                              Colors.black.withValues(alpha: 0.12),
-                            ],
-                            stops: const [0.5, 1.0],
-                          ),
-                        ),
-                      ),
-                    ),
-                    // Nutrition overlay — bottom-right
-                    const Positioned(
-                      right: 0,
-                      bottom: 0,
-                      child: _NutritionOverlay(),
-                    ),
+                    const SizedBox(height: 4),
+                    Text(title, style: _HS.onGradientTitle),
+                    const SizedBox(height: 4),
+                    Text(subtitle, style: _HS.onGradient),
                   ],
                 ),
               ),
-            ),
-          ),
-
-          const SizedBox(height: 10),
-
-          // ── Caption
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: RichText(
-              text: TextSpan(
-                children: [
-                  TextSpan(
-                      text: '${post.caption}\n', style: _HS.postCaptionBody),
-                  TextSpan(text: post.hashtag, style: _HS.postCaptionHash),
-                ],
+              const SizedBox(width: 10),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.24),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  meal == null ? Icons.check_rounded : _icons[meal],
+                  color: Colors.white,
+                  size: 26,
+                ),
               ),
-            ),
+            ],
           ),
-
-          const SizedBox(height: 10),
-
-          // ── Action bar
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-            child: Row(
-              children: [
-                // Like
-                ScaleTransition(
-                  scale: _heartScale,
-                  child: GestureDetector(
-                    onTap: _toggleLike,
-                    behavior: HitTestBehavior.opaque,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 200),
-                          child: Icon(
-                            _liked
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            key: ValueKey(_liked),
-                            size: 22,
-                            color: _liked
-                                ? const Color(0xFFE84393)
-                                : Colors.black54,
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          '${post.likes + (_liked ? 1 : 0)}',
-                          style: _HS.postActionCount,
-                        ),
-                      ],
-                    ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _WhiteAction(
+                  icon: Icons.photo_camera_rounded,
+                  label: 'Chụp món',
+                  onTap: () => context.go(
+                    '${AppRoutes.mainCamera}?from=${AppRoutes.mainHome}',
                   ),
                 ),
-                const SizedBox(width: 18),
-                // Comment
-                GestureDetector(
-                  onTap: () => HapticFeedback.lightImpact(),
-                  behavior: HitTestBehavior.opaque,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _WhiteAction(
+                  icon: Icons.auto_awesome_rounded,
+                  label: 'Xem gợi ý',
+                  onTap: () =>
+                      showSuggestionsSheet(context, date: DateTime.now()),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WhiteAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _WhiteAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: SizedBox(
+          height: 44,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 18, color: _kViolet),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _HS.actionOnWhite,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── 3. Chuỗi ngày, điểm & nhiệm vụ ───────────────────────────────────────────
+
+class _StreakPointsRow extends StatelessWidget {
+  final HomeStreak streak;
+  final HomePoints points;
+
+  const _StreakPointsRow({required this.streak, required this.points});
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _StatTile(
+              icon: Icons.local_fire_department_rounded,
+              iconColor:
+                  streak.current > 0 ? Colors.deepOrange.shade500 : _kFaint,
+              value: '${streak.current}',
+              unit: 'ngày liên tục',
+              footer: 'Kỷ lục: ${streak.best} ngày',
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _StatTile(
+              icon: Icons.emoji_events_rounded,
+              iconColor: const Color(0xFFF59E0B),
+              value: _fmtInt(points.total),
+              unit: 'điểm',
+              footer: 'Hôm nay: +${points.today}',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String value;
+  final String unit;
+  final String footer;
+
+  const _StatTile({
+    required this.icon,
+    required this.iconColor,
+    required this.value,
+    required this.unit,
+    required this.footer,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return NeuCard(
+      radius: 22,
+      depth: NeuDepth.m,
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      child: Row(
+        children: [
+          NeuSurface(
+            tone: NeuTones.mainWhite,
+            radius: 14,
+            depth: NeuDepth.s,
+            flat: true,
+            width: 42,
+            height: 42,
+            child: Icon(icon, size: 24, color: iconColor),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
                     children: [
-                      const Icon(
-                        Icons.chat_bubble_outline_rounded,
-                        size: 20,
-                        color: Colors.black54,
-                      ),
-                      const SizedBox(width: 5),
-                      Text('${post.comments}', style: _HS.postActionCount),
+                      Text(value, style: _HS.bigNumber.copyWith(fontSize: 22)),
+                      const SizedBox(width: 4),
+                      Text(unit, style: _HS.small),
                     ],
                   ),
                 ),
-                const SizedBox(width: 18),
-                // Share
-                GestureDetector(
-                  onTap: () => HapticFeedback.lightImpact(),
-                  child: const Icon(
-                    Icons.share_outlined,
-                    size: 20,
-                    color: Colors.black54,
-                  ),
+                Text(
+                  footer,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _HS.small.copyWith(color: _kMuted),
                 ),
-                const Spacer(),
-                // How to cook pill
-                const _HowToCookPill(),
               ],
             ),
           ),
@@ -820,47 +852,130 @@ class _PostCardState extends State<_PostCard>
   }
 }
 
-// ─── Nutrition Overlay ────────────────────────────────────────────────────────
+class _MissionsCard extends StatelessWidget {
+  final List<HomeMission> missions;
+  final HomePoints points;
 
-// BackdropFilter (ImageFilter.blur) was removed here — it forced a GPU
-// compositing layer per post card in the scrolling list, which caused
-// consistent frame drops on low-end devices (realme RMX3630 class GPU).
-// The frosted look is approximated with a semi-transparent white fill
-// (visually indistinguishable at this overlay size and opacity level).
-class _NutritionOverlay extends StatelessWidget {
-  const _NutritionOverlay();
+  const _MissionsCard({required this.missions, required this.points});
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: const BorderRadius.only(
-        topLeft: Radius.circular(10),
+    final done = missions.where((m) => m.completed).length;
+    return NeuCard(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('Nhiệm vụ hôm nay', style: _HS.cardTitle),
+              ),
+              Text(
+                '$done/${missions.length} · ${points.today}/${points.todayMax} điểm',
+                style: _HS.label,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _Bar(
+            ratio: points.todayMax == 0 ? 0 : points.today / points.todayMax,
+            height: 8,
+            gradient: _kPurpleGradient,
+          ),
+          const SizedBox(height: 6),
+          for (final m in missions) _MissionRow(mission: m),
+        ],
       ),
-      child: Container(
-        width: 140,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        // Dark translucent scrim replaces the BackdropFilter GPU blur pass.
-        // Keeps white body text readable (same appearance as the original
-        // frosted-glass effect — blurred backdrops darken perceived lightness).
-        color: Colors.black.withValues(alpha: 0.30),
-        child: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    );
+  }
+}
+
+class _MissionRow extends StatelessWidget {
+  final HomeMission mission;
+
+  const _MissionRow({required this.mission});
+
+  @override
+  Widget build(BuildContext context) {
+    final m = mission;
+    final ratio = m.target <= 0 ? 0.0 : (m.progress / m.target).clamp(0.0, 1.0);
+    final progressText = m.target <= 1
+        ? (m.completed ? 'Đã xong' : m.description)
+        : '${_fmtInt(m.progress)}/${_fmtInt(m.target)} ${m.unit}';
+
+    return Semantics(
+      label: '${m.title}, $progressText, ${m.points} điểm'
+          '${m.completed ? ', đã hoàn thành' : ''}',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Row(
           children: [
-            _NutrientLine(label: 'Fat', value: '0%', isHeader: false),
-            SizedBox(height: 4),
-            _NutrientLine(label: 'Protein', value: '0%', isHeader: false),
-            SizedBox(height: 4),
-            _NutrientLine(label: 'Carbs', value: '0%', isHeader: false),
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 5),
-              child: Divider(
-                color: Colors.white54,
-                height: 1,
-                thickness: 0.5,
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: m.completed ? _kGreen : Colors.transparent,
+                border: Border.all(
+                  color: m.completed ? _kGreen : const Color(0xFFD1D5DB),
+                  width: 2,
+                ),
+              ),
+              child: m.completed
+                  ? const Icon(Icons.check_rounded,
+                      size: 17, color: Colors.white)
+                  : null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    m.title,
+                    style: m.completed
+                        ? _HS.missionTitle.copyWith(color: _kMuted)
+                        : _HS.missionTitle,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    progressText,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: _HS.small,
+                  ),
+                  if (m.target > 1 && !m.completed) ...[
+                    const SizedBox(height: 5),
+                    _Bar(
+                        ratio: ratio.toDouble(),
+                        height: 5,
+                        color: const Color(0xFFA78BFA)),
+                  ],
+                ],
               ),
             ),
-            _NutrientLine(label: 'Calo', value: '0%', isHeader: true),
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: m.completed
+                    ? _kGreen.withValues(alpha: 0.14)
+                    : const Color(0x147C3AED),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                '+${m.points}',
+                style: GoogleFonts.baloo2(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: m.completed ? const Color(0xFF059669) : _kViolet,
+                  height: 1.1,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -868,74 +983,252 @@ class _NutritionOverlay extends StatelessWidget {
   }
 }
 
-class _NutrientLine extends StatelessWidget {
-  final String label;
-  final String value;
-  final bool isHeader;
+// ─── 4. Nhận xét từ AI Coach ──────────────────────────────────────────────────
 
-  const _NutrientLine({
-    required this.label,
-    required this.value,
-    required this.isHeader,
-  });
+class _InsightCard extends ConsumerWidget {
+  final HomeInsight insight;
+
+  const _InsightCard({required this.insight});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (icon, color) = switch (insight.tone) {
+      InsightTone.positive => (Icons.thumb_up_alt_rounded, _kGreen),
+      InsightTone.warning => (Icons.lightbulb_rounded, const Color(0xFFF59E0B)),
+      InsightTone.info => (Icons.auto_awesome_rounded, _kViolet),
+    };
+
+    return NeuCard(
+      tone: NeuTones.lavenderCard,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 20, color: color),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Nhận xét từ AI Coach', style: _HS.label),
+                    const SizedBox(height: 4),
+                    Text(
+                      insight.message,
+                      style: _HS.body.copyWith(color: _kInk, fontSize: 13.5),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () {
+                // Điền sẵn câu hỏi vào ô chat — người dùng tự bấm gửi.
+                ref.read(coachDraftProvider.notifier).state =
+                    insight.coachPrompt;
+                context.go(AppRoutes.mainMessages);
+              },
+              style: TextButton.styleFrom(foregroundColor: _kViolet),
+              icon: const Icon(Icons.chat_bubble_rounded, size: 16),
+              label: Text('Hỏi Coach', style: _HS.link),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── 5. Thành tích ────────────────────────────────────────────────────────────
+
+class _Achievements extends StatelessWidget {
+  final List<HomeAchievement> items;
+
+  const _Achievements({required this.items});
 
   @override
   Widget build(BuildContext context) {
-    final style = isHeader ? _HS.nutrientHeader : _HS.nutrientNormal;
-    return Row(
+    final unlocked = items.where((a) => a.unlocked).length;
+    // Đã mở khoá lên trước, còn lại xếp theo mức gần đạt nhất.
+    final sorted = [...items]..sort((a, b) {
+        if (a.unlocked != b.unlocked) return a.unlocked ? -1 : 1;
+        final ra = a.target == 0 ? 0.0 : a.progress / a.target;
+        final rb = b.target == 0 ? 0.0 : b.progress / b.target;
+        return rb.compareTo(ra);
+      });
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: isHeader ? 8 : 6,
-          height: isHeader ? 8 : 6,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: isHeader
-                ? const Color(0xFF9EAEF8)
-                : Colors.white.withValues(alpha: 0.8),
+        Row(
+          children: [
+            Expanded(child: Text('Thành tích', style: _HS.cardTitle)),
+            Text('$unlocked/${items.length} huy hiệu', style: _HS.label),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 150,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            itemCount: sorted.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (_, i) => _BadgeTile(item: sorted[i]),
           ),
         ),
-        const SizedBox(width: 5),
-        Expanded(child: Text(label, style: style)),
-        Text(value, style: style),
       ],
     );
   }
 }
 
-// ─── How To Cook Pill ─────────────────────────────────────────────────────────
+class _BadgeTile extends StatelessWidget {
+  final HomeAchievement item;
 
-class _HowToCookPill extends StatelessWidget {
-  const _HowToCookPill();
+  const _BadgeTile({required this.item});
+
+  static const _icons = {
+    'FIRST_LOG': Icons.flag_rounded,
+    'STREAK_3': Icons.local_fire_department_rounded,
+    'STREAK_7': Icons.whatshot_rounded,
+    'STREAK_30': Icons.military_tech_rounded,
+    'MEALS_30': Icons.restaurant_rounded,
+    'MEALS_100': Icons.ramen_dining_rounded,
+    'TARGET_7': Icons.track_changes_rounded,
+    'WEIGHT_5': Icons.monitor_weight_rounded,
+    'POINTS_1000': Icons.emoji_events_rounded,
+  };
+
+  static const _gradients = {
+    'STREAK_3': [Color(0xFFFDBA74), Color(0xFFF97316)],
+    'STREAK_7': [Color(0xFFFB923C), Color(0xFFEF4444)],
+    'STREAK_30': [Color(0xFFFBBF24), Color(0xFFD97706)],
+    'TARGET_7': [Color(0xFF6EE7B7), Color(0xFF10B981)],
+    'WEIGHT_5': [Color(0xFF67E8F9), Color(0xFF38BDF8)],
+    'POINTS_1000': [Color(0xFFFDE68A), Color(0xFFF59E0B)],
+  };
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => HapticFeedback.lightImpact(),
-      child: Container(
-        height: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF9EAEF8).withValues(alpha: 0.3),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
+    final a = item;
+    final colors =
+        _gradients[a.code] ?? const [Color(0xFFA78BFA), Color(0xFF818CF8)];
+    final ratio = a.target == 0 ? 0.0 : a.progress / a.target;
+
+    return Tooltip(
+      message: a.description,
+      triggerMode: TooltipTriggerMode.tap,
+      child: Semantics(
+        label: '${a.title}. ${a.description} '
+            '${a.unlocked ? 'Đã đạt' : '${a.progress}/${a.target}'}',
+        excludeSemantics: true,
+        child: NeuCard(
+          width: 108,
+          radius: 22,
+          depth: NeuDepth.m,
+          padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
+          child: Column(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: a.unlocked
+                      ? LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: colors,
+                        )
+                      : null,
+                  color: a.unlocked ? null : const Color(0xFFE5E7EB),
+                ),
+                child: Icon(
+                  _icons[a.code] ?? Icons.star_rounded,
+                  size: 24,
+                  color: a.unlocked ? Colors.white : _kFaint,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: Text(
+                  a.title,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: a.unlocked
+                      ? _HS.badgeTitle
+                      : _HS.badgeTitle.copyWith(color: _kMuted),
+                ),
+              ),
+              if (a.unlocked)
+                Text(
+                  'Đã đạt',
+                  style: _HS.small.copyWith(
+                    color: const Color(0xFF059669),
+                    fontWeight: FontWeight.w700,
+                  ),
+                )
+              else ...[
+                _Bar(ratio: ratio, height: 5, color: const Color(0xFFA78BFA)),
+                const SizedBox(height: 4),
+                Text('${a.progress}/${a.target}', style: _HS.small),
+              ],
+            ],
+          ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.auto_awesome_rounded,
-              size: 11,
-              color: Color(0xFF7B5EA7),
+      ),
+    );
+  }
+}
+
+// ─── Lỗi tải dữ liệu ──────────────────────────────────────────────────────────
+
+class _HomeError extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _HomeError({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 90, 24, 0),
+      child: Column(
+        children: [
+          const Icon(Icons.cloud_off_rounded, size: 40, color: _kFaint),
+          const SizedBox(height: 12),
+          Text(message, textAlign: TextAlign.center, style: _HS.body),
+          const SizedBox(height: 16),
+          NeuButton(
+            onPressed: onRetry,
+            tone: NeuTones.violetPink,
+            width: 160,
+            height: 46,
+            child: Text(
+              'Thử lại',
+              style: GoogleFonts.baloo2(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: NeuTones.violetPink.onColor,
+              ),
             ),
-            const SizedBox(width: 4),
-            Text('How to cook?', style: _HS.howToCook),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
