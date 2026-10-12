@@ -16,6 +16,9 @@ class SuggestionsResult {
 
   final bool cached;
 
+  /// Các bữa đã có món trong ngày — đánh dấu chip bữa đã ghi.
+  final Set<MealType> loggedMealTypes;
+
   const SuggestionsResult({
     required this.date,
     this.mealType,
@@ -24,6 +27,7 @@ class SuggestionsResult {
     this.suggestions = const [],
     required this.remainingToday,
     this.cached = false,
+    this.loggedMealTypes = const {},
   });
 
   factory SuggestionsResult.fromJson(Map<String, dynamic> json) {
@@ -44,6 +48,10 @@ class SuggestionsResult {
           .toList(),
       remainingToday: (json['remainingToday'] as num?)?.toInt() ?? 0,
       cached: json['cached'] as bool? ?? false,
+      loggedMealTypes: {
+        for (final t in json['loggedMealTypes'] as List<dynamic>? ?? const [])
+          if (t is String && _mealTypeOrNull(t) != null) _mealTypeOrNull(t)!,
+      },
     );
   }
 }

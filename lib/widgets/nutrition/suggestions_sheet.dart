@@ -179,18 +179,37 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
   }
 
   Widget _buildMealTypeSelector() {
-    return Row(
-      children: MealType.values.map((type) {
-        final selected = type == _selectedMealType;
-        return Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: NeuChip(
-            selected: selected,
-            onTap: () => _selectMealType(type),
-            child: Text(_kMealTypeName[type]!, style: NeuText.chip12Ink),
-          ),
-        );
-      }).toList(),
+    const types = MealType.values;
+    final logged = _result?.loggedMealTypes ?? const <MealType>{};
+    // Màn hẹp không đủ chỗ cho 4 chip → cuộn ngang. Clip.none để bóng neu của
+    // chip không bị cắt và chip trượt tràn ra sát mép sheet.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(
+        children: [
+          for (var i = 0; i < types.length; i++)
+            Padding(
+              padding: EdgeInsets.only(right: i == types.length - 1 ? 0 : 8),
+              child: NeuChip(
+                selected: types[i] == _selectedMealType,
+                onTap: () => _selectMealType(types[i]),
+                // Bữa đã ghi có dấu tick → biết ngay bữa nào còn trống.
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (logged.contains(types[i])) ...[
+                      const Icon(Icons.check_circle_rounded,
+                          size: 14, color: Color(0xFF16A34A)),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(_kMealTypeName[types[i]]!, style: NeuText.chip12Ink),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -261,7 +280,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
                     const Icon(Icons.check_circle_outline_rounded, size: 36, color: Color(0xFF16A34A)),
                     const SizedBox(height: 8),
                     Text(
-                      'Bạn đã đủ calo cho bữa này',
+                      'Không cần ăn thêm cho bữa này',
                       style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: _kInk),
                     ),
                   ],
@@ -286,7 +305,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
               Expanded(
                 child: NeuButton(
                   onPressed: () => _load(refresh: true),
-                  tone: NeuTones.mainWhite,
+                  tone: NeuTones.secondaryButton,
                   height: 48,
                   child: Text('Gợi ý khác', style: NeuText.button16Ink),
                 ),

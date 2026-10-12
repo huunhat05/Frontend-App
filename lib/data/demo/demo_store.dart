@@ -422,6 +422,21 @@ class DemoStore {
     MealType.snack: 0.10,
   };
 
+  /// Bữa chọn sẵn cho gợi ý: theo giờ; bữa đó đã ghi thì sang bữa chính kế
+  /// tiếp chưa ghi, rồi tới bữa phụ (cùng quy tắc với backend).
+  static MealType _pickSuggestionMeal(DateTime now, Set<MealType> logged) {
+    final byTime = _defaultMealType(now);
+    if (!logged.contains(byTime)) return byTime;
+    const mains = [MealType.breakfast, MealType.lunch, MealType.dinner];
+    final from = byTime == MealType.snack
+        ? mains.indexOf(MealType.dinner)
+        : mains.indexOf(byTime) + 1;
+    for (var i = from; i < mains.length; i++) {
+      if (!logged.contains(mains[i])) return mains[i];
+    }
+    return logged.contains(MealType.snack) ? byTime : MealType.snack;
+  }
+
   static MealType _defaultMealType(DateTime now) {
     final hour = now.hour;
     if (hour >= 5 && hour < 10) return MealType.breakfast;
@@ -447,13 +462,10 @@ class DemoStore {
     final budgetCalories = targets.calories * pct;
     final budgetProtein = targets.proteinG * pct;
 
-    final calRatio =
-        budgetCalories > 0 ? totalCalories / budgetCalories : 1.0;
-    final caloriePoints =
-        (40 - (calRatio - 1).abs() * 40).clamp(0, 40).round();
+    final calRatio = budgetCalories > 0 ? totalCalories / budgetCalories : 1.0;
+    final caloriePoints = (40 - (calRatio - 1).abs() * 40).clamp(0, 40).round();
 
-    final proteinRatio =
-        budgetProtein > 0 ? totalProtein / budgetProtein : 1.0;
+    final proteinRatio = budgetProtein > 0 ? totalProtein / budgetProtein : 1.0;
     final proteinPoints = (proteinRatio * 15).clamp(0, 15).round();
 
     final macroBalancePoints =
@@ -465,10 +477,12 @@ class DemoStore {
     final qualityPoints = aiQuality != null
         ? aiQuality.clamp(0, 15)
         : (8 + positiveCount * 3 - negativeCount * 3).clamp(0, 15).round();
-    final qualityLabel = qualitySource == 'AI' ? 'Chất lượng (AI)' : 'Chất lượng';
+    final qualityLabel =
+        qualitySource == 'AI' ? 'Chất lượng (AI)' : 'Chất lượng';
 
-    final value = (caloriePoints + proteinPoints + macroBalancePoints + qualityPoints)
-        .clamp(0, 100);
+    final value =
+        (caloriePoints + proteinPoints + macroBalancePoints + qualityPoints)
+            .clamp(0, 100);
 
     final MealGrade grade;
     if (value >= 85) {
@@ -497,11 +511,14 @@ class DemoStore {
             : 'Năng lượng hơi ít so với bữa này',
       );
     }
-    if (proteinPoints < 8) improvements.add('Hơi thiếu đạm — thêm thịt/cá/đậu hũ');
+    if (proteinPoints < 8) {
+      improvements.add('Hơi thiếu đạm — thêm thịt/cá/đậu hũ');
+    }
     if (qualitySource == 'AI') {
       if (aiQuality! >= 12) highlights.add('Món ăn chất lượng tốt');
       if (aiQuality <= 6) {
-        improvements.add('Chất lượng món chưa tốt — thêm rau, bớt chiên rán/đồ ngọt');
+        improvements
+            .add('Chất lượng món chưa tốt — thêm rau, bớt chiên rán/đồ ngọt');
       }
     } else if (flags.contains(MealFlag.fried)) {
       improvements.add('Món chiên rán nhiều dầu — thử món luộc/hấp');
@@ -553,7 +570,12 @@ class DemoStore {
     MealType? mealType,
     bool refresh = false,
   }) {
-    final type = mealType ?? _defaultMealType(DateTime.now());
+    final day = dayData(date);
+    final logged = {
+      for (final m in day.meals)
+        if (m.isFilled) m.type,
+    };
+    final type = mealType ?? _pickSuggestionMeal(DateTime.now(), logged);
     final targets = profile.targets;
     if (targets == null) {
       throw const ApiException(
@@ -568,7 +590,6 @@ class DemoStore {
       );
     }
 
-    final day = dayData(date);
     final pct = _mealBudgetPct[type] ?? 0.25;
     final consumed = day.summary;
     final remainingCalories =
@@ -594,8 +615,23 @@ class DemoStore {
         remaining: remaining,
         summary: 'Bạn đã gần đủ năng lượng hôm nay, không cần ăn thêm nhiều.',
         suggestions: const [],
+        loggedMealTypes: logged,
         remainingToday: _suggestionDailyLimit - _suggestionUsesToday,
         cached: false,
+      );
+    }
+
+    // Bữa này đã ghi món rồi → giống backend: báo đủ, không cố gợi ý thêm.
+    if (logged.contains(type)) {
+      return SuggestionsResult(
+        date: formatApiDate(date),
+        mealType: type,
+        remaining: remaining,
+        summary: 'Bữa này bạn đã ăn đủ, không cần bổ sung thêm.',
+        suggestions: const [],
+        remainingToday: _suggestionDailyLimit - _suggestionUsesToday,
+        cached: false,
+        loggedMealTypes: logged,
       );
     }
 
@@ -610,7 +646,8 @@ class DemoStore {
         quantity: 1,
         unit: 'dĩa',
         calories: (budgetCalories * 0.9).clamp(200, 700),
-        proteinG: remainingProtein > 0 ? (remainingProtein * 0.6).clamp(15, 45) : 30,
+        proteinG:
+            remainingProtein > 0 ? (remainingProtein * 0.6).clamp(15, 45) : 30,
         fatG: 12,
         carbsG: 60,
         reason: 'Nhiều đạm nạc, vừa đủ năng lượng còn lại',
@@ -647,6 +684,7 @@ class DemoStore {
       suggestions: suggestions,
       remainingToday: _suggestionDailyLimit - _suggestionUsesToday,
       cached: false,
+      loggedMealTypes: logged,
     );
   }
 
@@ -678,7 +716,8 @@ class DemoStore {
     var list = List<CoachMessage>.from(_coachMessages);
     var historyLocked = false;
     if (_limits.coachHistory > 0) {
-      final cutoff = DateTime.now().subtract(Duration(days: _limits.coachHistory));
+      final cutoff =
+          DateTime.now().subtract(Duration(days: _limits.coachHistory));
       final visible = list.where((m) => !m.createdAt.isBefore(cutoff)).toList();
       historyLocked = visible.length < list.length;
       list = visible;
@@ -692,7 +731,8 @@ class DemoStore {
     return CoachMessagesPage(
       items: page,
       hasMore: hasMore,
-      remainingToday: (coachDailyLimit - _coachUsesToday).clamp(0, coachDailyLimit),
+      remainingToday:
+          (coachDailyLimit - _coachUsesToday).clamp(0, coachDailyLimit),
       dailyLimit: coachDailyLimit,
       historyLocked: historyLocked && !hasMore,
     );
@@ -745,7 +785,8 @@ class DemoStore {
   DateTime? _proExpiresAt;
   PlanSource? _proSource;
   int _analyzeUsesToday = 0;
-  final Map<String, ({CheckoutSession session, DateTime createdAt})> _checkouts = {};
+  final Map<String, ({CheckoutSession session, DateTime createdAt})>
+      _checkouts = {};
   final Set<String> _paidCheckouts = {};
 
   /// Thời gian giả lập user quét QR và chuyển khoản. Test đặt về zero để
@@ -824,12 +865,18 @@ class DemoStore {
     if (entry == null) return CheckoutStatus.canceled;
     final now = DateTime.now();
     if (now.isAfter(entry.session.expiresAt)) return CheckoutStatus.expired;
-    if (now.difference(entry.createdAt) < qrConfirmDelay) return CheckoutStatus.pending;
+    if (now.difference(entry.createdAt) < qrConfirmDelay) {
+      return CheckoutStatus.pending;
+    }
 
     // Đang Pro thì cộng nối tiếp vào hạn hiện tại.
     final start = _isPro ? _proExpiresAt! : now;
-    _proExpiresAt = DateTime(start.year, start.month + entry.session.cycle.months,
-        start.day, start.hour, start.minute);
+    _proExpiresAt = DateTime(
+        start.year,
+        start.month + entry.session.cycle.months,
+        start.day,
+        start.hour,
+        start.minute);
     _proSource = PlanSource.payment;
     _checkouts.remove(id);
     _paidCheckouts.add(id);
