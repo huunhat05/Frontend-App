@@ -81,8 +81,8 @@ class _NeuIconButtonState extends State<NeuIconButton> {
   }
 }
 
-/// Chip neu: chưa chọn = dayChip (phẳng theo nền), chọn = violet (điểm nhấn
-/// ở chữ/icon, KHÔNG phải nền đặc màu).
+/// Chip: chưa chọn = PHẲNG (nền + viền mảnh), đang chọn = nổi neu màu violet.
+/// Nhờ vậy trong một hàng chip chỉ cái đang chọn có bóng.
 class NeuChip extends StatefulWidget {
   final Widget child;
   final bool selected;
@@ -131,6 +131,7 @@ class _NeuChipState extends State<NeuChip> {
       width: widget.width,
       height: widget.height,
       inset: _down && tappable,
+      flat: !widget.selected,
       child: Padding(
         padding: widget.padding,
         child: Align(alignment: Alignment.center, child: widget.child),
@@ -258,9 +259,9 @@ class NeuSegmented<T> extends StatelessWidget {
               ],
             ),
           ),
-      ],
         ),
         NeuFieldError(message: errorText, style: errorStyle),
+      ],
     );
   }
 }

@@ -38,6 +38,7 @@ class NeuDialogShell extends StatelessWidget {
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
       child: NeuCard(
+        raised: true,
         padding: const EdgeInsets.fromLTRB(22, 26, 22, 14),
         child: Column(
           mainAxisSize: MainAxisSize.min,

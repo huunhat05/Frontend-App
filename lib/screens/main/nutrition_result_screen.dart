@@ -499,9 +499,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
             onSubmitted: (_) => _analyze(),
             style: GoogleFonts.inter(fontSize: 14, height: 1.3, color: _kInk),
             buildCounter: (_,
-                    {required currentLength,
-                    required isFocused,
-                    maxLength}) =>
+                    {required currentLength, required isFocused, maxLength}) =>
                 null,
             cursorColor: const Color(0xFF7B5EA7),
             decoration: neuBareInputDecoration(
@@ -543,7 +541,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
               flex: 2,
               child: NeuButton(
                 onPressed: () => context.pop(),
-                tone: NeuTones.mainWhite,
+                tone: NeuTones.secondaryButton,
                 height: 52,
                 child: const _ButtonLabel('Chụp lại'),
               ),
@@ -640,7 +638,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
                 Expanded(
                   child: NeuButton(
                     onPressed: () => context.pop(),
-                    tone: NeuTones.mainWhite,
+                    tone: NeuTones.secondaryButton,
                     height: 50,
                     child: const _ButtonLabel('Chụp lại'),
                   ),
@@ -649,7 +647,8 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
                 Expanded(
                   child: _error?.code == 'ai_daily_limit_exceeded'
                       ? NeuButton(
-                          onPressed: () => showPaywall(context, PaywallReason.photoLimit),
+                          onPressed: () =>
+                              showPaywall(context, PaywallReason.photoLimit),
                           tone: NeuTones.violetPink,
                           height: 50,
                           child: const _ButtonLabel('Nâng cấp Pro'),
@@ -835,6 +834,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
 
   Widget _buildNutritionCard() {
     return NeuCard(
+      raised: true,
       tone: NeuTones.lavenderCard,
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -944,7 +944,8 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
         Container(
           width: 32,
           height: 32,
-          decoration: BoxDecoration(shape: BoxShape.circle, gradient: m.gradient),
+          decoration:
+              BoxDecoration(shape: BoxShape.circle, gradient: m.gradient),
           child: Icon(m.icon, color: Colors.white, size: 16),
         ),
         const SizedBox(width: 8),
@@ -959,7 +960,8 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
                 color: _kInk,
               ),
             ),
-            Text(m.label, style: GoogleFonts.inter(fontSize: 11, color: _kMuted)),
+            Text(m.label,
+                style: GoogleFonts.inter(fontSize: 11, color: _kMuted)),
           ],
         ),
       ],
@@ -1031,7 +1033,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
   Widget _buildAddItemButton() {
     return NeuButton(
       onPressed: () => _openItemSheet(),
-      tone: NeuTones.mainWhite,
+      tone: NeuTones.secondaryButton,
       height: 48,
       depth: NeuDepth.m,
       child: Row(
@@ -1187,7 +1189,6 @@ class _LocalMealItemSheetState extends State<_LocalMealItemSheet> {
                     ),
                   ),
                   const SizedBox(height: 16),
-
                   const _Label('Tên món'),
                   const SizedBox(height: 6),
                   NeuTextField(
@@ -1202,11 +1203,10 @@ class _LocalMealItemSheetState extends State<_LocalMealItemSheet> {
                       return null;
                     },
                     style: GoogleFonts.inter(fontSize: 14, color: _kInk),
-                    hintStyle:
-                        GoogleFonts.inter(fontSize: 14, color: const Color(0xFFB8BEC8)),
+                    hintStyle: GoogleFonts.inter(
+                        fontSize: 14, color: const Color(0xFFB8BEC8)),
                   ),
                   const SizedBox(height: 14),
-
                   Row(
                     children: [
                       Expanded(
@@ -1220,17 +1220,20 @@ class _LocalMealItemSheetState extends State<_LocalMealItemSheet> {
                               controller: _quantityCtrl,
                               main: true,
                               keyboardType:
-                                  const TextInputType.numberWithOptions(decimal: true),
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
                               textInputAction: TextInputAction.next,
                               validator: (v) {
                                 final t = (v ?? '').trim();
                                 if (t.isEmpty) return null;
-                                final n = double.tryParse(t.replaceAll(',', '.'));
+                                final n =
+                                    double.tryParse(t.replaceAll(',', '.'));
                                 if (n == null) return 'Không hợp lệ';
                                 if (n <= 0 || n > 10000) return '0 < x ≤ 10000';
                                 return null;
                               },
-                              style: GoogleFonts.inter(fontSize: 14, color: _kInk),
+                              style:
+                                  GoogleFonts.inter(fontSize: 14, color: _kInk),
                               hintStyle: GoogleFonts.inter(
                                   fontSize: 14, color: const Color(0xFFB8BEC8)),
                             ),
@@ -1254,7 +1257,8 @@ class _LocalMealItemSheetState extends State<_LocalMealItemSheet> {
                                 if (t.length > 20) return 'Tối đa 20 ký tự';
                                 return null;
                               },
-                              style: GoogleFonts.inter(fontSize: 14, color: _kInk),
+                              style:
+                                  GoogleFonts.inter(fontSize: 14, color: _kInk),
                               hintStyle: GoogleFonts.inter(
                                   fontSize: 14, color: const Color(0xFFB8BEC8)),
                             ),
@@ -1264,7 +1268,6 @@ class _LocalMealItemSheetState extends State<_LocalMealItemSheet> {
                     ],
                   ),
                   const SizedBox(height: 14),
-
                   Row(
                     children: [
                       Expanded(
@@ -1278,10 +1281,12 @@ class _LocalMealItemSheetState extends State<_LocalMealItemSheet> {
                               controller: _caloriesCtrl,
                               main: true,
                               keyboardType:
-                                  const TextInputType.numberWithOptions(decimal: true),
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
                               textInputAction: TextInputAction.next,
                               validator: (v) => _macroValidator(v, 5000),
-                              style: GoogleFonts.inter(fontSize: 14, color: _kInk),
+                              style:
+                                  GoogleFonts.inter(fontSize: 14, color: _kInk),
                               hintStyle: GoogleFonts.inter(
                                   fontSize: 14, color: const Color(0xFFB8BEC8)),
                             ),
@@ -1300,10 +1305,12 @@ class _LocalMealItemSheetState extends State<_LocalMealItemSheet> {
                               controller: _proteinCtrl,
                               main: true,
                               keyboardType:
-                                  const TextInputType.numberWithOptions(decimal: true),
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
                               textInputAction: TextInputAction.next,
                               validator: (v) => _macroValidator(v, 1000),
-                              style: GoogleFonts.inter(fontSize: 14, color: _kInk),
+                              style:
+                                  GoogleFonts.inter(fontSize: 14, color: _kInk),
                               hintStyle: GoogleFonts.inter(
                                   fontSize: 14, color: const Color(0xFFB8BEC8)),
                             ),
@@ -1313,7 +1320,6 @@ class _LocalMealItemSheetState extends State<_LocalMealItemSheet> {
                     ],
                   ),
                   const SizedBox(height: 14),
-
                   Row(
                     children: [
                       Expanded(
@@ -1327,10 +1333,12 @@ class _LocalMealItemSheetState extends State<_LocalMealItemSheet> {
                               controller: _fatCtrl,
                               main: true,
                               keyboardType:
-                                  const TextInputType.numberWithOptions(decimal: true),
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
                               textInputAction: TextInputAction.next,
                               validator: (v) => _macroValidator(v, 1000),
-                              style: GoogleFonts.inter(fontSize: 14, color: _kInk),
+                              style:
+                                  GoogleFonts.inter(fontSize: 14, color: _kInk),
                               hintStyle: GoogleFonts.inter(
                                   fontSize: 14, color: const Color(0xFFB8BEC8)),
                             ),
@@ -1349,10 +1357,12 @@ class _LocalMealItemSheetState extends State<_LocalMealItemSheet> {
                               controller: _carbsCtrl,
                               main: true,
                               keyboardType:
-                                  const TextInputType.numberWithOptions(decimal: true),
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
                               textInputAction: TextInputAction.done,
                               validator: (v) => _macroValidator(v, 1000),
-                              style: GoogleFonts.inter(fontSize: 14, color: _kInk),
+                              style:
+                                  GoogleFonts.inter(fontSize: 14, color: _kInk),
                               hintStyle: GoogleFonts.inter(
                                   fontSize: 14, color: const Color(0xFFB8BEC8)),
                             ),
@@ -1362,7 +1372,6 @@ class _LocalMealItemSheetState extends State<_LocalMealItemSheet> {
                     ],
                   ),
                   const SizedBox(height: 22),
-
                   NeuButton(
                     onPressed: _submit,
                     tone: NeuTones.violetPink,

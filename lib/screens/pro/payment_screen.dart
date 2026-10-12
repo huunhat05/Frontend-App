@@ -224,7 +224,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         actions: [
           NeuButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            tone: NeuTones.mainWhite,
+            tone: NeuTones.secondaryButton,
             height: 48,
             child: Text('Huỷ giao dịch', style: NeuText.button16Ink),
           ),
@@ -649,7 +649,7 @@ class _SidePanel extends StatelessWidget {
           NeuButton(
             onPressed: checking ? null : onCheck,
             loading: checking,
-            tone: NeuTones.mainWhite,
+            tone: NeuTones.secondaryButton,
             height: 50,
             child: Text('Tôi đã thanh toán', style: NeuText.button16Ink),
           ),
@@ -773,6 +773,7 @@ class _EndedCard extends StatelessWidget {
             tone: NeuTones.warningSoft,
             radius: 20,
             depth: NeuDepth.m,
+            flat: true,
             width: 64,
             height: 64,
             child: Icon(expired ? Icons.timer_off_rounded : Icons.cancel_outlined,

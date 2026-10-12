@@ -63,6 +63,7 @@ class PaymentSuccessScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 24),
                   NeuCard(
+                    raised: true,
                     radius: 24,
                     padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
                     child: Column(
