@@ -20,11 +20,23 @@ final nutritionRepositoryProvider = Provider<NutritionRepository>((ref) {
   return DioNutritionRepository(apiClient);
 });
 
+// ── Tổng quan tháng ───────────────────────────────────────────────────────────
+
+/// Dữ liệu tổng quan của tháng chứa ngày truyền vào (key = ngày 1 của tháng,
+/// xem [monthKey]). Màn Stats invalidate khi mở chế độ Tháng để luôn mới sau
+/// khi thêm/sửa món ở chế độ Ngày.
+final nutritionMonthProvider = FutureProvider.autoDispose
+    .family<NutritionMonthData, DateTime>((ref, month) {
+  return ref.watch(nutritionRepositoryProvider).getMonthData(month);
+});
+
+DateTime monthKey(DateTime d) => DateTime(d.year, d.month);
+
 // ── State cho màn tracking dinh dưỡng ─────────────────────────────────────────
 
 /// Trạng thái giao diện của tab Stats: ngày đang chọn + dữ liệu dinh dưỡng.
-/// viewMode (Ngày/Tháng) được quản lý cục bộ trong widget vì không ảnh hưởng
-/// đến việc tải dữ liệu (Tháng hiện là placeholder).
+/// viewMode (Ngày/Tháng) được quản lý cục bộ trong widget; dữ liệu chế độ
+/// Tháng nằm ở [nutritionMonthProvider].
 class NutritionDayState {
   final DateTime selectedDate;
   final NutritionDayData dayData;
@@ -129,6 +141,8 @@ class NutritionDayNotifier extends _$NutritionDayNotifier {
     final current = state.valueOrNull;
     final date = current?.selectedDate ?? DateTime.now();
     final dayData = await _fetch(date);
+    // Món/cân nặng vừa đổi → điểm, nhiệm vụ, chuỗi ngày ở Home phải tính lại.
+    ref.invalidate(homeSummaryProvider);
     final latest = state.valueOrNull;
     if (latest != null && !_sameDay(latest.selectedDate, date)) return;
     state = AsyncData(NutritionDayState(selectedDate: date, dayData: dayData));
@@ -141,8 +155,6 @@ class NutritionDayNotifier extends _$NutritionDayNotifier {
     required MealType mealType,
     String? eatenTime,
     required MealItemInput item,
-    // Món/cân nặng vừa đổi → điểm, nhiệm vụ, chuỗi ngày ở Home phải tính lại.
-    ref.invalidate(homeSummaryProvider);
   }) async {
     final current = state.valueOrNull;
     final date = current?.selectedDate ?? DateTime.now();
@@ -186,7 +198,7 @@ class NutritionDayNotifier extends _$NutritionDayNotifier {
     } else {
       // Ngày khác vừa được ghi dữ liệu → bỏ cache để lần xem sau tải mới.
       _cache.remove(_key(date));
+      ref.invalidate(homeSummaryProvider);
     }
   }
 }
-      ref.invalidate(homeSummaryProvider);
