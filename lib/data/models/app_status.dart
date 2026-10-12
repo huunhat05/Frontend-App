@@ -6,7 +6,8 @@
 //                  /auth/* routes remain reachable.
 //   update       — NULL when the request omitted ?currentVersion; present when
 //                  the version param was supplied.  hasUpdate drives the dialog.
-//   announcement — once-per-day-per-id banner.  hasAnnouncement drives display.
+//   announcement — shown after login until the user hides that id.
+//                  hasAnnouncement drives display.
 
 class MaintenanceStatus {
   final bool active;
