@@ -54,8 +54,9 @@ class DioCoachRepository implements CoachRepository {
       final resp = await _dio.post(
         '/coach/messages',
         data: {'content': content},
-        // Gọi AI có thể mất vài giây — dài hơn timeout mặc định 15s.
-        options: Options(receiveTimeout: const Duration(seconds: 45)),
+        // Gọi AI thường 3-8s, nhưng backend có thể gọi lại Gemini khi lỗi (tối
+        // đa ~40s) — chờ lâu hơn backend để luôn nhận được kết quả/lỗi rõ ràng.
+        options: Options(receiveTimeout: const Duration(seconds: 60)),
       );
       final data = resp.data as Map<String, dynamic>;
       final apiResponse = ApiResponse.fromJson(

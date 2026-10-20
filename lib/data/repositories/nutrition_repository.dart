@@ -181,8 +181,9 @@ class DioNutritionRepository implements NutritionRepository {
       final resp = await _dio.post(
         '/meals/analyze',
         data: formData,
-        // AI có thể mất 5-15s để phân tích — dài hơn timeout mặc định 15s.
-        options: Options(receiveTimeout: const Duration(seconds: 60)),
+        // AI thường 3-8s, nhưng backend có thể gọi lại Gemini khi lỗi (tối đa
+        // ~40s) rồi còn chấm điểm/upload ảnh — chờ lâu hơn backend.
+        options: Options(receiveTimeout: const Duration(seconds: 75)),
       );
       final data = resp.data as Map<String, dynamic>;
       final apiResponse = ApiResponse.fromJson(
@@ -237,6 +238,9 @@ class DioNutritionRepository implements NutritionRepository {
           if (mealType != null) 'mealType': mealType.apiValue,
           if (refresh) 'refresh': true,
         },
+        // Cache miss thì backend gọi Gemini (có thể gọi lại khi lỗi, tối đa
+        // ~40s) — dài hơn timeout mặc định 15s.
+        options: Options(receiveTimeout: const Duration(seconds: 60)),
       );
       final data = resp.data as Map<String, dynamic>;
       final apiResponse = ApiResponse.fromJson(
