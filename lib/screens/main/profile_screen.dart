@@ -14,6 +14,7 @@ import '../../widgets/pro/pro_badge.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/app_status/neu_dialog_shell.dart';
+import '../../widgets/layout/desktop_frame.dart';
 import '../../widgets/neu/neu.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -25,7 +26,9 @@ class ProfileScreen extends ConsumerWidget {
       // LayoutBuilder (box), không dùng SliverLayoutBuilder: constraints của
       // sliver đổi theo vị trí cuộn → dựng lại cả list mỗi frame khi cuộn.
       body: LayoutBuilder(
-          builder: (context, box) => CustomScrollView(
+          builder: (context, box) => box.maxWidth >= _kDesktopWidth
+              ? _desktopBody(context, ref)
+              : CustomScrollView(
                 slivers: [
                   _ProfileHeader(),
                   // Màn rộng: danh sách căn giữa, tối đa 720px (mobile: lề 20 như cũ).
@@ -54,43 +57,101 @@ class ProfileScreen extends ConsumerWidget {
                         const SizedBox(height: 20),
                         const _SectionLabel('Tài khoản'),
                         const SizedBox(height: 8),
-                        _SettingsGroup(items: [
-                          _SettingItem(
-                              icon: Icons.person_outline_rounded,
-                              label: 'Chỉnh sửa hồ sơ',
-                              onTap: () => context.push(AppRoutes.profileEdit)),
-                          _SettingItem(
-                              icon: Icons.lock_outline_rounded,
-                              label: 'Đổi mật khẩu',
-                              onTap: () => context
-                                  .push(AppRoutes.profileChangePassword)),
-                          _SettingItem(
-                              icon: Icons.info_outline_rounded,
-                              label: 'Về Snaf',
-                              onTap: () => _showAboutDialog(context)),
-                        ]),
+                        _SettingsGroup(items: _settings(context)),
 
                         const SizedBox(height: 20),
-                        // Nút đăng xuất — NeuButton tone error.
-                        NeuButton(
-                          onPressed: () => _showLogoutDialog(context, ref),
-                          tone: NeuTones.error,
-                          height: 52,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.logout_rounded,
-                                  size: 20, color: NeuTones.error.onColor),
-                              const SizedBox(width: 8),
-                              Text('Đăng xuất', style: NeuText.button16Ink),
-                            ],
-                          ),
-                        ),
+                        _logoutButton(context, ref),
                       ]),
                     ),
                   ),
                 ],
               )),
+    );
+  }
+
+  /// Bề ngang vùng nội dung từ đó dùng bố cục PC (2 cột, không header gradient
+  /// tràn ngang kiểu điện thoại).
+  static const double _kDesktopWidth = 760;
+
+  List<_SettingItem> _settings(BuildContext context) => [
+        _SettingItem(
+            icon: Icons.person_outline_rounded,
+            label: 'Chỉnh sửa hồ sơ',
+            onTap: () => context.push(AppRoutes.profileEdit)),
+        _SettingItem(
+            icon: Icons.lock_outline_rounded,
+            label: 'Đổi mật khẩu',
+            onTap: () => context.push(AppRoutes.profileChangePassword)),
+        _SettingItem(
+            icon: Icons.info_outline_rounded,
+            label: 'Về Snaf',
+            onTap: () => _showAboutDialog(context)),
+      ];
+
+  // Nút đăng xuất — NeuButton tone error.
+  Widget _logoutButton(BuildContext context, WidgetRef ref) => NeuButton(
+        onPressed: () => _showLogoutDialog(context, ref),
+        tone: NeuTones.error,
+        height: 52,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.logout_rounded, size: 20, color: NeuTones.error.onColor),
+            const SizedBox(width: 8),
+            Text('Đăng xuất', style: NeuText.button16Ink),
+          ],
+        ),
+      );
+
+  /// PC: cột trái là "danh thiếp" + tài khoản, cột phải là gói và chỉ số.
+  Widget _desktopBody(BuildContext context, WidgetRef ref) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(32, 28, 32, 40),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const PageHeader(
+            title: 'Hồ sơ',
+            subtitle: 'Tài khoản, gói đang dùng và chỉ số cơ thể của bạn.',
+          ),
+          const SizedBox(height: 24),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 340,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const _IdentityCard(),
+                    const SizedBox(height: 16),
+                    const _StatsRow(),
+                    const SizedBox(height: 20),
+                    const _SectionLabel('Tài khoản'),
+                    const SizedBox(height: 8),
+                    _SettingsGroup(items: _settings(context)),
+                    const SizedBox(height: 20),
+                    _logoutButton(context, ref),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 28),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PlanCard(),
+                    SizedBox(height: 24),
+                    _SectionLabel('Chỉ số cơ thể'),
+                    SizedBox(height: 8),
+                    _BodyCard(),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -159,23 +220,152 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
+/// Tên / email / mục tiêu hiển thị ở đầu trang Hồ sơ.
+typedef _Identity = ({
+  String name,
+  String email,
+  String initial,
+  bool isPro,
+  String? goalLabel,
+});
+
+_Identity _watchIdentity(WidgetRef ref) {
+  final email = ref.watch(currentUserEmailProvider).value;
+  // Ưu tiên fullName từ hồ sơ sức khỏe; fallback về phần trước @ của email
+  // khi hồ sơ chưa có tên (vd mới hoàn thiện hồ sơ nhưng bỏ trống họ tên).
+  final profile = ref.watch(profileNotifierProvider).valueOrNull;
+  final fullName = profile?.fullName?.trim();
+  final localPart =
+      (email != null && email.contains('@')) ? email.split('@').first : '';
+  final name = (fullName != null && fullName.isNotEmpty)
+      ? fullName
+      : (localPart.isNotEmpty ? localPart : 'Người dùng Snaf');
+  return (
+    name: name,
+    email: (email != null && email.isNotEmpty) ? email : '—',
+    initial: name.isNotEmpty ? name[0].toUpperCase() : 'S',
+    isPro: ref.watch(entitlementsProvider).valueOrNull?.isPro ?? false,
+    goalLabel: profile?.goal?.label,
+  );
+}
+
+/// "Danh thiếp" ở cột trái bản PC — cùng nền gradient với header mobile
+/// nhưng gói trong một thẻ bo góc thay vì tràn hết bề ngang.
+class _IdentityCard extends ConsumerWidget {
+  const _IdentityCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = _watchIdentity(ref);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(NeuRadius.card),
+      child: Container(
+        decoration: const BoxDecoration(gradient: AppColors.gradient),
+        padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
+        child: Column(
+          children: [
+            Container(
+              width: 84,
+              height: 84,
+              decoration: const BoxDecoration(
+                  color: Colors.white, shape: BoxShape.circle),
+              alignment: Alignment.center,
+              child: Text(
+                id.initial,
+                style: GoogleFonts.inter(
+                  fontSize: 34,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    id.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.baloo2(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      height: 1.2,
+                    ),
+                  ),
+                ),
+                if (id.isPro) ...[
+                  const SizedBox(width: 8),
+                  const ProBadge(fontSize: 10),
+                ],
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              id.email,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                color: Colors.white.withValues(alpha: 0.8),
+              ),
+            ),
+            if (id.goalLabel != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  'Mục tiêu: ${id.goalLabel}',
+                  style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: TextButton.icon(
+                onPressed: () => context.push(AppRoutes.profileEdit),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: Text(
+                  'Chỉnh sửa hồ sơ',
+                  style: GoogleFonts.inter(
+                      fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  backgroundColor: Colors.white.withValues(alpha: 0.18),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ProfileHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final email = ref.watch(currentUserEmailProvider).value;
-    final displayEmail = (email != null && email.isNotEmpty) ? email : '—';
-    // Ưu tiên fullName từ hồ sơ sức khỏe; fallback về phần trước @ của email
-    // khi hồ sơ chưa có tên (vd mới hoàn thiện hồ sơ nhưng bỏ trống họ tên).
-    final profile = ref.watch(profileNotifierProvider).valueOrNull;
-    final fullName = profile?.fullName?.trim();
-    final localPart =
-        (email != null && email.contains('@')) ? email.split('@').first : '';
-    final displayName = (fullName != null && fullName.isNotEmpty)
-        ? fullName
-        : (localPart.isNotEmpty ? localPart : 'Người dùng Snaf');
-    final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'S';
-    final isPro = ref.watch(entitlementsProvider).valueOrNull?.isPro ?? false;
-    final goal = profile?.goal;
+    final id = _watchIdentity(ref);
+    final displayName = id.name;
+    final displayEmail = id.email;
+    final initial = id.initial;
+    final isPro = id.isPro;
+    final goalLabel = id.goalLabel;
     return SliverAppBar(
       expandedHeight: 180,
       pinned: true,
@@ -263,7 +453,7 @@ class _ProfileHeader extends ConsumerWidget {
                                   color: Colors.white.withValues(alpha: 0.75),
                                 ),
                               ),
-                              if (goal != null) ...[
+                              if (goalLabel != null) ...[
                                 const SizedBox(height: 6),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
@@ -273,7 +463,7 @@ class _ProfileHeader extends ConsumerWidget {
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
-                                    'Mục tiêu: ${goal.label}',
+                                    'Mục tiêu: $goalLabel',
                                     style: GoogleFonts.inter(
                                         fontSize: 11,
                                         color: Colors.white,

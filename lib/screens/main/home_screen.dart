@@ -60,6 +60,17 @@ class _HS {
     fontWeight: FontWeight.w500,
     color: _kMuted,
   );
+  static final greetingLarge = GoogleFonts.baloo2(
+    fontSize: 28,
+    fontWeight: FontWeight.w700,
+    color: _kInk,
+    height: 1.15,
+  );
+  static final greetingSubLarge = GoogleFonts.inter(
+    fontSize: 14,
+    fontWeight: FontWeight.w500,
+    color: _kMuted,
+  );
   static final cardTitle = GoogleFonts.baloo2(
     fontSize: 16,
     fontWeight: FontWeight.w700,
@@ -186,10 +197,14 @@ class HomeScreen extends ConsumerWidget {
             parent: BouncingScrollPhysics(),
           ),
           slivers: [
-            _HomeAppBar(streak: summary?.streak, points: summary?.points),
+            // PC: thanh bên đã có logo, chuỗi / điểm chuyển xuống cạnh lời chào.
+            if (!context.isDesktop)
+              _HomeAppBar(streak: summary?.streak, points: summary?.points),
             SliverToBoxAdapter(child: content),
-            // +6 cho độ dày neu của thanh nav.
-            const SliverPadding(padding: EdgeInsets.only(bottom: 116)),
+            // Mobile: chừa chỗ cho thanh nav đáy (+6 độ dày neu).
+            SliverPadding(
+              padding: EdgeInsets.only(bottom: context.isWide ? 40 : 116),
+            ),
           ],
         ),
       ),
@@ -225,28 +240,48 @@ class _HomeAppBar extends StatelessWidget {
           children: [
             Text('Snaf', style: _HS.appBarTitle),
             const Spacer(),
-            Semantics(
-              label: 'Chuỗi $current ngày',
-              excludeSemantics: true,
-              child: _Pill(
-                icon: Icons.local_fire_department_rounded,
-                // Chuỗi đang chạy → lửa cam; chưa có chuỗi → xám.
-                iconColor: current > 0 ? Colors.deepOrange.shade500 : _kFaint,
-                text: '$current',
-              ),
-            ),
+            _StreakPill(current: current),
             const SizedBox(width: 6),
-            Semantics(
-              label: '${points?.total ?? 0} điểm',
-              excludeSemantics: true,
-              child: _Pill(
-                icon: Icons.emoji_events_rounded,
-                iconColor: const Color(0xFF7B5EA7),
-                text: '${_fmtInt(points?.total ?? 0)} điểm',
-              ),
-            ),
+            _PointsPill(total: points?.total ?? 0),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _StreakPill extends StatelessWidget {
+  final int current;
+  const _StreakPill({required this.current});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Chuỗi $current ngày',
+      excludeSemantics: true,
+      child: _Pill(
+        icon: Icons.local_fire_department_rounded,
+        // Chuỗi đang chạy → lửa cam; chưa có chuỗi → xám.
+        iconColor: current > 0 ? Colors.deepOrange.shade500 : _kFaint,
+        text: '$current',
+      ),
+    );
+  }
+}
+
+class _PointsPill extends StatelessWidget {
+  final int total;
+  const _PointsPill({required this.total});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '$total điểm',
+      excludeSemantics: true,
+      child: _Pill(
+        icon: Icons.emoji_events_rounded,
+        iconColor: const Color(0xFF7B5EA7),
+        text: '${_fmtInt(total)} điểm',
       ),
     );
   }
@@ -303,7 +338,63 @@ class _HomeContent extends ConsumerWidget {
 
     return LayoutBuilder(
       builder: (context, c) {
-        // Màn rộng (web/desktop): 2 cột, thành tích trải ngang bên dưới.
+        // PC: lời chào lớn + chuỗi/điểm trên một dòng; cột trái là việc cần
+        // làm hôm nay, cột phải là nhiệm vụ + nhận xét; huy hiệu xếp lưới
+        // (không cuộn ngang — cuộn ngang bằng chuột rất khó dùng).
+        if (context.isDesktop) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(32, 28, 32, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _Greeting(
+                        fullName: fullName,
+                        streak: summary.streak,
+                        large: true,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    _StreakPill(current: summary.streak.current),
+                    const SizedBox(width: 8),
+                    _PointsPill(total: summary.points.total),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 6,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          today,
+                          const SizedBox(height: 16),
+                          nextMeal,
+                          const SizedBox(height: 16),
+                          streakPoints,
+                          if (insightCard != null) ...[
+                            const SizedBox(height: 16),
+                            insightCard,
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 28),
+                    Expanded(flex: 5, child: missions),
+                  ],
+                ),
+                const SizedBox(height: 28),
+                _Achievements(items: summary.achievements, wrap: true),
+              ],
+            ),
+          );
+        }
+
+        // Màn rộng vừa (tablet): 2 cột, thành tích trải ngang bên dưới.
         if (c.maxWidth >= kWideContentWidth) {
           return Padding(
             padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
@@ -380,7 +471,14 @@ class _Greeting extends StatelessWidget {
   final String? fullName;
   final HomeStreak streak;
 
-  const _Greeting({required this.fullName, required this.streak});
+  /// PC: cỡ chữ tiêu đề trang.
+  final bool large;
+
+  const _Greeting({
+    required this.fullName,
+    required this.streak,
+    this.large = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -407,10 +505,10 @@ class _Greeting extends StatelessWidget {
           name.isEmpty ? '$hello!' : '$hello, $name!',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: _HS.greeting,
+          style: large ? _HS.greetingLarge : _HS.greeting,
         ),
         const SizedBox(height: 2),
-        Text(sub, style: _HS.greetingSub),
+        Text(sub, style: large ? _HS.greetingSubLarge : _HS.greetingSub),
       ],
     );
   }
@@ -1057,7 +1155,10 @@ class _InsightCard extends ConsumerWidget {
 class _Achievements extends StatelessWidget {
   final List<HomeAchievement> items;
 
-  const _Achievements({required this.items});
+  /// PC: xếp lưới xuống dòng thay vì dải cuộn ngang.
+  final bool wrap;
+
+  const _Achievements({required this.items, this.wrap = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1080,17 +1181,27 @@ class _Achievements extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        SizedBox(
-          height: 150,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            itemCount: sorted.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (_, i) => _BadgeTile(item: sorted[i]),
+        if (wrap)
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final a in sorted)
+                SizedBox(height: 138, child: _BadgeTile(item: a)),
+            ],
+          )
+        else
+          SizedBox(
+            height: 150,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              itemCount: sorted.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (_, i) => _BadgeTile(item: sorted[i]),
+            ),
           ),
-        ),
       ],
     );
   }

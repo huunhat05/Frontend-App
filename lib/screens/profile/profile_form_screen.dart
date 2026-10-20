@@ -8,6 +8,7 @@ import '../../data/models/api_response.dart';
 import '../../data/models/health_profile.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/profile_provider.dart';
+import '../../utils/responsive.dart';
 import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
@@ -179,28 +180,230 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
         ),
       ),
       body: SafeArea(
-        // Màn rộng: form/kết quả căn giữa, tối đa 560px (mobile không đổi).
-        child: MaxWidthBox(
-          maxWidth: 560,
-          child: _savedTargets != null
-            ? _ResultView(
-                targets: _savedTargets!,
-                mode: widget.mode,
-                onContinue: () {
-                  if (isSetup) {
-                    context.go(AppRoutes.mainHome);
-                  } else {
-                    context.pop();
-                  }
+        // Màn rộng: kết quả căn giữa tối đa 560px; form trải 2 cột tối đa
+        // 920px (mobile không đổi).
+        child: _savedTargets == null
+            ? LayoutBuilder(
+                builder: (context, box) {
+                  final wide = box.maxWidth >= kWideContentWidth;
+                  return MaxWidthBox(
+                    maxWidth: wide ? 920 : 560,
+                    // PC: form bám lề trái, thẳng hàng với tiêu đề trang.
+                    alignment: wide ? Alignment.topLeft : Alignment.topCenter,
+                    child: _buildForm(isSetup, wide: wide),
+                  );
                 },
               )
-            : _buildForm(isSetup),
-        ),
+            : MaxWidthBox(
+                maxWidth: 560,
+                child: _ResultView(
+                  targets: _savedTargets!,
+                  mode: widget.mode,
+                  onContinue: () {
+                    if (isSetup) {
+                      context.go(AppRoutes.mainHome);
+                    } else {
+                      context.pop();
+                    }
+                  },
+                ),
+              ),
       ),
     );
   }
 
-  Widget _buildForm(bool isSetup) {
+  static final _inputStyle =
+      GoogleFonts.inter(fontSize: 14, color: const Color(0xFF1F2937));
+  static final _inputHint =
+      GoogleFonts.inter(fontSize: 14, color: const Color(0xFFB8BEC8));
+
+  Widget _field(String label, Widget child) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [_FieldLabel(label), const SizedBox(height: 8), child],
+      );
+
+  /// [wide] (PC): các ô xếp 2 cột, nhóm lựa chọn trải ngang thành một hàng.
+  Widget _buildForm(bool isSetup, {bool wide = false}) {
+    final intro = Text(
+      'Nhập thông tin sức khỏe để Snaf tính mục tiêu dinh dưỡng phù hợp cho bạn.',
+      style: GoogleFonts.inter(
+        fontSize: 13,
+        color: const Color(0xFF6B7280),
+        height: 1.5,
+      ),
+    );
+
+    final name = _field(
+      'Họ và tên',
+      NeuTextField(
+        hint: 'Nguyễn Văn A',
+        controller: _fullNameCtrl,
+        main: true,
+        textInputAction: TextInputAction.next,
+        validator: (v) {
+          final trimmed = (v ?? '').trim();
+          if (trimmed.isEmpty) return null;
+          if (trimmed.length > 100) return 'Tối đa 100 ký tự';
+          return null;
+        },
+        style: _inputStyle,
+        hintStyle: _inputHint,
+      ),
+    );
+
+    final dob = _field(
+      'Ngày sinh',
+      NeuTapField(
+        text: _dob != null
+            ? DateFormat('dd/MM/yyyy').format(_dob!)
+            : 'Chọn ngày sinh',
+        isPlaceholder: _dob == null,
+        onTap: _pickDob,
+        main: true,
+        errorText: _dobError,
+        style: _inputStyle,
+        hintStyle: _inputHint,
+      ),
+    );
+
+    final gender = _field(
+      'Giới tính',
+      _ChoiceChips<Gender>(
+        values: Gender.values,
+        label: (g) => g.label,
+        selected: _gender,
+        errorText: _genderError,
+        expand: wide,
+        onChanged: (g) => setState(() {
+          _gender = g;
+          _genderError = null;
+        }),
+      ),
+    );
+
+    final height = _field(
+      'Chiều cao (cm)',
+      NeuTextField(
+        hint: '170',
+        controller: _heightCtrl,
+        main: true,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: TextInputAction.next,
+        validator: _heightValidator,
+        style: _inputStyle,
+        hintStyle: _inputHint,
+      ),
+    );
+
+    final weight = _field(
+      'Cân nặng (kg)',
+      NeuTextField(
+        hint: '65.5',
+        controller: _weightCtrl,
+        main: true,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: TextInputAction.next,
+        validator: _weightValidator,
+        style: _inputStyle,
+        hintStyle: _inputHint,
+      ),
+    );
+
+    final heightWeight = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: height),
+        const SizedBox(width: 12),
+        Expanded(child: weight),
+      ],
+    );
+
+    final activity = _field(
+      'Mức vận động',
+      _ChoiceChips<ActivityLevel>(
+        values: ActivityLevel.values,
+        label: (a) => a.label,
+        selected: _activity,
+        errorText: _activityError,
+        expand: wide,
+        onChanged: (a) => setState(() {
+          _activity = a;
+          _activityError = null;
+        }),
+      ),
+    );
+
+    final goal = _field(
+      'Mục tiêu',
+      _ChoiceChips<Goal>(
+        values: Goal.values,
+        label: (g) => g.label,
+        selected: _goal,
+        errorText: _goalError,
+        expand: wide,
+        onChanged: (g) => setState(() {
+          _goal = g;
+          _goalError = null;
+        }),
+      ),
+    );
+
+    final targetWeight = _field(
+      'Cân nặng mục tiêu (kg) — không bắt buộc',
+      NeuTextField(
+        hint: '60',
+        controller: _targetWeightCtrl,
+        main: true,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: TextInputAction.done,
+        validator: _targetWeightValidator,
+        style: _inputStyle,
+        hintStyle: _inputHint,
+      ),
+    );
+
+    final submit = NeuButton(
+      onPressed: _submit,
+      loading: _saving,
+      tone: NeuTones.violetPink,
+      height: 54,
+      width: wide ? 240 : double.infinity,
+      child: Text('Lưu hồ sơ', style: NeuText.button16Ink),
+    );
+
+    if (wide) {
+      Widget pair(Widget left, Widget right) => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: left),
+              const SizedBox(width: 28),
+              Expanded(child: right),
+            ],
+          );
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(32, 8, 32, 40),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (isSetup) ...[intro, const SizedBox(height: 20)],
+              pair(name, dob),
+              const SizedBox(height: 22),
+              pair(gender, heightWeight),
+              const SizedBox(height: 22),
+              activity,
+              const SizedBox(height: 22),
+              pair(goal, targetWeight),
+              const SizedBox(height: 32),
+              Align(alignment: Alignment.centerRight, child: submit),
+            ],
+          ),
+        ),
+      );
+    }
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       child: Form(
@@ -209,161 +412,22 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (isSetup)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Text(
-                  'Nhập thông tin sức khỏe để Snaf tính mục tiêu dinh dưỡng phù hợp cho bạn.',
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    color: const Color(0xFF6B7280),
-                    height: 1.5,
-                  ),
-                ),
-              ),
-            const _FieldLabel('Họ và tên'),
-            const SizedBox(height: 8),
-            NeuTextField(
-              hint: 'Nguyễn Văn A',
-              controller: _fullNameCtrl,
-              main: true,
-              textInputAction: TextInputAction.next,
-              validator: (v) {
-                final trimmed = (v ?? '').trim();
-                if (trimmed.isEmpty) return null;
-                if (trimmed.length > 100) return 'Tối đa 100 ký tự';
-                return null;
-              },
-              style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF1F2937)),
-              hintStyle: GoogleFonts.inter(fontSize: 14, color: const Color(0xFFB8BEC8)),
-            ),
+              Padding(padding: const EdgeInsets.only(bottom: 16), child: intro),
+            name,
             const SizedBox(height: 18),
-
-            const _FieldLabel('Ngày sinh'),
-            const SizedBox(height: 8),
-            NeuTapField(
-              text: _dob != null
-                  ? DateFormat('dd/MM/yyyy').format(_dob!)
-                  : 'Chọn ngày sinh',
-              isPlaceholder: _dob == null,
-              onTap: _pickDob,
-              main: true,
-              errorText: _dobError,
-              style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF1F2937)),
-              hintStyle: GoogleFonts.inter(fontSize: 14, color: const Color(0xFFB8BEC8)),
-            ),
+            dob,
             const SizedBox(height: 18),
-
-            const _FieldLabel('Giới tính'),
-            const SizedBox(height: 8),
-            _ChoiceChips<Gender>(
-              values: Gender.values,
-              label: (g) => g.label,
-              selected: _gender,
-              errorText: _genderError,
-              onChanged: (g) => setState(() {
-                _gender = g;
-                _genderError = null;
-              }),
-            ),
+            gender,
             const SizedBox(height: 18),
-
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const _FieldLabel('Chiều cao (cm)'),
-                      const SizedBox(height: 8),
-                      NeuTextField(
-                        hint: '170',
-                        controller: _heightCtrl,
-                        main: true,
-                        keyboardType:
-                            const TextInputType.numberWithOptions(decimal: true),
-                        textInputAction: TextInputAction.next,
-                        validator: _heightValidator,
-                        style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF1F2937)),
-                        hintStyle: GoogleFonts.inter(fontSize: 14, color: const Color(0xFFB8BEC8)),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const _FieldLabel('Cân nặng (kg)'),
-                      const SizedBox(height: 8),
-                      NeuTextField(
-                        hint: '65.5',
-                        controller: _weightCtrl,
-                        main: true,
-                        keyboardType:
-                            const TextInputType.numberWithOptions(decimal: true),
-                        textInputAction: TextInputAction.next,
-                        validator: _weightValidator,
-                        style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF1F2937)),
-                        hintStyle: GoogleFonts.inter(fontSize: 14, color: const Color(0xFFB8BEC8)),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+            heightWeight,
             const SizedBox(height: 18),
-
-            const _FieldLabel('Mức vận động'),
-            const SizedBox(height: 8),
-            _ChoiceChips<ActivityLevel>(
-              values: ActivityLevel.values,
-              label: (a) => a.label,
-              selected: _activity,
-              errorText: _activityError,
-              onChanged: (a) => setState(() {
-                _activity = a;
-                _activityError = null;
-              }),
-            ),
+            activity,
             const SizedBox(height: 18),
-
-            const _FieldLabel('Mục tiêu'),
-            const SizedBox(height: 8),
-            _ChoiceChips<Goal>(
-              values: Goal.values,
-              label: (g) => g.label,
-              selected: _goal,
-              errorText: _goalError,
-              onChanged: (g) => setState(() {
-                _goal = g;
-                _goalError = null;
-              }),
-            ),
+            goal,
             const SizedBox(height: 18),
-
-            const _FieldLabel('Cân nặng mục tiêu (kg) — không bắt buộc'),
-            const SizedBox(height: 8),
-            NeuTextField(
-              hint: '60',
-              controller: _targetWeightCtrl,
-              main: true,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              textInputAction: TextInputAction.done,
-              validator: _targetWeightValidator,
-              style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF1F2937)),
-              hintStyle: GoogleFonts.inter(fontSize: 14, color: const Color(0xFFB8BEC8)),
-            ),
+            targetWeight,
             const SizedBox(height: 28),
-
-            NeuButton(
-              onPressed: _submit,
-              loading: _saving,
-              tone: NeuTones.violetPink,
-              height: 54,
-              child: Text('Lưu hồ sơ', style: NeuText.button16Ink),
-            ),
+            submit,
           ],
         ),
       ),
@@ -424,39 +488,60 @@ class _ChoiceChips<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final String? errorText;
 
+  /// PC: các lựa chọn chia đều trên MỘT hàng (như segmented) thay vì xếp chồng.
+  final bool expand;
+
   const _ChoiceChips({
     required this.values,
     required this.label,
     required this.selected,
     required this.onChanged,
     this.errorText,
+    this.expand = false,
   });
+
+  Widget _chip(T v) {
+    final isSel = v == selected;
+    return NeuChip(
+      selected: isSel,
+      onTap: () => onChanged(v),
+      height: expand ? 46 : null,
+      padding: expand
+          ? const EdgeInsets.symmetric(horizontal: 8)
+          : const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Text(
+        label(v),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: GoogleFonts.inter(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: isSel ? NeuTones.violet.onColor : const Color(0xFF374151),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: values.map((v) {
-            final isSel = v == selected;
-            return NeuChip(
-              selected: isSel,
-              onTap: () => onChanged(v),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Text(
-                label(v),
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: isSel ? NeuTones.violet.onColor : const Color(0xFF374151),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
+        if (expand)
+          Row(
+            children: [
+              for (var i = 0; i < values.length; i++) ...[
+                if (i > 0) const SizedBox(width: 10),
+                Expanded(child: _chip(values[i])),
+              ],
+            ],
+          )
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: values.map(_chip).toList(),
+          ),
         NeuFieldError(message: errorText, tailX: 16),
       ],
     );

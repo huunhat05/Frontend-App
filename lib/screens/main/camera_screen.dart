@@ -12,6 +12,8 @@ import '../../navigation/navigation_types.dart';
 import '../../providers/subscription_provider.dart';
 import '../../widgets/pro/paywall_sheet.dart';
 import '../../utils/picked_image.dart';
+import '../../utils/responsive.dart';
+import '../../widgets/layout/desktop_frame.dart';
 import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
@@ -90,6 +92,10 @@ class _CameraScreenState extends State<CameraScreen>
   // Ảnh đang xem lại (null = đang ở chế độ camera live).
   XFile? _reviewImage;
 
+  // Web trên PC: mở trang là ô tải ảnh, KHÔNG tự xin quyền webcam (ít ai chụp
+  // món ăn bằng webcam). Người dùng bấm "Dùng webcam" mới khởi động camera.
+  bool _uploadFirst = false;
+
   // ── Lifecycle ──────────────────────────────────────────────────────────────
 
   @override
@@ -97,7 +103,14 @@ class _CameraScreenState extends State<CameraScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // Kick off permission + init on first frame so context is available.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _requestAndInit());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (kIsWeb && context.isDesktop) {
+        setState(() => _uploadFirst = true);
+      } else {
+        _requestAndInit();
+      }
+    });
   }
 
   @override
@@ -114,6 +127,7 @@ class _CameraScreenState extends State<CameraScreen>
       // giải phóng camera (tránh preview đen). Chỉ khởi động lại khi quay lại
       // nếu controller đã bị mất hoặc stream không còn hoạt động.
       if (state == AppLifecycleState.resumed &&
+          !_uploadFirst &&
           _webFallbackMessage == null &&
           _reviewImage == null &&
           mounted) {
@@ -429,7 +443,7 @@ class _CameraScreenState extends State<CameraScreen>
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) context.go(from);
       },
-      child: Scaffold(
+      child: context.isDesktop ? _buildDesktop() : Scaffold(
         // Nền sáng theo mockup mới
         backgroundColor: const Color(0xFFF7F7F8),
         body: SafeArea(
@@ -562,6 +576,133 @@ class _CameraScreenState extends State<CameraScreen>
             ],
           ),
           ),
+        ),
+      ),
+    );
+  }
+
+  // ── Bố cục PC ──────────────────────────────────────────────────────────────
+  //
+  // Trang web thường: tiêu đề + một khung lớn ở giữa. Mặc định là ô tải ảnh;
+  // webcam là lựa chọn phụ. Nút dùng nhãn chữ thay cho nút tròn chỉ có icon.
+
+  void _startWebcam() {
+    setState(() => _uploadFirst = false);
+    _requestAndInit();
+  }
+
+  Widget _buildDesktop() {
+    final reviewing = _reviewImage != null;
+    final showUpload =
+        !reviewing && (_uploadFirst || (kIsWeb && _webFallbackMessage != null));
+
+    final Widget stage;
+    if (reviewing) {
+      stage = pickedImage(_reviewImage!.path, fit: BoxFit.contain);
+    } else if (showUpload) {
+      stage = _DesktopUploadPanel(
+        message: _webFallbackMessage,
+        busy: _isBusy,
+        onPick: _pickFromGallery,
+        onUseWebcam: _uploadFirst ? _startWebcam : null,
+      );
+    } else {
+      stage = Stack(
+        fit: StackFit.expand,
+        children: [
+          _buildPreviewContent(),
+          const IgnorePointer(child: _CornerBracketOverlay()),
+        ],
+      );
+    }
+
+    final Widget actions;
+    if (reviewing) {
+      actions = Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          NeuButton(
+            onPressed: _isBusy ? null : _discardReview,
+            tone: NeuTones.secondaryButton,
+            height: 52,
+            width: 190,
+            child: Text('Chọn ảnh khác', style: NeuText.button16Ink),
+          ),
+          const SizedBox(width: 16),
+          NeuButton(
+            onPressed: _confirmReview,
+            tone: NeuTones.violet,
+            height: 52,
+            width: 250,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.auto_awesome_rounded,
+                    size: 20, color: NeuTones.violet.onColor),
+                const SizedBox(width: 8),
+                Text('Phân tích món ăn', style: NeuText.button16Ink),
+              ],
+            ),
+          ),
+        ],
+      );
+    } else if (showUpload) {
+      actions = const SizedBox.shrink();
+    } else {
+      actions = Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _OptionButton(
+            icon: Icons.photo_library_rounded,
+            onTap: _pickFromGallery,
+          ),
+          const SizedBox(width: 56),
+          _ShutterButton(isBusy: _isBusy, onTap: _takePicture),
+          const SizedBox(width: 56),
+          _OptionButton(
+            icon: Icons.cameraswitch_rounded,
+            onTap: _flipCamera,
+          ),
+        ],
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const PageHeader(
+              title: 'Chụp món ăn',
+              subtitle:
+                  'Tải ảnh món ăn lên, AI sẽ ước tính calo và các chất dinh dưỡng.',
+              actions: [_PhotoQuotaChip()],
+              padding: EdgeInsets.fromLTRB(32, 28, 32, 20),
+            ),
+            Expanded(
+              child: MaxWidthBox(
+                maxWidth: 900,
+                alignment: Alignment.center,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 32),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(NeuRadius.card),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Container(color: NeuTones.mainWhite.base),
+                        stage,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: showUpload ? 16 : 24),
+              child: actions,
+            ),
+          ],
         ),
       ),
     );
@@ -877,6 +1018,104 @@ class _WebUploadPlaceholder extends StatelessWidget {
                 tone: NeuTones.violet,
                 onPressed: onPick,
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// PC: ô tải ảnh chiếm cả khung — nút chính có nhãn, webcam là lựa chọn phụ.
+class _DesktopUploadPanel extends StatelessWidget {
+  final String? message;
+  final bool busy;
+  final VoidCallback onPick;
+
+  /// null = không mời dùng webcam nữa (đã thử và không mở được).
+  final VoidCallback? onUseWebcam;
+
+  const _DesktopUploadPanel({
+    required this.message,
+    required this.busy,
+    required this.onPick,
+    required this.onUseWebcam,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 96,
+                height: 96,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: _kPastelGradient,
+                ),
+                child: const Icon(Icons.add_photo_alternate_rounded,
+                    color: Colors.white, size: 44),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Chọn ảnh món ăn',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.baloo2(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF1F2937),
+                  height: 1.2,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                message ??
+                    'Ảnh JPG hoặc PNG chụp rõ món ăn, đủ sáng và thấy trọn đĩa '
+                        'sẽ cho kết quả chính xác hơn.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  color: const Color(0xFF6B7280),
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 24),
+              NeuButton(
+                onPressed: busy ? null : onPick,
+                tone: NeuTones.violet,
+                height: 52,
+                width: 240,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.upload_rounded,
+                        size: 20, color: NeuTones.violet.onColor),
+                    const SizedBox(width: 8),
+                    Text('Chọn ảnh từ máy', style: NeuText.button16Ink),
+                  ],
+                ),
+              ),
+              if (onUseWebcam != null) ...[
+                const SizedBox(height: 10),
+                TextButton.icon(
+                  onPressed: busy ? null : onUseWebcam,
+                  icon: const Icon(Icons.videocam_outlined, size: 18),
+                  label: Text(
+                    'Dùng webcam',
+                    style: GoogleFonts.inter(
+                        fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFF6D28D9),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

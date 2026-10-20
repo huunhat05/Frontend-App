@@ -13,10 +13,10 @@ final profileRoutes = <RouteBase>[
   ),
   GoRoute(
     path: AppRoutes.profileEdit,
-    pageBuilder: (_, state) => fadeThroughPage(state: state, child: const ProfileFormScreen(mode: ProfileFormMode.edit)),
+    pageBuilder: (_, state) => framedPage(state: state, navIndex: 4, child: const ProfileFormScreen(mode: ProfileFormMode.edit)),
   ),
   GoRoute(
     path: AppRoutes.profileChangePassword,
-    pageBuilder: (_, state) => fadeThroughPage(state: state, child: const ChangePasswordScreen()),
+    pageBuilder: (_, state) => framedPage(state: state, navIndex: 4, child: const ChangePasswordScreen()),
   ),
 ];

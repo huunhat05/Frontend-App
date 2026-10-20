@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -10,6 +12,8 @@ import '../../providers/coach_provider.dart';
 import '../../providers/subscription_provider.dart';
 import '../../widgets/pro/paywall_sheet.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/responsive.dart';
+import '../../widgets/layout/desktop_frame.dart';
 import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_status/neu_dialog_shell.dart';
@@ -152,43 +156,70 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     final asyncState = ref.watch(coachChatNotifierProvider);
     _applyDraft(ref.watch(coachDraftProvider));
 
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 20,
-        title: Text('AI Coach', style: NeuText.heading18),
-        actions: [
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert_rounded, color: AppColors.textPrimary),
-            onSelected: (v) {
-              if (v == 'clear') _confirmClear();
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'clear', child: Text('Xoá lịch sử trò chuyện')),
-            ],
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: SafeArea(
-        // Màn rộng: khung chat căn giữa, tối đa 820px (mobile không đổi).
-        child: MaxWidthBox(
+    final menu = PopupMenuButton<String>(
+      icon: const Icon(Icons.more_vert_rounded, color: AppColors.textPrimary),
+      onSelected: (v) {
+        if (v == 'clear') _confirmClear();
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 'clear', child: Text('Xoá lịch sử trò chuyện')),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        // PC: bỏ app bar kiểu điện thoại, dùng tiêu đề trang + khung chat giữa.
+        final wide = box.maxWidth >= kWideContentWidth;
+        final chat = MaxWidthBox(
           maxWidth: 820,
           child: asyncState.when(
-          loading: () => const Center(child: CircularProgressIndicator(color: Color(0xFFA78BFA))),
-          error: (e, _) => _ErrorBody(
-            message: e is ApiException ? e.friendlyMessage : 'Không tải được lịch sử trò chuyện.',
-            onRetry: () => ref.invalidate(coachChatNotifierProvider),
+            loading: () => const Center(child: CircularProgressIndicator(color: Color(0xFFA78BFA))),
+            error: (e, _) => _ErrorBody(
+              message: e is ApiException ? e.friendlyMessage : 'Không tải được lịch sử trò chuyện.',
+              onRetry: () => ref.invalidate(coachChatNotifierProvider),
+            ),
+            data: (state) => _buildChat(state, wide: wide),
           ),
-          data: (state) => _buildChat(state),
+        );
+        return Scaffold(
+          appBar: wide
+              ? null
+              : AppBar(
+                  titleSpacing: 20,
+                  title: Text('AI Coach', style: NeuText.heading18),
+                  actions: [menu, const SizedBox(width: 8)],
+                ),
+          body: SafeArea(
+            child: wide
+                ? Column(
+                    children: [
+                      PageHeader(
+                        title: 'AI Coach',
+                        subtitle: 'Hỏi về bữa ăn, mục tiêu và thói quen dinh dưỡng của bạn.',
+                        actions: [menu],
+                        padding: const EdgeInsets.fromLTRB(32, 28, 24, 8),
+                      ),
+                      Expanded(child: chat),
+                    ],
+                  )
+                : chat,
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
-  Widget _buildChat(CoachChatState state) {
+  Widget _buildChat(CoachChatState state, {bool wide = false}) {
     if (state.messages.isEmpty) {
-      return _EmptyState(onPickPrompt: _send);
+      // PC: vẫn có ô nhập ngay dưới lời chào để gõ câu hỏi đầu tiên.
+      if (!wide) return _EmptyState(onPickPrompt: _send);
+      return Column(
+        children: [
+          Expanded(child: _EmptyState(onPickPrompt: _send, wide: true)),
+          _buildQuotaLine(state),
+          _buildInputBar(state),
+        ],
+      );
     }
 
     // reverse:true → index 0 hiển thị ở đáy (mới nhất). Đảo danh sách
@@ -332,10 +363,107 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
 
 class _EmptyState extends StatelessWidget {
   final ValueChanged<String> onPickPrompt;
-  const _EmptyState({required this.onPickPrompt});
+  final bool wide;
+  const _EmptyState({required this.onPickPrompt, this.wide = false});
+
+  static const _promptIcons = [
+    Icons.fact_check_outlined,
+    Icons.dinner_dining_outlined,
+    Icons.insights_rounded,
+    Icons.egg_alt_outlined,
+  ];
+
+  /// PC: câu hỏi mẫu thành lưới 2 cột các thẻ có icon.
+  Widget _buildWide() {
+    Widget card(int i) {
+      final p = _kStarterPrompts[i];
+      return Expanded(
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onPickPrompt(p),
+            child: NeuCard(
+              radius: 20,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  Icon(_promptIcons[i % _promptIcons.length],
+                      size: 20, color: const Color(0xFF7C3AED)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      p,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                          fontSize: 14, fontWeight: FontWeight.w600, color: _kInk),
+                    ),
+                  ),
+                  const Icon(Icons.north_east_rounded,
+                      size: 16, color: Color(0xFF9CA3AF)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(28),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 80,
+                height: 80,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(colors: [Color(0xFFA78BFA), Color(0xFF818CF8)]),
+                ),
+                child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 36),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                'Chào bạn! Mình là AI Coach dinh dưỡng',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.baloo2(
+                    fontSize: 24, fontWeight: FontWeight.w700, color: _kInk, height: 1.2),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Chọn một câu hỏi bên dưới hoặc gõ điều bạn muốn biết.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(fontSize: 14, color: _kMuted),
+              ),
+              const SizedBox(height: 28),
+              for (var i = 0; i < _kStarterPrompts.length; i += 2) ...[
+                if (i > 0) const SizedBox(height: 12),
+                Row(
+                  children: [
+                    card(i),
+                    const SizedBox(width: 12),
+                    if (i + 1 < _kStarterPrompts.length)
+                      card(i + 1)
+                    else
+                      const Spacer(),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (wide) return _buildWide();
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
@@ -390,7 +518,9 @@ class _MessageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final isUser = message.role == CoachRole.user;
     final bubble = Container(
-      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.8),
+      // PC: bong bóng không kéo dài quá 600px dù cửa sổ rất rộng.
+      constraints: BoxConstraints(
+          maxWidth: math.min(MediaQuery.sizeOf(context).width * 0.8, 600)),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: isUser ? const Color(0xFFE6D9F5) : const Color(0xFFF6F4FB),

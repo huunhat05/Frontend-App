@@ -88,14 +88,20 @@ final mainShellRoute = StatefulShellRoute.indexedStack(
 // giữ state.  Query param `?from=` giúp nút đóng trở về tab đã mở camera.
 final cameraRoute = GoRoute(
   path: AppRoutes.mainCamera,
-  pageBuilder: (_, state) => fadePage(state: state, child: const CameraScreen()),
+  pageBuilder: (_, state) => framedPage(
+    state: state,
+    navIndex: 2,
+    heavy: true,
+    child: const CameraScreen(),
+  ),
 );
 
 // Route màn kết quả dinh dưỡng — nhận imagePath qua extra.
 final nutritionRoute = GoRoute(
   path: AppRoutes.mainNutrition,
-  pageBuilder: (context, state) => fadeThroughPage(
+  pageBuilder: (context, state) => framedPage(
     state: state,
+    navIndex: 2,
     child: NutritionResultScreen(imagePath: state.extra as String),
   ),
 );
