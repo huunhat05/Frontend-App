@@ -131,9 +131,11 @@ class MainShell extends StatelessWidget {
 
   void _onNavTap(BuildContext context, int navIndex, String path) {
     if (navIndex == 2) {
-      // Camera FAB: navigate to the full-screen camera route.
-      // Pass `from` so the camera's close button can return here.
-      context.go('${AppRoutes.mainCamera}?from=$path');
+      // Camera FAB: push (không phải go) → shell + các tab vẫn sống bên dưới,
+      // đóng camera chỉ cần pop. go() thay cả stack nên mỗi lần đóng camera
+      // phải dựng lại toàn bộ shell (~200ms khựng trên web).
+      // `from` vẫn giữ cho trường hợp vào thẳng /main/camera (không có gì để pop).
+      context.push('${AppRoutes.mainCamera}?from=$path');
     } else {
       final branchIndex = _navToBranch[navIndex];
       // goBranch keeps each branch's own navigation stack and scroll

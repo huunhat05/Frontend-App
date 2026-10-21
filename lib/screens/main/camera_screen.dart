@@ -397,7 +397,14 @@ class _CameraScreenState extends State<CameraScreen>
 
     try {
       final picker = ImagePicker();
-      final file = await picker.pickImage(source: ImageSource.gallery);
+      // Thu nhỏ ngay lúc chọn: web không qua compressImageForUpload nên ảnh
+      // gốc 12MP (3-10MB) sẽ bị upload nguyên → chậm/timeout trên 4G.
+      final file = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1280,
+        maxHeight: 1280,
+        imageQuality: 82,
+      );
       if (!mounted) return;
 
       if (file != null) {
@@ -438,10 +445,14 @@ class _CameraScreenState extends State<CameraScreen>
     final from = GoRouterState.of(context).uri.queryParameters['from'] ??
         AppRoutes.mainHome;
 
+    // Mở bằng push → pop về shell còn sống bên dưới; vào thẳng bằng link
+    // (không có gì để pop) thì go(from) như cũ.
+    void close() => context.canPop() ? context.pop() : context.go(from);
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) context.go(from);
+        if (!didPop) close();
       },
       child: context.isDesktop ? _buildDesktop() : Scaffold(
         // Nền sáng theo mockup mới
@@ -479,7 +490,7 @@ class _CameraScreenState extends State<CameraScreen>
                           size: 44,
                           iconSize: 24,
                           iconColor: const Color(0xFF1F2937),
-                          onPressed: () => context.go(from),
+                          onPressed: close,
                         ),
                       ),
                     ),

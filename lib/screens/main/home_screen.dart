@@ -780,7 +780,8 @@ class _NextMealCard extends StatelessWidget {
                 child: _WhiteAction(
                   icon: Icons.photo_camera_rounded,
                   label: 'Chụp món',
-                  onTap: () => context.go(
+                  // push giữ shell sống bên dưới — xem MainShell._onNavTap.
+                  onTap: () => context.push(
                     '${AppRoutes.mainCamera}?from=${AppRoutes.mainHome}',
                   ),
                 ),

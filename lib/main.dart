@@ -229,6 +229,24 @@ class _SnafAppState extends ConsumerState<SnafApp> with WidgetsBindingObserver {
       theme: AppTheme.light,
       routerConfig: router,
       debugShowCheckedModeBanner: false,
+      scrollBehavior: const _SnafScrollBehavior(),
     );
   }
+}
+
+/// Cuộn đồng bộ toàn app theo cảm giác trang Home: quán tính + nảy mép
+/// (Bouncing), không có hiệu ứng stretch của Android — stretch biến dạng cả
+/// trang mỗi khung hình khi chạm mép nên cuộn trông khựng. Scrollable nào tự
+/// truyền `physics` (vd NeverScrollable) vẫn giữ nguyên.
+class _SnafScrollBehavior extends MaterialScrollBehavior {
+  const _SnafScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics();
+
+  @override
+  Widget buildOverscrollIndicator(
+          BuildContext context, Widget child, ScrollableDetails details) =>
+      child;
 }

@@ -1564,6 +1564,11 @@ class _MealPhoto extends StatelessWidget {
           cacheKey: _cacheKey,
           height: _size,
           width: _size,
+          // Giải mã ở cỡ hiển thị thay vì ảnh gốc (có ảnh cũ tới 12MP): GPU
+          // không phải thu nhỏ ảnh lớn mỗi khung khi cuộn. Chỉ đặt chiều
+          // ngang (×1.5 dư cho ảnh ngang khi cover) để giữ đúng tỉ lệ ảnh.
+          memCacheWidth:
+              (_size * MediaQuery.devicePixelRatioOf(context) * 1.5).round(),
           fit: BoxFit.cover,
           placeholder: (_, __) => Container(
             height: _size,
