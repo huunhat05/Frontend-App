@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -22,11 +23,33 @@ import '../../widgets/app_toast.dart';
 const _kInk = Color(0xFF1F2937);
 const _kMuted = Color(0xFF6B7280);
 
+/// Nền vùng chat — tím rất nhạt để thẻ trả lời trắng của AI nổi lên.
+const _kBg = Color(0xFFF7F5FB);
+const _kLine = Color(0xFFE6E0F0);
+const _kViolet = Color(0xFF6233C4);
+const _kVioletInk = Color(0xFF5826A8);
+const _kError = Color(0xFFB91C1C);
+
+/// Cùng gradient với nút clay tím ([ClayPalette.violet]) — bong bóng người
+/// dùng và avatar AI cùng một màu thương hiệu.
+const _kVioletGradient = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [Color(0xFF8257E0), Color(0xFF6233C4)],
+);
+
 const _kStarterPrompts = [
   'Hôm nay tôi ăn ổn không?',
   'Tối nay nên ăn gì?',
   'Tuần này tôi ăn uống thế nào?',
   'Làm sao để ăn đủ protein?',
+];
+
+const _kPromptIcons = [
+  Icons.fact_check_outlined,
+  Icons.dinner_dining_outlined,
+  Icons.insights_rounded,
+  Icons.egg_alt_outlined,
 ];
 
 /// Màn AI Coach — trò chuyện dinh dưỡng với AI (thay cho tab "Tin nhắn" mock
@@ -41,6 +64,7 @@ class AiCoachScreen extends ConsumerStatefulWidget {
 class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
   final _scrollCtrl = ScrollController();
   final _inputCtrl = TextEditingController();
+  final _inputFocus = FocusNode();
   bool _loadingMore = false;
 
   @override
@@ -54,6 +78,7 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     _scrollCtrl.removeListener(_onScroll);
     _scrollCtrl.dispose();
     _inputCtrl.dispose();
+    _inputFocus.dispose();
     super.dispose();
   }
 
@@ -94,6 +119,12 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     } else {
       ref.read(entitlementsProvider.notifier).refresh();
     }
+  }
+
+  Future<void> _copy(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    AppToast.success(context, 'Đã sao chép câu trả lời');
   }
 
   Future<void> _confirmClear() async {
@@ -155,16 +186,40 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
   Widget build(BuildContext context) {
     final asyncState = ref.watch(coachChatNotifierProvider);
     _applyDraft(ref.watch(coachDraftProvider));
+    final state = asyncState.valueOrNull;
+    final isPro = ref.watch(entitlementsProvider).valueOrNull?.isPro ?? false;
 
     final menu = PopupMenuButton<String>(
-      icon: const Icon(Icons.more_vert_rounded, color: AppColors.textPrimary),
+      tooltip: 'Tuỳ chọn',
+      icon: const Icon(Icons.more_vert_rounded, color: _kInk),
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       onSelected: (v) {
         if (v == 'clear') _confirmClear();
       },
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: 'clear', child: Text('Xoá lịch sử trò chuyện')),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'clear',
+          child: Row(
+            children: [
+              const Icon(Icons.delete_outline_rounded, size: 20, color: _kError),
+              const SizedBox(width: 10),
+              Text('Xoá lịch sử trò chuyện',
+                  style: GoogleFonts.inter(fontSize: 14, color: _kInk)),
+            ],
+          ),
+        ),
       ],
     );
+
+    final quota = state == null
+        ? null
+        : _QuotaPill(
+            remaining: state.remainingToday,
+            limit: state.dailyLimit,
+            onTap: isPro ? null : () => showPaywall(context, PaywallReason.coachLimit),
+          );
 
     return LayoutBuilder(
       builder: (context, box) {
@@ -173,21 +228,29 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
         final chat = MaxWidthBox(
           maxWidth: 820,
           child: asyncState.when(
-            loading: () => const Center(child: CircularProgressIndicator(color: Color(0xFFA78BFA))),
+            loading: () => const Center(child: CircularProgressIndicator(color: _kViolet)),
             error: (e, _) => _ErrorBody(
               message: e is ApiException ? e.friendlyMessage : 'Không tải được lịch sử trò chuyện.',
               onRetry: () => ref.invalidate(coachChatNotifierProvider),
             ),
-            data: (state) => _buildChat(state, wide: wide),
+            data: (state) => _buildChat(state, isPro: isPro, wide: wide),
           ),
         );
         return Scaffold(
+          backgroundColor: _kBg,
           appBar: wide
               ? null
               : AppBar(
-                  titleSpacing: 20,
-                  title: Text('AI Coach', style: NeuText.heading18),
-                  actions: [menu, const SizedBox(width: 8)],
+                  backgroundColor: Colors.white,
+                  toolbarHeight: 64,
+                  titleSpacing: 16,
+                  shape: const Border(bottom: BorderSide(color: _kLine)),
+                  title: const _CoachTitle(),
+                  actions: [
+                    if (quota != null) quota,
+                    menu,
+                    const SizedBox(width: 4),
+                  ],
                 ),
           body: SafeArea(
             child: wide
@@ -196,7 +259,7 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
                       PageHeader(
                         title: 'AI Coach',
                         subtitle: 'Hỏi về bữa ăn, mục tiêu và thói quen dinh dưỡng của bạn.',
-                        actions: [menu],
+                        actions: [if (quota != null) quota, menu],
                         padding: const EdgeInsets.fromLTRB(32, 28, 24, 8),
                       ),
                       Expanded(child: chat),
@@ -209,15 +272,19 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     );
   }
 
-  Widget _buildChat(CoachChatState state, {bool wide = false}) {
+  Widget _buildChat(CoachChatState state, {required bool isPro, bool wide = false}) {
+    final bottom = state.limitReached
+        ? _LimitCard(
+            isPro: isPro,
+            onUpgrade: () => showPaywall(context, PaywallReason.coachLimit),
+          )
+        : _buildInputBar(state);
+
     if (state.messages.isEmpty) {
-      // PC: vẫn có ô nhập ngay dưới lời chào để gõ câu hỏi đầu tiên.
-      if (!wide) return _EmptyState(onPickPrompt: _send);
       return Column(
         children: [
-          Expanded(child: _EmptyState(onPickPrompt: _send, wide: true)),
-          _buildQuotaLine(state),
-          _buildInputBar(state),
+          Expanded(child: _EmptyState(onPickPrompt: _send, wide: wide)),
+          bottom,
         ],
       );
     }
@@ -232,7 +299,7 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
           child: ListView.builder(
             controller: _scrollCtrl,
             reverse: true,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             itemCount: reversedMessages.length +
                 (state.sending ? 1 : 0) +
                 (state.loadingMore || state.historyLocked ? 1 : 0),
@@ -241,11 +308,28 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
                 return const _TypingIndicator();
               }
               final offset = state.sending ? 1 : 0;
-              if (i - offset < reversedMessages.length) {
-                final msg = reversedMessages[i - offset];
-                return _MessageBubble(
-                  message: msg,
-                  onRetry: msg.failed ? () => _retry(msg) : null,
+              final idx = i - offset;
+              if (idx < reversedMessages.length) {
+                final msg = reversedMessages[idx];
+                // Mốc ngày phía trên tin đầu tiên của mỗi ngày (tin kế tiếp
+                // trong danh sách đảo là tin CŨ hơn).
+                final older = idx + 1 < reversedMessages.length
+                    ? reversedMessages[idx + 1]
+                    : null;
+                final showDate = older == null ||
+                    !DateUtils.isSameDay(older.createdAt, msg.createdAt);
+                // stretch: Column mặc định căn giữa → bong bóng người dùng
+                // (tự co theo nội dung) bị kéo vào giữa thay vì sát phải.
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (showDate) _DateSeparator(date: msg.createdAt),
+                    _MessageBubble(
+                      message: msg,
+                      onRetry: msg.failed ? () => _retry(msg) : null,
+                      onCopy: () => _copy(msg.content),
+                    ),
+                  ],
                 );
               }
               // Gói Free: tin cũ hơn N ngày bị ẩn → dòng mời nâng cấp ở đầu lịch sử.
@@ -261,246 +345,358 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
                   child: SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFA78BFA)),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: _kViolet),
                   ),
                 ),
               );
             },
           ),
         ),
-        _buildQuotaLine(state),
-        _buildInputBar(state),
+        bottom,
       ],
     );
   }
 
-  Widget _buildQuotaLine(CoachChatState state) {
-    final isPro = ref.watch(entitlementsProvider).valueOrNull?.isPro ?? false;
-    final text = Text(
-      state.limitReached
-          ? 'Bạn đã dùng hết lượt hỏi AI Coach hôm nay'
-          : 'Còn ${state.remainingToday}/${state.dailyLimit} lượt hôm nay',
-      style: GoogleFonts.inter(
-        fontSize: 11,
-        color: state.limitReached ? const Color(0xFFB91C1C) : _kMuted,
-      ),
-    );
+  Widget _buildInputBar(CoachChatState state) {
+    final enabled = !state.sending;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
-      child: Row(
-        children: [
-          Flexible(child: text),
-          // Gói Free sắp/đã hết lượt → lối tắt nâng cấp ngay cạnh số lượt.
-          if (!isPro && state.remainingToday <= 2)
-            GestureDetector(
-              onTap: () => showPaywall(context, PaywallReason.coachLimit),
-              child: Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: Text(
-                  'Nâng cấp Pro',
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF7C3AED),
-                    decoration: TextDecoration.underline,
-                    decorationColor: const Color(0xFF7C3AED),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+      child: ListenableBuilder(
+        listenable: Listenable.merge([_inputCtrl, _inputFocus]),
+        builder: (context, _) {
+          final focused = _inputFocus.hasFocus;
+          final canSend = enabled && _inputCtrl.text.trim().isNotEmpty;
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.fromLTRB(18, 4, 5, 5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                color: focused ? const Color(0xFFA78BFA) : _kLine,
+                width: focused ? 1.6 : 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF6233C4).withValues(alpha: focused ? .14 : .08),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 9),
+                    child: TextField(
+                      controller: _inputCtrl,
+                      focusNode: _inputFocus,
+                      enabled: enabled,
+                      minLines: 1,
+                      maxLines: 5,
+                      maxLength: 1000,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _send(),
+                      buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
+                      keyboardType: TextInputType.multiline,
+                      cursorColor: _kViolet,
+                      style: GoogleFonts.inter(fontSize: 15, height: 1.45, color: _kInk),
+                      decoration: neuBareInputDecoration(
+                        hintText: state.sending ? 'AI Coach đang trả lời...' : 'Hỏi AI Coach về bữa ăn...',
+                        hintStyle: GoogleFonts.inter(fontSize: 15, height: 1.45, color: const Color(0xFF9CA3AF)),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInputBar(CoachChatState state) {
-    final enabled = !state.limitReached && !state.sending;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: NeuInsetShell(
-              main: true,
-              height: null, // co giãn 1→4 dòng
-              radius: 24,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              child: TextField(
-                controller: _inputCtrl,
-                enabled: enabled,
-                minLines: 1,
-                maxLines: 4,
-                maxLength: 1000,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _send(),
-                buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
-                keyboardType: TextInputType.multiline,
-                cursorColor: const Color(0xFF7B5EA7),
-                style: GoogleFonts.inter(fontSize: 14, height: 1.4, color: _kInk),
-                decoration: neuBareInputDecoration(
-                  hintText: enabled ? 'Hỏi AI Coach...' : 'Đã hết lượt hỏi hôm nay',
-                  hintStyle: GoogleFonts.inter(fontSize: 14, height: 1.4, color: const Color(0xFFB8BEC8)),
+                const SizedBox(width: 8),
+                NeuIconButton(
+                  icon: Icons.arrow_upward_rounded,
+                  size: 44,
+                  depth: NeuDepth.s,
+                  tone: NeuTones.violet,
+                  iconSize: 22,
+                  tooltip: 'Gửi',
+                  onPressed: canSend ? () => _send() : null,
                 ),
-              ),
+              ],
             ),
-          ),
-          const SizedBox(width: 8),
-          NeuIconButton(
-            icon: Icons.send_rounded,
-            size: 48,
-            tone: NeuTones.violetPink,
-            iconColor: const Color(0xFF5826A8),
-            onPressed: enabled ? () => _send() : null,
-          ),
-        ],
+          );
+        },
       ),
     );
   }
 }
 
-// ─── Trạng thái rỗng — chip gợi ý mở đầu hội thoại ───────────────────────────
+// ─── Header ──────────────────────────────────────────────────────────────────
+
+class _CoachAvatar extends StatelessWidget {
+  final double size;
+  const _CoachAvatar({this.size = 40});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: _kVioletGradient,
+        border: Border.all(color: Colors.white, width: size >= 64 ? 4 : 2),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF6233C4).withValues(alpha: .28),
+            blurRadius: size * .4,
+            offset: Offset(0, size * .12),
+          ),
+        ],
+      ),
+      child: Icon(Icons.auto_awesome_rounded, color: Colors.white, size: size * .48),
+    );
+  }
+}
+
+class _CoachTitle extends StatelessWidget {
+  const _CoachTitle();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const _CoachAvatar(size: 40),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('AI Coach', style: NeuText.heading18.copyWith(height: 1.1)),
+              const SizedBox(height: 2),
+              Text(
+                'Trợ lý dinh dưỡng AI',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(fontSize: 12.5, color: _kMuted),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Số lượt hỏi còn lại hôm nay — bấm để mở paywall (gói Free).
+class _QuotaPill extends StatelessWidget {
+  final int remaining;
+  final int limit;
+  final VoidCallback? onTap;
+
+  const _QuotaPill({required this.remaining, required this.limit, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final out = remaining <= 0;
+    final low = remaining <= 2;
+    final fg = out ? _kError : (low ? const Color(0xFF92650A) : _kVioletInk);
+    final bg = out
+        ? const Color(0xFFFDECEC)
+        : (low ? const Color(0xFFFBF2DC) : const Color(0xFFF0EAFB));
+    return Semantics(
+      button: onTap != null,
+      label: 'Còn $remaining trên $limit lượt hỏi hôm nay',
+      child: Tooltip(
+        message: 'Lượt hỏi AI Coach hôm nay',
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.bolt_rounded, size: 16, color: fg),
+                    const SizedBox(width: 3),
+                    Text(
+                      '$remaining/$limit',
+                      style: GoogleFonts.inter(
+                          fontSize: 13, fontWeight: FontWeight.w700, color: fg),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Trạng thái rỗng — thẻ gợi ý mở đầu hội thoại ────────────────────────────
 
 class _EmptyState extends StatelessWidget {
   final ValueChanged<String> onPickPrompt;
   final bool wide;
   const _EmptyState({required this.onPickPrompt, this.wide = false});
 
-  static const _promptIcons = [
-    Icons.fact_check_outlined,
-    Icons.dinner_dining_outlined,
-    Icons.insights_rounded,
-    Icons.egg_alt_outlined,
-  ];
+  Widget _card(int i) {
+    final p = _kStarterPrompts[i];
+    return _PromptCard(
+      icon: _kPromptIcons[i % _kPromptIcons.length],
+      label: p,
+      onTap: () => onPickPrompt(p),
+    );
+  }
 
-  /// PC: câu hỏi mẫu thành lưới 2 cột các thẻ có icon.
-  Widget _buildWide() {
-    Widget card(int i) {
-      final p = _kStarterPrompts[i];
-      return Expanded(
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onPickPrompt(p),
-            child: NeuCard(
-              radius: 20,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(
-                children: [
-                  Icon(_promptIcons[i % _promptIcons.length],
-                      size: 20, color: const Color(0xFF7C3AED)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      p,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                          fontSize: 14, fontWeight: FontWeight.w600, color: _kInk),
-                    ),
-                  ),
-                  const Icon(Icons.north_east_rounded,
-                      size: 16, color: Color(0xFF9CA3AF)),
-                ],
-              ),
+  @override
+  Widget build(BuildContext context) {
+    final prompts = <Widget>[];
+    if (wide) {
+      // PC: lưới 2 cột.
+      for (var i = 0; i < _kStarterPrompts.length; i += 2) {
+        if (i > 0) prompts.add(const SizedBox(height: 12));
+        prompts.add(Row(
+          children: [
+            Expanded(child: _card(i)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: i + 1 < _kStarterPrompts.length
+                  ? _card(i + 1)
+                  : const SizedBox.shrink(),
             ),
-          ),
-        ),
-      );
+          ],
+        ));
+      }
+    } else {
+      for (var i = 0; i < _kStarterPrompts.length; i++) {
+        if (i > 0) prompts.add(const SizedBox(height: 10));
+        prompts.add(_card(i));
+      }
     }
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(28),
+        padding: EdgeInsets.fromLTRB(20, wide ? 28 : 24, 20, 16),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(colors: [Color(0xFFA78BFA), Color(0xFF818CF8)]),
-                ),
-                child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 36),
-              ),
-              const SizedBox(height: 18),
+              _CoachAvatar(size: wide ? 88 : 76),
+              SizedBox(height: wide ? 20 : 16),
               Text(
-                'Chào bạn! Mình là AI Coach dinh dưỡng',
+                'Chào bạn! Mình là AI Coach',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.baloo2(
-                    fontSize: 24, fontWeight: FontWeight.w700, color: _kInk, height: 1.2),
+                    fontSize: wide ? 26 : 22,
+                    fontWeight: FontWeight.w700,
+                    color: _kInk,
+                    height: 1.2),
               ),
               const SizedBox(height: 6),
               Text(
-                'Chọn một câu hỏi bên dưới hoặc gõ điều bạn muốn biết.',
+                'Hỏi mình về bữa ăn, mục tiêu và thói quen dinh dưỡng của bạn.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(fontSize: 14, color: _kMuted),
+                style: GoogleFonts.inter(fontSize: 14.5, color: _kMuted, height: 1.45),
               ),
-              const SizedBox(height: 28),
-              for (var i = 0; i < _kStarterPrompts.length; i += 2) ...[
-                if (i > 0) const SizedBox(height: 12),
-                Row(
-                  children: [
-                    card(i),
-                    const SizedBox(width: 12),
-                    if (i + 1 < _kStarterPrompts.length)
-                      card(i + 1)
-                    else
-                      const Spacer(),
-                  ],
+              const SizedBox(height: 24),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 10),
+                  child: Text(
+                    'GỢI Ý CÂU HỎI',
+                    style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: .8,
+                        color: const Color(0xFF8B83A0)),
+                  ),
                 ),
-              ],
+              ),
+              ...prompts,
+              const SizedBox(height: 18),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.info_outline_rounded, size: 14, color: Color(0xFF9CA3AF)),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'AI có thể sai sót và không thay thế tư vấn y tế.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF8B8F99)),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+class _PromptCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _PromptCard({required this.icon, required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    if (wide) return _buildWide();
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(colors: [Color(0xFFA78BFA), Color(0xFF818CF8)]),
-              ),
-              child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 32),
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: _kLine),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        splashColor: const Color(0x1A6233C4),
+        highlightColor: const Color(0x0D6233C4),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0EAFB),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, size: 20, color: _kViolet),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                        fontSize: 14.5, fontWeight: FontWeight.w600, color: _kInk, height: 1.3),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.arrow_forward_rounded, size: 18, color: Color(0xFFA79FBA)),
+              ],
             ),
-            const SizedBox(height: 16),
-            Text(
-              'Chào bạn! Mình là AI Coach dinh dưỡng',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.baloo2(fontSize: 16, fontWeight: FontWeight.w700, color: _kInk),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Hỏi mình bất cứ điều gì về chế độ ăn, mục tiêu dinh dưỡng của bạn nhé.',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(fontSize: 13, color: _kMuted),
-            ),
-            const SizedBox(height: 20),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: _kStarterPrompts
-                  .map((p) => NeuChip(onTap: () => onPickPrompt(p), child: Text(p, style: NeuText.chip12Ink)))
-                  .toList(),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -509,67 +705,230 @@ class _EmptyState extends StatelessWidget {
 
 // ─── Bong bóng tin nhắn ───────────────────────────────────────────────────────
 
+class _DateSeparator extends StatelessWidget {
+  final DateTime date;
+  const _DateSeparator({required this.date});
+
+  String _label() {
+    final now = DateTime.now();
+    if (DateUtils.isSameDay(date, now)) return 'Hôm nay';
+    if (DateUtils.isSameDay(date, now.subtract(const Duration(days: 1)))) {
+      return 'Hôm qua';
+    }
+    return DateFormat('dd/MM/yyyy').format(date);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEDE8F5),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            _label(),
+            style: GoogleFonts.inter(
+                fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF6B6480)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Nội dung trả lời của AI: văn bản thuần, dòng bắt đầu bằng "- " / "• " /
+/// "* " được vẽ thành gạch đầu dòng (backend dặn Gemini không dùng markdown
+/// phức tạp, chỉ gạch đầu dòng + xuống dòng).
+class _RichReply extends StatelessWidget {
+  final String text;
+  final TextStyle style;
+  const _RichReply({required this.text, required this.style});
+
+  static final _bullet = RegExp(r'^\s*[-•*]\s+');
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = text.trim().split('\n');
+    final children = <Widget>[];
+    var gap = false;
+    for (final raw in lines) {
+      final line = raw.trimRight();
+      if (line.trim().isEmpty) {
+        gap = true;
+        continue;
+      }
+      if (children.isNotEmpty) {
+        children.add(SizedBox(height: gap ? 10 : 4));
+      }
+      gap = false;
+      final m = _bullet.firstMatch(line);
+      if (m != null) {
+        children.add(Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: EdgeInsets.only(top: (style.fontSize ?? 15) * .55, right: 10, left: 2),
+              child: Container(
+                width: 6,
+                height: 6,
+                decoration: const BoxDecoration(color: Color(0xFF8257E0), shape: BoxShape.circle),
+              ),
+            ),
+            Expanded(child: Text(line.substring(m.end), style: style)),
+          ],
+        ));
+      } else {
+        children.add(Text(line, style: style));
+      }
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+  }
+}
+
 class _MessageBubble extends StatelessWidget {
   final CoachMessage message;
   final VoidCallback? onRetry;
-  const _MessageBubble({required this.message, this.onRetry});
+  final VoidCallback onCopy;
+  const _MessageBubble({required this.message, required this.onCopy, this.onRetry});
+
+  static final _body = GoogleFonts.inter(fontSize: 15, color: _kInk, height: 1.5);
+  static final _meta = GoogleFonts.inter(fontSize: 12, color: _kMuted);
 
   @override
   Widget build(BuildContext context) {
     final isUser = message.role == CoachRole.user;
-    final bubble = Container(
-      // PC: bong bóng không kéo dài quá 600px dù cửa sổ rất rộng.
-      constraints: BoxConstraints(
-          maxWidth: math.min(MediaQuery.sizeOf(context).width * 0.8, 600)),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: isUser ? const Color(0xFFE6D9F5) : const Color(0xFFF6F4FB),
-        border: isUser ? null : Border.all(color: const Color(0xFFE9E4F3)),
-        borderRadius: BorderRadius.only(
-          topLeft: const Radius.circular(16),
-          topRight: const Radius.circular(16),
-          bottomLeft: Radius.circular(isUser ? 16 : 4),
-          bottomRight: Radius.circular(isUser ? 4 : 16),
-        ),
-      ),
-      child: Text(
-        message.content,
-        style: GoogleFonts.inter(fontSize: 13.5, color: _kInk, height: 1.4),
+    // PC: bong bóng không kéo dài quá 600px dù cửa sổ rất rộng.
+    final maxW = math.min(MediaQuery.sizeOf(context).width * (isUser ? .78 : .82), 600.0);
+    return isUser ? _user(maxW) : _assistant(maxW);
+  }
+
+  Widget _user(double maxW) {
+    final failed = message.failed;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Container(
+            constraints: BoxConstraints(maxWidth: maxW),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+            decoration: BoxDecoration(
+              gradient: failed ? null : _kVioletGradient,
+              color: failed ? const Color(0xFFFDECEC) : null,
+              border: failed ? Border.all(color: const Color(0xFFF5B5B5)) : null,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(20),
+                topRight: Radius.circular(20),
+                bottomLeft: Radius.circular(20),
+                bottomRight: Radius.circular(6),
+              ),
+              boxShadow: failed
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: const Color(0xFF6233C4).withValues(alpha: .22),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+            ),
+            child: Text(
+              message.content,
+              style: _body.copyWith(color: failed ? _kInk : Colors.white),
+            ),
+          ),
+          const SizedBox(height: 4),
+          if (failed)
+            TextButton.icon(
+              onPressed: onRetry,
+              style: TextButton.styleFrom(
+                foregroundColor: _kError,
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                visualDensity: VisualDensity.compact,
+              ),
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: Text('Gửi lỗi · Thử lại',
+                  style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700)),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Text(
+                message.pending ? 'Đang gửi...' : DateFormat('HH:mm').format(message.createdAt),
+                style: _meta,
+              ),
+            ),
+        ],
       ),
     );
+  }
 
+  Widget _assistant(double maxW) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Column(
-        crossAxisAlignment: isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
-            children: [bubble],
-          ),
-          const SizedBox(height: 3),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
-            children: [
-              if (message.failed) ...[
-                const Icon(Icons.error_outline_rounded, size: 13, color: Color(0xFFB91C1C)),
-                const SizedBox(width: 3),
+          const _CoachAvatar(size: 30),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 GestureDetector(
-                  onTap: onRetry,
-                  child: Text(
-                    'Thử lại',
-                    style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFFB91C1C)),
+                  onLongPress: onCopy,
+                  child: Container(
+                    constraints: BoxConstraints(maxWidth: maxW - 38),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      border: Border.all(color: _kLine),
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(6),
+                        topRight: Radius.circular(20),
+                        bottomLeft: Radius.circular(20),
+                        bottomRight: Radius.circular(20),
+                      ),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x0F2A1B4D),
+                          blurRadius: 14,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: _RichReply(text: message.content, style: _body),
                   ),
                 ),
-              ] else if (message.pending) ...[
-                Text('Đang gửi...', style: GoogleFonts.inter(fontSize: 10.5, color: _kMuted)),
-              ] else ...[
-                Text(DateFormat('HH:mm').format(message.createdAt),
-                    style: GoogleFonts.inter(fontSize: 10.5, color: _kMuted)),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: Text(
+                        'AI Coach · ${DateFormat('HH:mm').format(message.createdAt)}',
+                        style: _meta,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    IconButton(
+                      onPressed: onCopy,
+                      tooltip: 'Sao chép',
+                      icon: const Icon(Icons.content_copy_rounded, size: 15),
+                      color: const Color(0xFF8B83A0),
+                      constraints: const BoxConstraints(minWidth: 40, minHeight: 36),
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
+                ),
               ],
-            ],
+            ),
           ),
         ],
       ),
@@ -583,27 +942,38 @@ class _TypingIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF6F4FB),
-              border: Border.all(color: const Color(0xFFE9E4F3)),
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(16),
-                topRight: Radius.circular(16),
-                bottomRight: Radius.circular(16),
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Semantics(
+        label: 'AI Coach đang soạn câu trả lời',
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const _CoachAvatar(size: 30),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border.all(color: _kLine),
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(6),
+                  topRight: Radius.circular(20),
+                  bottomLeft: Radius.circular(20),
+                  bottomRight: Radius.circular(20),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(width: 30, height: 10, child: _TypingDots()),
+                  const SizedBox(width: 10),
+                  Text('Đang soạn câu trả lời',
+                      style: GoogleFonts.inter(fontSize: 13, color: _kMuted)),
+                ],
               ),
             ),
-            child: const SizedBox(
-              width: 28,
-              height: 12,
-              child: _TypingDots(),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -639,14 +1009,78 @@ class _TypingDotsState extends State<_TypingDots> with SingleTickerProviderState
             return Opacity(
               opacity: 0.4 + 0.6 * scale,
               child: Container(
-                width: 6,
-                height: 6,
-                decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFA78BFA)),
+                width: 7,
+                height: 7,
+                decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF8257E0)),
               ),
             );
           }),
         );
       },
+    );
+  }
+}
+
+/// Thay ô nhập khi đã hết lượt hỏi hôm nay.
+class _LimitCard extends StatelessWidget {
+  final bool isPro;
+  final VoidCallback onUpgrade;
+  const _LimitCard({required this.isPro, required this.onUpgrade});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: _kLine),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFDECEC),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.hourglass_bottom_rounded, size: 20, color: _kError),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Đã hết lượt hỏi hôm nay',
+                      style: GoogleFonts.inter(
+                          fontSize: 14, fontWeight: FontWeight.w700, color: _kInk)),
+                  const SizedBox(height: 2),
+                  Text(
+                    isPro ? 'Lượt hỏi sẽ được làm mới vào ngày mai.' : 'Nâng cấp Pro để hỏi thêm ngay.',
+                    style: GoogleFonts.inter(fontSize: 12.5, color: _kMuted),
+                  ),
+                ],
+              ),
+            ),
+            if (!isPro) ...[
+              const SizedBox(width: 10),
+              NeuButton(
+                onPressed: onUpgrade,
+                tone: NeuTones.violet,
+                width: 104,
+                height: 44,
+                depth: NeuDepth.m,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text('Nâng cấp', style: NeuText.button16Ink.copyWith(fontSize: 15)),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -694,34 +1128,37 @@ class _HistoryLockedBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: Center(
         child: Material(
-          color: const Color(0xFFF6F0FF),
+          color: const Color(0xFFF0EAFB),
           borderRadius: BorderRadius.circular(16),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
             onTap: onUpgrade,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.lock_clock_rounded, size: 16, color: Color(0xFF7C3AED)),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text.rich(
-                      TextSpan(children: [
-                        TextSpan(
-                          text: 'Tin nhắn cũ hơn đã được ẩn. ',
-                          style: GoogleFonts.inter(fontSize: 12, color: _kMuted),
-                        ),
-                        TextSpan(
-                          text: 'Xem với Pro',
-                          style: GoogleFonts.inter(
-                              fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF7C3AED)),
-                        ),
-                      ]),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.lock_clock_rounded, size: 16, color: _kViolet),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text.rich(
+                        TextSpan(children: [
+                          TextSpan(
+                            text: 'Tin nhắn cũ hơn đã được ẩn. ',
+                            style: GoogleFonts.inter(fontSize: 13, color: _kMuted),
+                          ),
+                          TextSpan(
+                            text: 'Xem với Pro',
+                            style: GoogleFonts.inter(
+                                fontSize: 13, fontWeight: FontWeight.w700, color: _kViolet),
+                          ),
+                        ]),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
