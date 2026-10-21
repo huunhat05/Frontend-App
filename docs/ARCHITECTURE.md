@@ -8,8 +8,8 @@ Tài liệu này mô tả kiến trúc code để nắm nhanh trước khi phát
 
 - **Sản phẩm:** Snaf — theo dõi dinh dưỡng bằng ảnh chụp món ăn, có AI phân tích, gợi ý
   món và AI Coach.
-- **Phạm vi repo:** frontend Flutter, chạy trên **Android** và **web** (webapp trên điện
-  thoại và bản PC). Chưa có target iOS.
+- **Phạm vi repo:** frontend Flutter, chỉ chạy trên điện thoại (**Android**, khoá màn
+  hình dọc). Chưa có target iOS. Bản web được phát triển riêng (Next.js).
 - **Backend:** repo `Backend-App` (Spring Boot). Mọi dữ liệu đi qua REST API; app còn có
   **chế độ demo** thay toàn bộ lớp dữ liệu bằng bản giả trong bộ nhớ.
 
@@ -24,7 +24,7 @@ Tài liệu này mô tả kiến trúc code để nắm nhanh trước khi phát
 | Lưu token           | `flutter_secure_storage`                                         |
 | Lưu cục bộ khác     | `shared_preferences` (onboarding, thông báo đã ẩn...)            |
 | Camera / ảnh        | `camera`, `image_picker`, `permission_handler`, `flutter_image_compress` |
-| Đăng nhập Google    | `google_sign_in`, `google_sign_in_web`                           |
+| Đăng nhập Google    | `google_sign_in`                           |
 | Khác                | `cached_network_image`, `qr_flutter`, `package_info_plus`, `url_launcher`, `intl` |
 | Codegen (dev)       | `build_runner`, `riverpod_generator`                             |
 
@@ -97,9 +97,6 @@ có thể chọn không hiện lại.
   neumorphism (nút, ô nhập, thanh nav, chip đang chọn, và tối đa một hai thẻ chính mỗi
   trang qua `NeuCard(raised: true)`). Thẻ thông tin mặc định **phẳng** (nền + viền mảnh)
   để trang không chói.
-- **Responsive:** `lib/utils/responsive.dart` — mobile `< 600`, tablet `600–1023`,
-  desktop `>= 1024`. Giao diện mobile là gốc; tablet / desktop chỉ bổ sung bố cục
-  (thường là hai cột).
 - **`app_colors.dart` / `app_theme.dart`** — màu thương hiệu và `ThemeData` Material 3.
 
 ## 7. Chế độ demo
@@ -113,8 +110,7 @@ có thể chọn không hiện lại.
 
 ## 8. Test
 
-`test/` có unit test và widget test (model, điểm bữa ăn, luồng thanh toán, màn Pro, bố
-cục responsive, màn Thống kê...). Chạy bằng `flutter test`.
+`test/` có unit test và widget test (model, điểm bữa ăn, luồng thanh toán, màn Pro, màn Thống kê...). Chạy bằng `flutter test`.
 
 Chưa có test cho: trang Home, chế độ Tháng, camera, hộp thoại thông báo.
 
@@ -124,5 +120,4 @@ Chưa có test cho: trang Home, chế độ Tháng, camera, hộp thoại thông
   `data/repositories/`, bản `Demo*` trong `data/demo/`, rồi provider.
 - Ảnh món ăn dùng URL ký tạm (query đổi mỗi lần tải) — khi hiển thị bằng
   `CachedNetworkImage` phải đặt `cacheKey` bỏ phần query, nếu không ảnh sẽ tải lại liên tục.
-- Trên web, bóng neumorphism được vẽ sẵn thành ảnh và cache (`neu_surface.dart`) để cuộn
-  không giật.
+

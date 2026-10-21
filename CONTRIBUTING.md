@@ -7,7 +7,7 @@ Cảm ơn bạn đã tham gia phát triển Snaf! Tài liệu này mô tả quy 
 ```bash
 flutter --version    # cần Flutter 3.44.x (stable)
 flutter pub get      # cài dependencies
-flutter run -d chrome   # web; bỏ "-d chrome" để chạy trên thiết bị Android
+flutter run             # chạy trên thiết bị / máy ảo Android
 ```
 
 Xem chi tiết trong [README.md](README.md) và kiến trúc trong

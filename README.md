@@ -2,8 +2,8 @@
 
 > Ứng dụng theo dõi dinh dưỡng: chụp món ăn, AI tính calo và các chất, theo dõi mục tiêu mỗi ngày.
 
-Snaf là ứng dụng **Flutter** chạy trên **Android** và **web** (webapp trên điện thoại và
-bản PC). Repo này chứa toàn bộ frontend: giao diện, điều hướng, state management và
+Snaf là ứng dụng **Flutter** dành cho điện thoại (**Android**, khoá màn hình dọc). Bản web
+được phát triển riêng (Next.js, repo `Frontend-Webapp`). Repo này chứa toàn bộ frontend: giao diện, điều hướng, state management và
 lớp gọi API. App kết nối **backend thật** (repo `Backend-App`); ngoài ra có **chế độ
 demo** chạy hoàn toàn bằng dữ liệu giả trong máy để xem giao diện mà không cần server.
 
@@ -25,7 +25,6 @@ Các chức năng chính:
 | ------------ | --------------------------- | --------------------------------------------- |
 | Flutter SDK  | **3.44.x** (channel stable) | Đang dùng Flutter 3.44.2 / Dart 3.12          |
 | Dart SDK     | `>=3.3.0 <4.0.0`            | Đi kèm Flutter                                |
-| Chrome       | bất kỳ bản mới              | Chạy và debug web                             |
 | Android SDK  | theo `flutter doctor`       | Chỉ cần khi build / chạy trên Android         |
 
 ```bash
@@ -34,7 +33,7 @@ flutter doctor
 flutter devices
 ```
 
-Repo có target **`web/`** và **`android/`**. Chưa có `ios/`.
+Repo có target **`android/`**. Chưa có `ios/`.
 
 ---
 
@@ -45,7 +44,6 @@ git clone https://github.com/Snaf-App/Frontend-App.git
 cd Frontend-App
 flutter pub get
 
-flutter run -d chrome          # web
 flutter run                    # thiết bị / máy ảo Android đang kết nối
 ```
 
@@ -69,12 +67,11 @@ bằng `--dart-define` (xem mục 3).
 | `SNAF_API_BASE_URL`        | `https://snaf.xemtruyen.live/api/v1`      | Địa chỉ backend                                                |
 | `GOOGLE_SERVER_CLIENT_ID`  | client ID trong `lib/data/api_client.dart` | OAuth client loại "Web" để đăng nhập Google                    |
 | `SNAF_DEMO_LOGIN`          | `true` ở debug, `false` ở release         | Cho phép đăng nhập tài khoản demo                              |
-| `SNAF_NEU_RASTER_CACHE`    | `true`                                    | Cache ảnh bóng neumorphism trên web; tắt khi cần debug hiển thị |
 
 Ví dụ:
 
 ```bash
-flutter run -d chrome --dart-define=SNAF_API_BASE_URL=http://localhost:8080/api/v1
+flutter run --dart-define=SNAF_API_BASE_URL=http://localhost:8080/api/v1
 ```
 
 ---
@@ -82,20 +79,8 @@ flutter run -d chrome --dart-define=SNAF_API_BASE_URL=http://localhost:8080/api/
 ## 4. Build
 
 ```bash
-# Web (output: build/web) — bản đang dùng để deploy
-flutter build web --wasm
-
-# Web kèm tài khoản demo
-flutter build web --wasm --dart-define=SNAF_DEMO_LOGIN=true
-
 # Android
 flutter build apk --release
-```
-
-Xem thử bản web đã build bằng một static server bất kỳ, ví dụ:
-
-```bash
-python -m http.server 8000 --directory build/web
 ```
 
 `android/gradle.properties` đã giới hạn RAM và số worker của Gradle để build không
@@ -140,14 +125,13 @@ Frontend-App/
 │   │   ├── pro/                  # Snaf Pro, chọn gói, thanh toán QR
 │   │   └── app_status/           # màn bảo trì
 │   ├── theme/                    # app_colors, app_theme, neu_tokens
-│   ├── utils/                    # responsive, nén ảnh, chọn ảnh theo nền tảng
+│   ├── utils/                    # nén ảnh, hiển thị ảnh đã chọn
 │   └── widgets/
 │       ├── neu/                  # Bộ widget giao diện dùng chung (nút, thẻ, ô nhập, chip)
-│       ├── nav_bar/              # Thanh nav cong (mobile) và thanh bên (PC)
+│       ├── nav_bar/              # Thanh nav cong
 │       └── ...                   # nutrition, stats, pro, auth, layout, app_status, brand
 ├── assets/                       # Ảnh và font đóng gói sẵn
 ├── android/                      # Target Android
-├── web/                          # index.html, manifest, icon
 ├── test/                         # Unit test và widget test
 └── docs/ARCHITECTURE.md
 ```
