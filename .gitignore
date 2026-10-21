@@ -57,3 +57,6 @@ app.*.map.json
 google-services.json
 GoogleService-Info.plist
 firebase_options.dart
+
+# Báo cáo Gradle sinh ra khi build Android
+/android/build/
