@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../brand/app_logo.dart';
-import '../brand/brand_backdrop.dart';
+import '../brand/sparkle_field.dart';
 
 /// Nền gradient thương hiệu cho các màn auth dạng "header + sheet form":
 /// gradient logo, sao 4 cánh, chữ S trắng mờ làm hoạ tiết ở góc phải.

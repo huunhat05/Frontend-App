@@ -25,9 +25,7 @@ class TokenStorage {
     required String accessToken,
     required String refreshToken,
   }) async {
-    // Ghi TUẦN TỰ: trên web, lần ghi đầu tiên sinh khoá mã hoá; ghi song song
-    // sẽ sinh 2 khoá, khoá sau đè khoá trước → giá trị ghi trước không giải mã
-    // được nữa (request treo, không logout được).
+    // Ghi TUẦN TỰ (không song song) vào secure storage.
     await _storage.write(key: _kAccessToken, value: accessToken);
     await _storage.write(key: _kRefreshToken, value: refreshToken);
   }

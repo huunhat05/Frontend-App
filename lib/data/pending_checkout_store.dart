@@ -4,8 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models/billing.dart';
 
-/// Lưu đơn thanh toán đang chờ để khôi phục khi reload trang web / app bị
-/// kill giữa chừng (GoRouter `extra` mất khi reload). Mọi lỗi storage đều
+/// Lưu đơn thanh toán đang chờ để khôi phục khi app bị
+/// kill giữa chừng (GoRouter `extra` bị mất). Mọi lỗi storage đều
 /// bị nuốt — đây chỉ là tiện ích, không được làm hỏng luồng thanh toán.
 class PendingCheckoutStore {
   PendingCheckoutStore._();

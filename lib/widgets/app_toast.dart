@@ -15,7 +15,7 @@ enum AppToastType { success, error, info }
 /// - Thẻ sáng cùng tông nền neu, bóng mềm; màu trạng thái chỉ nằm ở huy hiệu
 ///   icon bên trái.
 /// - Toast mới thay toast cũ (không xếp hàng). Chạm để đóng, vuốt lên/ngang
-///   để bỏ qua. Màn rộng (web PC) giới hạn 440px, căn giữa.
+///   để bỏ qua. Rộng tối đa 440px, căn giữa.
 abstract final class AppToast {
   static _ToastHandle? _current;
 

@@ -110,68 +110,25 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       ),
     );
 
-    return LayoutBuilder(builder: (context, box) {
-      if (box.maxWidth >= kProWideBreakpoint) {
-        return ProScaffold(
-          title: 'Thanh toán',
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(32, 12, 32, 40),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1000),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(width: 420, child: CheckoutSteps(current: 1)),
-                    const SizedBox(height: 24),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: methods),
-                        const SizedBox(width: 32),
-                        SizedBox(
-                          width: 380,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              summary,
-                              const SizedBox(height: 18),
-                              payButton,
-                              const SizedBox(height: 12),
-                              terms,
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      }
-
-      return ProScaffold(
-        title: 'Thanh toán',
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const CheckoutSteps(current: 1),
-              const SizedBox(height: 20),
-              summary,
-              const SizedBox(height: 24),
-              methods,
-              const SizedBox(height: 12),
-              terms,
-            ],
-          ),
+    return ProScaffold(
+      title: 'Thanh toán',
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const CheckoutSteps(current: 1),
+            const SizedBox(height: 20),
+            summary,
+            const SizedBox(height: 24),
+            methods,
+            const SizedBox(height: 12),
+            terms,
+          ],
         ),
-        bottomBar: ProBottomBar(caption: 'Tổng thanh toán', amount: formatVnd(_cycle.price), button: payButton),
-      );
-    });
+      ),
+      bottomBar: ProBottomBar(caption: 'Tổng thanh toán', amount: formatVnd(_cycle.price), button: payButton),
+    );
   }
 }
 

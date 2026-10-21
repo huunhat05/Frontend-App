@@ -11,7 +11,7 @@ import 'page_transitions.dart';
 final proRoutes = <RouteBase>[
   GoRoute(
     path: AppRoutes.pro,
-    pageBuilder: (_, state) => framedPage(state: state, child: const ProScreen()),
+    pageBuilder: (_, state) => fadeThroughPage(state: state, child: const ProScreen()),
   ),
   GoRoute(
     path: AppRoutes.proCheckout,
@@ -21,19 +21,19 @@ final proRoutes = <RouteBase>[
         (c) => c.apiValue == raw,
         orElse: () => BillingCycle.yearly,
       );
-      return framedPage(state: state, child: CheckoutScreen(initialCycle: cycle));
+      return fadeThroughPage(state: state, child: CheckoutScreen(initialCycle: cycle));
     },
   ),
   GoRoute(
     path: AppRoutes.proPayment,
-    // extra mất khi reload trang web → PaymentRoute tự khôi phục từ storage,
+    // extra có thể mất (vd. app bị kill) → PaymentRoute tự khôi phục từ storage,
     // không có gì để khôi phục thì quay về chọn gói.
     pageBuilder: (_, state) =>
-        framedPage(state: state, child: PaymentRoute(extra: state.extra)),
+        fadeThroughPage(state: state, child: PaymentRoute(extra: state.extra)),
   ),
   GoRoute(
     path: AppRoutes.proSuccess,
-    pageBuilder: (_, state) => framedPage(
+    pageBuilder: (_, state) => fadeThroughPage(
       state: state,
       child: PaymentSuccessScreen(cycle: state.extra as BillingCycle?),
     ),

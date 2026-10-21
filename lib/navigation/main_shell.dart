@@ -8,10 +8,7 @@ import '../screens/main/home_screen.dart';
 import '../screens/main/nutrition_result_screen.dart';
 import '../screens/main/profile_screen.dart';
 import '../screens/main/stats_screen.dart';
-import '../utils/responsive.dart';
-import '../widgets/layout/max_width_box.dart';
 import '../widgets/nav_bar/curved_nav_bar.dart';
-import '../widgets/nav_bar/side_nav_bar.dart';
 
 // Tab giữ NoTransitionPage có chủ đích: StatefulShellRoute.indexedStack chỉ đổi
 // visibility giữa các branch (không push/pop page) nên transition của page
@@ -53,7 +50,7 @@ final mainShellRoute = StatefulShellRoute.indexedStack(
     ),
     StatefulShellBranch(
       // Dựng sẵn khi vào shell → lần đầu bấm tab không bị khựng (build +
-      // layout lần đầu ~150ms trên máy yếu, nhất là web) và dữ liệu có sẵn.
+      // layout lần đầu ~150ms trên máy yếu) và dữ liệu có sẵn.
       preload: true,
       routes: [
         GoRoute(
@@ -72,7 +69,7 @@ final mainShellRoute = StatefulShellRoute.indexedStack(
     ),
     StatefulShellBranch(
       // Dựng sẵn khi vào shell → lần đầu bấm tab không bị khựng (build +
-      // layout lần đầu ~150ms trên máy yếu, nhất là web) và dữ liệu có sẵn.
+      // layout lần đầu ~150ms trên máy yếu) và dữ liệu có sẵn.
       preload: true,
       routes: [
         GoRoute(
@@ -88,10 +85,8 @@ final mainShellRoute = StatefulShellRoute.indexedStack(
 // giữ state.  Query param `?from=` giúp nút đóng trở về tab đã mở camera.
 final cameraRoute = GoRoute(
   path: AppRoutes.mainCamera,
-  pageBuilder: (_, state) => framedPage(
+  pageBuilder: (_, state) => fadePage(
     state: state,
-    navIndex: 2,
-    heavy: true,
     child: const CameraScreen(),
   ),
 );
@@ -99,9 +94,8 @@ final cameraRoute = GoRoute(
 // Route màn kết quả dinh dưỡng — nhận imagePath qua extra.
 final nutritionRoute = GoRoute(
   path: AppRoutes.mainNutrition,
-  pageBuilder: (context, state) => framedPage(
+  pageBuilder: (context, state) => fadeThroughPage(
     state: state,
-    navIndex: 2,
     child: NutritionResultScreen(imagePath: state.extra as String),
   ),
 );
@@ -114,9 +108,6 @@ final nutritionRoute = GoRoute(
 //   camera FAB          → navIndex 2  (handled separately, routes to cameraRoute)
 //   branch 2 (messages) → navIndex 3
 //   branch 3 (profile)  → navIndex 4
-
-/// Chiều rộng tối đa của vùng nội dung trên màn rộng.
-const double kShellContentMaxWidth = 1200;
 
 class MainShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
@@ -133,7 +124,7 @@ class MainShell extends StatelessWidget {
     if (navIndex == 2) {
       // Camera FAB: push (không phải go) → shell + các tab vẫn sống bên dưới,
       // đóng camera chỉ cần pop. go() thay cả stack nên mỗi lần đóng camera
-      // phải dựng lại toàn bộ shell (~200ms khựng trên web).
+      // phải dựng lại toàn bộ shell (~200ms khựng).
       // `from` vẫn giữ cho trường hợp vào thẳng /main/camera (không có gì để pop).
       context.push('${AppRoutes.mainCamera}?from=$path');
     } else {
@@ -152,28 +143,6 @@ class MainShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final currentNavIndex = _branchToNav[navigationShell.currentIndex];
     final path = GoRouterState.of(context).uri.path;
-
-    // Màn rộng (>= 600): sidebar bên trái thay cho CurvedNavBar; nội dung
-    // căn giữa với chiều rộng tối đa. Mobile giữ nguyên bottom nav cong.
-    if (context.isWide) {
-      return Scaffold(
-        body: Row(
-          children: [
-            SideNavBar(
-              currentIndex: currentNavIndex,
-              extended: context.isDesktop,
-              onTap: (i) => _onNavTap(context, i, path),
-            ),
-            Expanded(
-              child: MaxWidthBox(
-                maxWidth: kShellContentMaxWidth,
-                child: navigationShell,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
 
     return Scaffold(
       body: navigationShell,

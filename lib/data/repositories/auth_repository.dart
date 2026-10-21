@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:google_sign_in/google_sign_in.dart';
 import '../api_client.dart';
 import '../models/api_response.dart';
@@ -39,14 +38,6 @@ abstract interface class AuthRepository {
   /// của backend qua `/auth/google`. Ném [ApiException] nếu thất bại; nếu user
   /// huỷ chọn tài khoản thì code là [AuthRepository.googleCanceledCode].
   Future<void> loginWithGoogle();
-
-  /// Web: khởi tạo Google Identity Services (clientId) và trả về stream sự
-  /// kiện đăng nhập do nút `renderButton` phát ra. Chỉ dùng trên web.
-  Future<Stream<GoogleSignInAuthenticationEvent>> googleWebEvents();
-
-  /// Web: đổi [account] (từ sự kiện của nút Google) lấy token backend.
-  /// Cùng bước `/auth/google` với [loginWithGoogle] trên mobile.
-  Future<void> loginWithGoogleAccount(GoogleSignInAccount account);
 
   /// ApiException.code khi user tự huỷ Google Sign-In — UI nên bỏ qua im lặng.
   static const googleCanceledCode = 'google_sign_in_canceled';
@@ -166,10 +157,7 @@ class DioAuthRepository implements AuthRepository {
     try {
       final id = kGoogleServerClientId.isEmpty ? null : kGoogleServerClientId;
       await (_googleInit ??= GoogleSignIn.instance.initialize(
-        // Web: cùng Web client ID dùng làm clientId (GIS); serverClientId
-        // không hỗ trợ trên web. Mobile giữ nguyên serverClientId.
-        clientId: kIsWeb ? id : null,
-        serverClientId: kIsWeb ? null : id,
+        serverClientId: id,
       ));
     } catch (_) {
       _googleInit = null;
@@ -179,14 +167,6 @@ class DioAuthRepository implements AuthRepository {
 
   @override
   Future<void> loginWithGoogle() async {
-    // Web không có authenticate(): đăng nhập đi qua nút renderButton →
-    // [googleWebEvents] + [loginWithGoogleAccount].
-    if (kIsWeb) {
-      throw const ApiException(
-        code: 'google_web_unsupported',
-        message: 'Vui lòng dùng nút "Đăng nhập với Google" hiển thị trên trang.',
-      );
-    }
     if (kGoogleServerClientId.isEmpty) {
       throw const ApiException(
         code: 'google_not_configured',
@@ -213,24 +193,10 @@ class DioAuthRepository implements AuthRepository {
       );
     }
 
-    await loginWithGoogleAccount(account);
+    await _loginWithGoogleAccount(account);
   }
 
-  @override
-  Future<Stream<GoogleSignInAuthenticationEvent>> googleWebEvents() async {
-    if (kGoogleServerClientId.isEmpty) {
-      throw const ApiException(
-        code: 'google_not_configured',
-        message: 'Đăng nhập Google chưa được cấu hình '
-            '(thiếu GOOGLE_SERVER_CLIENT_ID).',
-      );
-    }
-    await _ensureGoogleInitialized();
-    return GoogleSignIn.instance.authenticationEvents;
-  }
-
-  @override
-  Future<void> loginWithGoogleAccount(GoogleSignInAccount account) async {
+  Future<void> _loginWithGoogleAccount(GoogleSignInAccount account) async {
     final idToken = account.authentication.idToken;
     if (idToken == null) {
       throw const ApiException(

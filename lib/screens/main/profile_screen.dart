@@ -12,9 +12,7 @@ import '../../providers/subscription_provider.dart';
 import '../../widgets/pro/plan_card.dart';
 import '../../widgets/pro/pro_badge.dart';
 import '../../theme/app_colors.dart';
-import '../../utils/responsive.dart';
 import '../../widgets/app_status/neu_dialog_shell.dart';
-import '../../widgets/layout/desktop_frame.dart';
 import '../../widgets/neu/neu.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -23,55 +21,43 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      // LayoutBuilder (box), không dùng SliverLayoutBuilder: constraints của
-      // sliver đổi theo vị trí cuộn → dựng lại cả list mỗi frame khi cuộn.
-      body: LayoutBuilder(
-          builder: (context, box) => box.maxWidth >= _kDesktopWidth
-              ? _desktopBody(context, ref)
-              : CustomScrollView(
-                slivers: [
-                  _ProfileHeader(),
-                  // Màn rộng: danh sách căn giữa, tối đa 720px (mobile: lề 20 như cũ).
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(
-                      _hPad(box.maxWidth), 16, _hPad(box.maxWidth),
-                      // Mobile: shell dùng extendBody nên padding.bottom ĐÃ
-                      // gồm chiều cao thanh nav — chỉ cộng thêm 16 cho thoáng
-                      // (cộng nữa là cuối trang trống một mảng lớn).
-                      context.isWide
-                          ? 32
-                          : MediaQuery.of(context).padding.bottom + 16,
-                    ),
-                    sliver: SliverList(
-                      delegate: SliverChildListDelegate([
-                        // Gói Free/Pro + lượt AI hôm nay
-                        const PlanCard(),
-                        const SizedBox(height: 20),
-                        // Chuỗi ngày / kỷ lục / điểm — số thật từ GET /home.
-                        const _StatsRow(),
-                        const SizedBox(height: 20),
-                        const _SectionLabel('Chỉ số cơ thể'),
-                        const SizedBox(height: 8),
-                        const _BodyCard(),
+      body: CustomScrollView(
+        slivers: [
+          _ProfileHeader(),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              20, 16, 20,
+              // Shell dùng extendBody nên padding.bottom ĐÃ gồm chiều cao
+              // thanh nav — chỉ cộng thêm 16 cho thoáng (cộng nữa là cuối
+              // trang trống một mảng lớn).
+              MediaQuery.of(context).padding.bottom + 16,
+            ),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                // Gói Free/Pro + lượt AI hôm nay
+                const PlanCard(),
+                const SizedBox(height: 20),
+                // Chuỗi ngày / kỷ lục / điểm — số thật từ GET /home.
+                const _StatsRow(),
+                const SizedBox(height: 20),
+                const _SectionLabel('Chỉ số cơ thể'),
+                const SizedBox(height: 8),
+                const _BodyCard(),
 
-                        const SizedBox(height: 20),
-                        const _SectionLabel('Tài khoản'),
-                        const SizedBox(height: 8),
-                        _SettingsGroup(items: _settings(context)),
+                const SizedBox(height: 20),
+                const _SectionLabel('Tài khoản'),
+                const SizedBox(height: 8),
+                _SettingsGroup(items: _settings(context)),
 
-                        const SizedBox(height: 20),
-                        _logoutButton(context, ref),
-                      ]),
-                    ),
-                  ),
-                ],
-              )),
+                const SizedBox(height: 20),
+                _logoutButton(context, ref),
+              ]),
+            ),
+          ),
+        ],
+      ),
     );
   }
-
-  /// Bề ngang vùng nội dung từ đó dùng bố cục PC (2 cột, không header gradient
-  /// tràn ngang kiểu điện thoại).
-  static const double _kDesktopWidth = 760;
 
   List<_SettingItem> _settings(BuildContext context) => [
         _SettingItem(
@@ -102,61 +88,6 @@ class ProfileScreen extends ConsumerWidget {
           ],
         ),
       );
-
-  /// PC: cột trái là "danh thiếp" + tài khoản, cột phải là gói và chỉ số.
-  Widget _desktopBody(BuildContext context, WidgetRef ref) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(32, 28, 32, 40),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const PageHeader(
-            title: 'Hồ sơ',
-            subtitle: 'Tài khoản, gói đang dùng và chỉ số cơ thể của bạn.',
-          ),
-          const SizedBox(height: 24),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 340,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _IdentityCard(),
-                    const SizedBox(height: 16),
-                    const _StatsRow(),
-                    const SizedBox(height: 20),
-                    const _SectionLabel('Tài khoản'),
-                    const SizedBox(height: 8),
-                    _SettingsGroup(items: _settings(context)),
-                    const SizedBox(height: 20),
-                    _logoutButton(context, ref),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 28),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    PlanCard(),
-                    SizedBox(height: 24),
-                    _SectionLabel('Chỉ số cơ thể'),
-                    SizedBox(height: 8),
-                    _BodyCard(),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  static double _hPad(double extent) =>
-      extent > 720 + 40 ? (extent - 720) / 2 : 20;
 
   Future<void> _showAboutDialog(BuildContext context) async {
     String version = '';
@@ -247,114 +178,6 @@ _Identity _watchIdentity(WidgetRef ref) {
     isPro: ref.watch(entitlementsProvider).valueOrNull?.isPro ?? false,
     goalLabel: profile?.goal?.label,
   );
-}
-
-/// "Danh thiếp" ở cột trái bản PC — cùng nền gradient với header mobile
-/// nhưng gói trong một thẻ bo góc thay vì tràn hết bề ngang.
-class _IdentityCard extends ConsumerWidget {
-  const _IdentityCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final id = _watchIdentity(ref);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(NeuRadius.card),
-      child: Container(
-        decoration: const BoxDecoration(gradient: AppColors.gradient),
-        padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
-        child: Column(
-          children: [
-            Container(
-              width: 84,
-              height: 84,
-              decoration: const BoxDecoration(
-                  color: Colors.white, shape: BoxShape.circle),
-              alignment: Alignment.center,
-              child: Text(
-                id.initial,
-                style: GoogleFonts.inter(
-                  fontSize: 34,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primary,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(
-                  child: Text(
-                    id.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.baloo2(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      height: 1.2,
-                    ),
-                  ),
-                ),
-                if (id.isPro) ...[
-                  const SizedBox(width: 8),
-                  const ProBadge(fontSize: 10),
-                ],
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              id.email,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: 13,
-                color: Colors.white.withValues(alpha: 0.8),
-              ),
-            ),
-            if (id.goalLabel != null) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  'Mục tiêu: ${id.goalLabel}',
-                  style: GoogleFonts.inter(
-                      fontSize: 12,
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              height: 44,
-              child: TextButton.icon(
-                onPressed: () => context.push(AppRoutes.profileEdit),
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: Text(
-                  'Chỉnh sửa hồ sơ',
-                  style: GoogleFonts.inter(
-                      fontSize: 14, fontWeight: FontWeight.w600),
-                ),
-                style: TextButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  backgroundColor: Colors.white.withValues(alpha: 0.18),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _ProfileHeader extends ConsumerWidget {

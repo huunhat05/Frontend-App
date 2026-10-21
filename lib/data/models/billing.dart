@@ -162,7 +162,7 @@ class CheckoutSession {
     );
   }
 
-  /// Dùng để lưu local (khôi phục sau reload web). Khớp [CheckoutSession.fromJson].
+  /// Dùng để lưu local (khôi phục khi app bị kill). Khớp [CheckoutSession.fromJson].
   Map<String, dynamic> toJson() => {
         'id': id,
         'cycle': cycle.apiValue,

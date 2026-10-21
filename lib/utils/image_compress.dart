@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -9,11 +8,7 @@ import 'package:path_provider/path_provider.dart';
 ///
 /// Trả về đường dẫn file đã nén, hoặc [sourcePath] gốc nếu nén thất bại
 /// (fallback an toàn — vẫn cho phép luồng phân tích tiếp tục).
-///
-/// Trên web bỏ qua bước nén (không có thư mục tạm / file system) và trả về
-/// [sourcePath] (blob URL) nguyên vẹn.
 Future<String> compressImageForUpload(String sourcePath) async {
-  if (kIsWeb) return sourcePath;
   try {
     final tempDir = await getTemporaryDirectory();
     final targetPath =

@@ -24,7 +24,6 @@ class PaymentSuccessScreen extends ConsumerWidget {
     final until = e?.expiresAt != null
         ? DateFormat('dd/MM/yyyy').format(e!.expiresAt!)
         : null;
-    final wide = MediaQuery.sizeOf(context).width >= kProWideBreakpoint;
 
     // Màn này thay cả stack (context.go) nên back hệ thống sẽ thoát app → đưa về Home.
     return PopScope(
@@ -43,10 +42,8 @@ class PaymentSuccessScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(
-                      width: wide ? 420 : null,
-                      child: const CheckoutSteps(current: 2)),
-                  SizedBox(height: wide ? 40 : 28),
+                  const CheckoutSteps(current: 2),
+                  const SizedBox(height: 28),
                   const Center(child: _CelebrateBadge()),
                   const SizedBox(height: 22),
                   Text('Chào mừng bạn đến Snaf Pro!',

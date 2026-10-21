@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/app_status_provider.dart';
 import '../../theme/app_colors.dart';
-import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
 
 /// Full-screen blocker shown while [MaintenanceStatus.active] is true.
@@ -26,11 +25,7 @@ class MaintenanceScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        // Màn rộng: giới hạn 520px cho card (mobile không đổi).
-        child: MaxWidthBox(
-          maxWidth: 520,
-          alignment: Alignment.center,
-          child: Center(
+        child: Center(
           // Cuộn khi message từ backend dài / màn nhỏ — tránh overflow.
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
@@ -114,7 +109,6 @@ class MaintenanceScreen extends ConsumerWidget {
               ),
             ),
           ),
-        ),
         ),
       ),
     );

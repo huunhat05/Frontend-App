@@ -2,14 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:google_sign_in/google_sign_in.dart' show GoogleSignInAccount;
 import '../../data/models/api_response.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/brand/app_logo.dart';
 import '../../widgets/auth/auth_hero.dart';
-import '../../widgets/layout/auth_frame.dart';
 import '../../widgets/auth/google_auth_button.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
@@ -145,20 +143,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   // Google Sign-In ở màn đăng ký dùng chung luồng với login: backend tự tạo
   // tài khoản nếu chưa có, sau đó GoRouter redirect về home.
-  void _showGoogleError(String message) {
-    if (!mounted) return;
-    AppToast.error(context, message);
-  }
-
-  Future<void> _signInWithGoogle([GoogleSignInAccount? account]) async {
+  Future<void> _signInWithGoogle() async {
     if (_isLoading || _isGoogleLoading) return;
     setState(() => _isGoogleLoading = true);
     try {
       final auth = ref.read(authNotifierProvider.notifier);
-      // account != null: web (nút Google render sẵn); null: mobile authenticate().
-      await (account == null
-          ? auth.loginWithGoogle()
-          : auth.loginWithGoogleAccount(account));
+      await auth.loginWithGoogle();
       // Redirect handled by GoRouter auth listener — no navigation call needed.
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -329,11 +319,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             const _OrDivider(),
             SizedBox(height: compact ? 14 : 18),
 
-            // Google (duy nhất) - full-width. Web dùng nút Google render sẵn.
+            // Google (duy nhất) - full-width.
             GoogleAuthButton(
               onPressed: _signInWithGoogle,
-              onAccount: (account) => _signInWithGoogle(account),
-              onError: _showGoogleError,
               isLoading: _isGoogleLoading,
               compact: compact,
             ),
@@ -350,9 +338,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
     return Scaffold(
       backgroundColor: BrandColors.top,
-      body: AuthFrame(
-        cardColor: BrandColors.top,
-        child: AuthHeroBackground(
+      body: AuthHeroBackground(
         child: SafeArea(
         // _SignupLayoutShell is the only widget that reads MediaQuery.viewInsets.
         // Isolating it here means the keyboard-animation rebuilds are confined
@@ -361,7 +347,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         child: _SignupLayoutShell(topArea: topArea, card: card),
         ),
         ),
-      ),
     );
   }
 }

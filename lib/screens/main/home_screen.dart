@@ -9,7 +9,6 @@ import '../../data/models/meal_entry.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/home_provider.dart';
 import '../../providers/profile_provider.dart';
-import '../../utils/responsive.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/nutrition/suggestions_sheet.dart';
 
@@ -57,17 +56,6 @@ class _HS {
   );
   static final greetingSub = GoogleFonts.inter(
     fontSize: 13,
-    fontWeight: FontWeight.w500,
-    color: _kMuted,
-  );
-  static final greetingLarge = GoogleFonts.baloo2(
-    fontSize: 28,
-    fontWeight: FontWeight.w700,
-    color: _kInk,
-    height: 1.15,
-  );
-  static final greetingSubLarge = GoogleFonts.inter(
-    fontSize: 14,
     fontWeight: FontWeight.w500,
     color: _kMuted,
   );
@@ -197,13 +185,11 @@ class HomeScreen extends ConsumerWidget {
             parent: BouncingScrollPhysics(),
           ),
           slivers: [
-            // PC: thanh bên đã có logo, chuỗi / điểm chuyển xuống cạnh lời chào.
-            if (!context.isDesktop)
-              _HomeAppBar(streak: summary?.streak, points: summary?.points),
+            _HomeAppBar(streak: summary?.streak, points: summary?.points),
             SliverToBoxAdapter(child: content),
-            // Mobile: chừa chỗ cho thanh nav đáy (+6 độ dày neu).
-            SliverPadding(
-              padding: EdgeInsets.only(bottom: context.isWide ? 40 : 116),
+            // Chừa chỗ cho thanh nav đáy (+6 độ dày neu).
+            const SliverPadding(
+              padding: EdgeInsets.only(bottom: 116),
             ),
           ],
         ),
@@ -325,144 +311,30 @@ class _HomeContent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final fullName = ref.watch(profileNotifierProvider).valueOrNull?.fullName;
 
-    final greeting = _Greeting(fullName: fullName, streak: summary.streak);
-    final today = _TodayStrip(today: summary.today);
-    final nextMeal = _NextMealCard(today: summary.today);
-    final streakPoints =
-        _StreakPointsRow(streak: summary.streak, points: summary.points);
-    final missions =
-        _MissionsCard(missions: summary.missions, points: summary.points);
     final insight = summary.insight;
-    final insightCard = insight == null ? null : _InsightCard(insight: insight);
-    final achievements = _Achievements(items: summary.achievements);
 
-    return LayoutBuilder(
-      builder: (context, c) {
-        // PC: lời chào lớn + chuỗi/điểm trên một dòng; cột trái là việc cần
-        // làm hôm nay, cột phải là nhiệm vụ + nhận xét; huy hiệu xếp lưới
-        // (không cuộn ngang — cuộn ngang bằng chuột rất khó dùng).
-        if (context.isDesktop) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(32, 28, 32, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _Greeting(
-                        fullName: fullName,
-                        streak: summary.streak,
-                        large: true,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    _StreakPill(current: summary.streak.current),
-                    const SizedBox(width: 8),
-                    _PointsPill(total: summary.points.total),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      flex: 6,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          today,
-                          const SizedBox(height: 16),
-                          nextMeal,
-                          const SizedBox(height: 16),
-                          streakPoints,
-                          if (insightCard != null) ...[
-                            const SizedBox(height: 16),
-                            insightCard,
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 28),
-                    Expanded(flex: 5, child: missions),
-                  ],
-                ),
-                const SizedBox(height: 28),
-                _Achievements(items: summary.achievements, wrap: true),
-              ],
-            ),
-          );
-        }
-
-        // Màn rộng vừa (tablet): 2 cột, thành tích trải ngang bên dưới.
-        if (c.maxWidth >= kWideContentWidth) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                greeting,
-                const SizedBox(height: 18),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          today,
-                          const SizedBox(height: 16),
-                          nextMeal,
-                          const SizedBox(height: 16),
-                          streakPoints,
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 28),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          missions,
-                          if (insightCard != null) ...[
-                            const SizedBox(height: 16),
-                            insightCard,
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                achievements,
-              ],
-            ),
-          );
-        }
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(18, 6, 18, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              greeting,
-              const SizedBox(height: 14),
-              today,
-              const SizedBox(height: 14),
-              nextMeal,
-              const SizedBox(height: 14),
-              streakPoints,
-              const SizedBox(height: 14),
-              missions,
-              if (insightCard != null) ...[
-                const SizedBox(height: 14),
-                insightCard,
-              ],
-              const SizedBox(height: 22),
-              achievements,
-            ],
-          ),
-        );
-      },
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 6, 18, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Greeting(fullName: fullName, streak: summary.streak),
+          const SizedBox(height: 14),
+          _TodayStrip(today: summary.today),
+          const SizedBox(height: 14),
+          _NextMealCard(today: summary.today),
+          const SizedBox(height: 14),
+          _StreakPointsRow(streak: summary.streak, points: summary.points),
+          const SizedBox(height: 14),
+          _MissionsCard(missions: summary.missions, points: summary.points),
+          if (insight != null) ...[
+            const SizedBox(height: 14),
+            _InsightCard(insight: insight),
+          ],
+          const SizedBox(height: 22),
+          _Achievements(items: summary.achievements),
+        ],
+      ),
     );
   }
 }
@@ -471,14 +343,7 @@ class _Greeting extends StatelessWidget {
   final String? fullName;
   final HomeStreak streak;
 
-  /// PC: cỡ chữ tiêu đề trang.
-  final bool large;
-
-  const _Greeting({
-    required this.fullName,
-    required this.streak,
-    this.large = false,
-  });
+  const _Greeting({required this.fullName, required this.streak});
 
   @override
   Widget build(BuildContext context) {
@@ -505,10 +370,10 @@ class _Greeting extends StatelessWidget {
           name.isEmpty ? '$hello!' : '$hello, $name!',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: large ? _HS.greetingLarge : _HS.greeting,
+          style: _HS.greeting,
         ),
         const SizedBox(height: 2),
-        Text(sub, style: large ? _HS.greetingSubLarge : _HS.greetingSub),
+        Text(sub, style: _HS.greetingSub),
       ],
     );
   }
@@ -1156,10 +1021,7 @@ class _InsightCard extends ConsumerWidget {
 class _Achievements extends StatelessWidget {
   final List<HomeAchievement> items;
 
-  /// PC: xếp lưới xuống dòng thay vì dải cuộn ngang.
-  final bool wrap;
-
-  const _Achievements({required this.items, this.wrap = false});
+  const _Achievements({required this.items});
 
   @override
   Widget build(BuildContext context) {
@@ -1182,27 +1044,17 @@ class _Achievements extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        if (wrap)
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              for (final a in sorted)
-                SizedBox(height: 138, child: _BadgeTile(item: a)),
-            ],
-          )
-        else
-          SizedBox(
-            height: 150,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              itemCount: sorted.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (_, i) => _BadgeTile(item: sorted[i]),
-            ),
+        SizedBox(
+          height: 150,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            itemCount: sorted.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (_, i) => _BadgeTile(item: sorted[i]),
           ),
+        ),
       ],
     );
   }

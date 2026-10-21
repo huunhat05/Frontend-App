@@ -7,7 +7,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/daily_nutrition.dart';
 import '../../providers/nutrition_provider.dart';
-import '../../utils/responsive.dart';
 import '../neu/neu.dart';
 
 // ─── Mức calo của 1 ngày so với mục tiêu ──────────────────────────────────────
@@ -173,35 +172,15 @@ class MonthOverview extends ConsumerWidget {
       summary = _MonthSummaryCard(data: data);
     }
 
-    return LayoutBuilder(
-      builder: (context, c) {
-        // Màn rộng: lịch trái | tổng quan phải.
-        if (c.maxWidth >= kWideContentWidth) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 5,
-                child: Column(
-                  children: [nav, const SizedBox(height: 14), calendar],
-                ),
-              ),
-              const SizedBox(width: 32),
-              Expanded(flex: 5, child: summary),
-            ],
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            nav,
-            const SizedBox(height: 14),
-            calendar,
-            const SizedBox(height: 18),
-            summary,
-          ],
-        );
-      },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        nav,
+        const SizedBox(height: 14),
+        calendar,
+        const SizedBox(height: 18),
+        summary,
+      ],
     );
   }
 }

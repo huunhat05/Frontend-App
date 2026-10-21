@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,9 +11,6 @@ import '../../providers/coach_provider.dart';
 import '../../providers/subscription_provider.dart';
 import '../../widgets/pro/paywall_sheet.dart';
 import '../../theme/app_colors.dart';
-import '../../utils/responsive.dart';
-import '../../widgets/layout/desktop_frame.dart';
-import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_status/neu_dialog_shell.dart';
 import '../../widgets/app_toast.dart';
@@ -221,58 +216,34 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
             onTap: isPro ? null : () => showPaywall(context, PaywallReason.coachLimit),
           );
 
-    return LayoutBuilder(
-      builder: (context, box) {
-        // PC: bỏ app bar kiểu điện thoại, dùng tiêu đề trang + khung chat giữa.
-        final wide = box.maxWidth >= kWideContentWidth;
-        final chat = MaxWidthBox(
-          maxWidth: 820,
-          child: asyncState.when(
-            loading: () => const Center(child: CircularProgressIndicator(color: _kViolet)),
-            error: (e, _) => _ErrorBody(
-              message: e is ApiException ? e.friendlyMessage : 'Không tải được lịch sử trò chuyện.',
-              onRetry: () => ref.invalidate(coachChatNotifierProvider),
-            ),
-            data: (state) => _buildChat(state, isPro: isPro, wide: wide),
+    return Scaffold(
+      backgroundColor: _kBg,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        toolbarHeight: 64,
+        titleSpacing: 16,
+        shape: const Border(bottom: BorderSide(color: _kLine)),
+        title: const _CoachTitle(),
+        actions: [
+          if (quota != null) quota,
+          menu,
+          const SizedBox(width: 4),
+        ],
+      ),
+      body: SafeArea(
+        child: asyncState.when(
+          loading: () => const Center(child: CircularProgressIndicator(color: _kViolet)),
+          error: (e, _) => _ErrorBody(
+            message: e is ApiException ? e.friendlyMessage : 'Không tải được lịch sử trò chuyện.',
+            onRetry: () => ref.invalidate(coachChatNotifierProvider),
           ),
-        );
-        return Scaffold(
-          backgroundColor: _kBg,
-          appBar: wide
-              ? null
-              : AppBar(
-                  backgroundColor: Colors.white,
-                  toolbarHeight: 64,
-                  titleSpacing: 16,
-                  shape: const Border(bottom: BorderSide(color: _kLine)),
-                  title: const _CoachTitle(),
-                  actions: [
-                    if (quota != null) quota,
-                    menu,
-                    const SizedBox(width: 4),
-                  ],
-                ),
-          body: SafeArea(
-            child: wide
-                ? Column(
-                    children: [
-                      PageHeader(
-                        title: 'AI Coach',
-                        subtitle: 'Hỏi về bữa ăn, mục tiêu và thói quen dinh dưỡng của bạn.',
-                        actions: [if (quota != null) quota, menu],
-                        padding: const EdgeInsets.fromLTRB(32, 28, 24, 8),
-                      ),
-                      Expanded(child: chat),
-                    ],
-                  )
-                : chat,
-          ),
-        );
-      },
+          data: (state) => _buildChat(state, isPro: isPro),
+        ),
+      ),
     );
   }
 
-  Widget _buildChat(CoachChatState state, {required bool isPro, bool wide = false}) {
+  Widget _buildChat(CoachChatState state, {required bool isPro}) {
     final bottom = state.limitReached
         ? _LimitCard(
             isPro: isPro,
@@ -283,7 +254,7 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     if (state.messages.isEmpty) {
       return Column(
         children: [
-          Expanded(child: _EmptyState(onPickPrompt: _send, wide: wide)),
+          Expanded(child: _EmptyState(onPickPrompt: _send)),
           bottom,
         ],
       );
@@ -545,8 +516,7 @@ class _QuotaPill extends StatelessWidget {
 
 class _EmptyState extends StatelessWidget {
   final ValueChanged<String> onPickPrompt;
-  final bool wide;
-  const _EmptyState({required this.onPickPrompt, this.wide = false});
+  const _EmptyState({required this.onPickPrompt});
 
   Widget _card(int i) {
     final p = _kStarterPrompts[i];
@@ -560,44 +530,24 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prompts = <Widget>[];
-    if (wide) {
-      // PC: lưới 2 cột.
-      for (var i = 0; i < _kStarterPrompts.length; i += 2) {
-        if (i > 0) prompts.add(const SizedBox(height: 12));
-        prompts.add(Row(
-          children: [
-            Expanded(child: _card(i)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: i + 1 < _kStarterPrompts.length
-                  ? _card(i + 1)
-                  : const SizedBox.shrink(),
-            ),
-          ],
-        ));
-      }
-    } else {
-      for (var i = 0; i < _kStarterPrompts.length; i++) {
-        if (i > 0) prompts.add(const SizedBox(height: 10));
-        prompts.add(_card(i));
-      }
+    for (var i = 0; i < _kStarterPrompts.length; i++) {
+      if (i > 0) prompts.add(const SizedBox(height: 10));
+      prompts.add(_card(i));
     }
 
     return Center(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(20, wide ? 28 : 24, 20, 16),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: Column(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+        child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _CoachAvatar(size: wide ? 88 : 76),
-              SizedBox(height: wide ? 20 : 16),
+              const _CoachAvatar(size: 76),
+              const SizedBox(height: 16),
               Text(
                 'Chào bạn! Mình là AI Coach',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.baloo2(
-                    fontSize: wide ? 26 : 22,
+                    fontSize: 22,
                     fontWeight: FontWeight.w700,
                     color: _kInk,
                     height: 1.2),
@@ -641,7 +591,6 @@ class _EmptyState extends StatelessWidget {
               ),
             ],
           ),
-        ),
       ),
     );
   }
@@ -801,8 +750,7 @@ class _MessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isUser = message.role == CoachRole.user;
-    // PC: bong bóng không kéo dài quá 600px dù cửa sổ rất rộng.
-    final maxW = math.min(MediaQuery.sizeOf(context).width * (isUser ? .78 : .82), 600.0);
+    final maxW = MediaQuery.sizeOf(context).width * (isUser ? .78 : .82);
     return isUser ? _user(maxW) : _assistant(maxW);
   }
 

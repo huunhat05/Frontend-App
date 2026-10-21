@@ -7,9 +7,6 @@ import '../../widgets/neu/neu.dart';
 import '../../widgets/pro/pro_badge.dart';
 import '../../widgets/pro/pro_features.dart';
 
-/// Bề rộng từ đó các màn Pro/thanh toán chia 2 cột (web PC).
-const double kProWideBreakpoint = 880;
-
 /// Khung chung cho các màn Pro: nền neu, AppBar trong suốt, nội dung giới hạn
 /// bề rộng, thanh CTA dính đáy trên mobile.
 class ProScaffold extends StatelessWidget {

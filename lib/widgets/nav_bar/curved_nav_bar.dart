@@ -31,18 +31,6 @@ const _kSvgStats = '''<svg width="38" height="38" viewBox="0 0 38 38" fill="none
 </defs>
 </svg>''';
 
-const _kSvgCamera = '''<svg width="61" height="61" viewBox="0 0 61 61" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g clip-path="url(#clip_nav_camera)">
-<circle cx="30.1417" cy="30.1417" r="30.1417" fill="#C7E0FB"/>
-<path d="M30.1415 47.8719C39.9337 47.8719 47.8719 39.9337 47.8719 30.1415C47.8719 20.3493 39.9337 12.4111 30.1415 12.4111C20.3493 12.4111 12.4111 20.3493 12.4111 30.1415C12.4111 39.9337 20.3493 47.8719 30.1415 47.8719Z" stroke="black" stroke-width="3.54608" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M30.1416 23.0493V37.2336" stroke="black" stroke-width="3.54608" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M23.0496 30.1416H37.2339" stroke="black" stroke-width="3.54608" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-<defs>
-<clipPath id="clip_nav_camera"><rect width="60.2833" height="60.2833" fill="white"/></clipPath>
-</defs>
-</svg>''';
-
 const _kSvgChat = '''<svg width="38" height="38" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg">
 <g clip-path="url(#clip_nav_chat)">
 <circle cx="18.633" cy="18.633" r="18.633" fill="#C8E1FB"/>
@@ -64,7 +52,6 @@ const _kSvgProfile = '''<svg width="38" height="38" viewBox="0 0 38 38" fill="no
 </svg>''';
 
 const _kSlotSvgs = [_kSvgHome, _kSvgStats, _kSvgChat, _kSvgProfile];
-const _kFabSvg = _kSvgCamera;
 const _kA11yLabels = ['Home', 'Stats', 'Camera', 'AI Coach', 'Profile'];
 
 // ─── CurvedNavBar ─────────────────────────────────────────────────────────────
@@ -340,7 +327,3 @@ class _AnimatedNotchBarState extends State<_AnimatedNotchBar>
   }
 }
 
-// ─── Shared nav assets (dùng bởi SideNavBar) ─────────────────────────────────
-const kNavSlotSvgs = _kSlotSvgs;
-const kNavFabSvg = _kFabSvg;
-const kNavLabels = _kA11yLabels;

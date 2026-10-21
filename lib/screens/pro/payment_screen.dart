@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,7 +21,7 @@ import 'checkout_screen.dart' show PaymentMethodLogo;
 import 'pro_widgets.dart';
 
 /// Route wrapper: lấy session từ `extra`, hoặc khôi phục từ storage khi
-/// `extra` bị mất (reload trang web). Không có gì để khôi phục → về chọn gói.
+/// `extra` bị mất (vd. app bị kill). Không có gì để khôi phục → về chọn gói.
 class PaymentRoute extends StatefulWidget {
   final Object? extra;
 
@@ -110,7 +109,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   @override
   void initState() {
     super.initState();
-    // Quay lại từ app ngân hàng (hoặc tab web hiện lại) → hỏi ngay.
+    // Quay lại từ app ngân hàng → hỏi ngay.
     _lifecycle = AppLifecycleListener(onResume: () {
       if (!mounted) return;
       _updateLeft();
@@ -119,7 +118,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     PendingCheckoutStore.save(_s);
     _updateLeft();
     _startTimers();
-    // Vừa khôi phục sau reload: biết ngay đơn còn sống hay đã xong.
+    // Vừa khôi phục: biết ngay đơn còn sống hay đã xong.
     _checkStatus();
   }
 
@@ -162,7 +161,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     }
   }
 
-  /// Rời màn: có màn trước thì pop, không (vd khôi phục sau reload) thì về chọn gói.
+  /// Rời màn: có màn trước thì pop, không (vd khôi phục từ storage) thì về chọn gói.
   void _leave() {
     if (context.canPop()) {
       context.pop();
@@ -274,7 +273,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final url = _s.redirectUrl;
     if (url == null) return;
     final ok = await launchUrl(Uri.parse(url),
-        mode: kIsWeb ? LaunchMode.platformDefault : LaunchMode.externalApplication);
+        mode: LaunchMode.externalApplication);
     if (!ok && mounted) AppToast.error(context, 'Không mở được trang thanh toán.');
   }
 
@@ -286,56 +285,39 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _cancel();
       },
-      child: LayoutBuilder(builder: (context, box) {
-        final wide = box.maxWidth >= kProWideBreakpoint;
-        final main = ended ? _EndedCard(status: _status, onRetry: _leave) : _mainCard(wide);
-        final side = _SidePanel(
-          session: _s,
-          ended: ended,
-          checking: _checking,
-          onCheck: () => _checkStatus(manual: true),
-          onCancel: _cancel,
-          onCopy: _copy,
-        );
-
-        return ProScaffold(
-          title: 'Thanh toán',
-          onBack: ended ? null : _cancel,
-          body: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(wide ? 32 : 20, 4, wide ? 32 : 20, 28),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: wide ? 980 : 560),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(width: wide ? 420 : null, child: const CheckoutSteps(current: 1)),
-                    const SizedBox(height: 20),
-                    if (wide)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(width: 420, child: main),
-                          const SizedBox(width: 28),
-                          Expanded(child: side),
-                        ],
-                      )
-                    else ...[
-                      main,
-                      const SizedBox(height: 20),
-                      side,
-                    ],
-                  ],
-                ),
+      child: ProScaffold(
+        title: 'Thanh toán',
+        onBack: ended ? null : _cancel,
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const CheckoutSteps(current: 1),
+                  const SizedBox(height: 20),
+                  ended ? _EndedCard(status: _status, onRetry: _leave) : _mainCard(),
+                  const SizedBox(height: 20),
+                  _SidePanel(
+                    session: _s,
+                    ended: ended,
+                    checking: _checking,
+                    onCheck: () => _checkStatus(manual: true),
+                    onCancel: _cancel,
+                    onCopy: _copy,
+                  ),
+                ],
               ),
             ),
           ),
-        );
-      }),
+        ),
+      ),
     );
   }
 
-  Widget _mainCard(bool wide) {
+  Widget _mainCard() {
     final mm = _left.inMinutes.remainder(60).toString().padLeft(2, '0');
     final ss = _left.inSeconds.remainder(60).toString().padLeft(2, '0');
     final status = _WaitingPill(
@@ -402,7 +384,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               label: 'Mã QR chuyển khoản ${formatVnd(_s.amount)}',
               child: _QrView(
                 session: _s,
-                size: wide ? 260 : 220,
+                size: 220,
                 onRetry: _leave,
               ),
             ),
@@ -590,8 +572,6 @@ class _SidePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final qr = session.method.showsQr;
-    // Mở trên điện thoại thì không tự quét được màn hình của chính mình.
-    final onPhone = MediaQuery.sizeOf(context).width < 600;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -636,11 +616,10 @@ class _SidePanel extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           const ProSectionTitle('Cách thanh toán'),
-          _Steps(steps: [
-            onPhone
-                ? 'Chụp màn hình mã QR, hoặc sao chép số tài khoản ở trên'
-                : 'Mở app ngân hàng hoặc ví trên điện thoại',
-            onPhone ? 'Mở app ngân hàng → Quét QR → chọn ảnh vừa chụp' : 'Chọn Quét QR và quét mã bên cạnh',
+          // Trên điện thoại không tự quét được màn hình của chính mình.
+          const _Steps(steps: [
+            'Chụp màn hình mã QR, hoặc sao chép số tài khoản ở trên',
+            'Mở app ngân hàng → Quét QR → chọn ảnh vừa chụp',
             'Kiểm tra số tiền, nội dung rồi xác nhận',
           ]),
         ],

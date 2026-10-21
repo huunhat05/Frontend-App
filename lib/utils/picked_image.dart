@@ -1,1 +1,11 @@
-export 'picked_image_io.dart' if (dart.library.js_interop) 'picked_image_web.dart';
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+
+/// Hiển thị ảnh từ [path] (đường dẫn file trên thiết bị).
+Widget pickedImage(
+  String path, {
+  BoxFit? fit,
+  ImageErrorWidgetBuilder? errorBuilder,
+}) =>
+    Image.file(File(path), fit: fit, errorBuilder: errorBuilder);

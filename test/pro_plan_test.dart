@@ -290,8 +290,8 @@ void main() {
     });
   });
 
-  group('Màn Pro & thanh toán hiển thị đủ ở mobile và PC', () {
-    for (final (name, size) in [('mobile', const Size(390, 844)), ('pc', const Size(1366, 900))]) {
+  group('Màn Pro & thanh toán hiển thị đủ ở mobile', () {
+    for (final (name, size) in [('mobile', const Size(390, 844))]) {
       testWidgets('ProScreen $name', (tester) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
@@ -321,7 +321,6 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('Phương thức thanh toán'), findsOneWidget);
         expect(find.textContaining('Thanh toán 559.000đ'), findsOneWidget);
-        // Test chạy trên VM (không phải web) → phương thức theo nền tảng test.
         expect(find.byType(PaymentMethodLogo), findsWidgets);
       });
     }

@@ -8,8 +8,6 @@ import '../../data/models/api_response.dart';
 import '../../data/models/health_profile.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/profile_provider.dart';
-import '../../utils/responsive.dart';
-import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
 
@@ -180,33 +178,18 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
         ),
       ),
       body: SafeArea(
-        // Màn rộng: kết quả căn giữa tối đa 560px; form trải 2 cột tối đa
-        // 920px (mobile không đổi).
         child: _savedTargets == null
-            ? LayoutBuilder(
-                builder: (context, box) {
-                  final wide = box.maxWidth >= kWideContentWidth;
-                  return MaxWidthBox(
-                    maxWidth: wide ? 920 : 560,
-                    // PC: form bám lề trái, thẳng hàng với tiêu đề trang.
-                    alignment: wide ? Alignment.topLeft : Alignment.topCenter,
-                    child: _buildForm(isSetup, wide: wide),
-                  );
+            ? _buildForm(isSetup)
+            : _ResultView(
+                targets: _savedTargets!,
+                mode: widget.mode,
+                onContinue: () {
+                  if (isSetup) {
+                    context.go(AppRoutes.mainHome);
+                  } else {
+                    context.pop();
+                  }
                 },
-              )
-            : MaxWidthBox(
-                maxWidth: 560,
-                child: _ResultView(
-                  targets: _savedTargets!,
-                  mode: widget.mode,
-                  onContinue: () {
-                    if (isSetup) {
-                      context.go(AppRoutes.mainHome);
-                    } else {
-                      context.pop();
-                    }
-                  },
-                ),
               ),
       ),
     );
@@ -223,8 +206,7 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
         children: [_FieldLabel(label), const SizedBox(height: 8), child],
       );
 
-  /// [wide] (PC): các ô xếp 2 cột, nhóm lựa chọn trải ngang thành một hàng.
-  Widget _buildForm(bool isSetup, {bool wide = false}) {
+  Widget _buildForm(bool isSetup) {
     final intro = Text(
       'Nhập thông tin sức khỏe để Snaf tính mục tiêu dinh dưỡng phù hợp cho bạn.',
       style: GoogleFonts.inter(
@@ -274,7 +256,6 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
         label: (g) => g.label,
         selected: _gender,
         errorText: _genderError,
-        expand: wide,
         onChanged: (g) => setState(() {
           _gender = g;
           _genderError = null;
@@ -326,7 +307,6 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
         label: (a) => a.label,
         selected: _activity,
         errorText: _activityError,
-        expand: wide,
         onChanged: (a) => setState(() {
           _activity = a;
           _activityError = null;
@@ -341,7 +321,6 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
         label: (g) => g.label,
         selected: _goal,
         errorText: _goalError,
-        expand: wide,
         onChanged: (g) => setState(() {
           _goal = g;
           _goalError = null;
@@ -368,41 +347,9 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
       loading: _saving,
       tone: NeuTones.violetPink,
       height: 54,
-      width: wide ? 240 : double.infinity,
+      width: double.infinity,
       child: Text('Lưu hồ sơ', style: NeuText.button16Ink),
     );
-
-    if (wide) {
-      Widget pair(Widget left, Widget right) => Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: left),
-              const SizedBox(width: 28),
-              Expanded(child: right),
-            ],
-          );
-      return SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(32, 8, 32, 40),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (isSetup) ...[intro, const SizedBox(height: 20)],
-              pair(name, dob),
-              const SizedBox(height: 22),
-              pair(gender, heightWeight),
-              const SizedBox(height: 22),
-              activity,
-              const SizedBox(height: 22),
-              pair(goal, targetWeight),
-              const SizedBox(height: 32),
-              Align(alignment: Alignment.centerRight, child: submit),
-            ],
-          ),
-        ),
-      );
-    }
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -488,16 +435,12 @@ class _ChoiceChips<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final String? errorText;
 
-  /// PC: các lựa chọn chia đều trên MỘT hàng (như segmented) thay vì xếp chồng.
-  final bool expand;
-
   const _ChoiceChips({
     required this.values,
     required this.label,
     required this.selected,
     required this.onChanged,
     this.errorText,
-    this.expand = false,
   });
 
   Widget _chip(T v) {
@@ -505,10 +448,7 @@ class _ChoiceChips<T> extends StatelessWidget {
     return NeuChip(
       selected: isSel,
       onTap: () => onChanged(v),
-      height: expand ? 46 : null,
-      padding: expand
-          ? const EdgeInsets.symmetric(horizontal: 8)
-          : const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Text(
         label(v),
         maxLines: 1,
@@ -527,21 +467,11 @@ class _ChoiceChips<T> extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (expand)
-          Row(
-            children: [
-              for (var i = 0; i < values.length; i++) ...[
-                if (i > 0) const SizedBox(width: 10),
-                Expanded(child: _chip(values[i])),
-              ],
-            ],
-          )
-        else
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: values.map(_chip).toList(),
-          ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: values.map(_chip).toList(),
+        ),
         NeuFieldError(message: errorText, tailX: 16),
       ],
     );

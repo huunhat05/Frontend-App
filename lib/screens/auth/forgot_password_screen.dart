@@ -8,7 +8,6 @@ import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/auth/auth_hero.dart';
 import '../../widgets/brand/app_logo.dart' show BrandColors;
-import '../../widgets/layout/auth_frame.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
 
@@ -169,14 +168,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
     return Scaffold(
       backgroundColor: BrandColors.top,
-      body: AuthFrame(
-        cardColor: BrandColors.top,
-        child: AuthHeroBackground(
+      body: AuthHeroBackground(
         child: SafeArea(
         child: _LayoutShell(topArea: topArea, card: card),
         ),
         ),
-      ),
     );
   }
 }

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../providers/onboarding_provider.dart';
 import '../../widgets/brand/app_logo.dart';
-import '../../widgets/layout/auth_frame.dart';
 import '../../widgets/neu/neu.dart';
 
 // Static TextStyle cache — same rationale as login_screen.dart.
@@ -146,9 +145,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: AuthFrame(
-        cardColor: Colors.white,
-        child: AnimatedSwitcher(
+      body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 500),
         switchInCurve: Curves.easeOut,
         child: _splashDone
@@ -163,7 +160,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
               )
             : const _SplashView(key: ValueKey('splash')),
         ),
-      ),
     );
   }
 }

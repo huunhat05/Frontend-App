@@ -14,7 +14,6 @@ import '../../providers/profile_provider.dart';
 import '../../providers/subscription_provider.dart';
 import '../../widgets/pro/paywall_sheet.dart';
 import '../../widgets/stats/month_overview.dart';
-import '../../utils/responsive.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/nutrition/meal_item_form_sheet.dart';
 import '../../widgets/nutrition/meal_score_card.dart';
@@ -44,19 +43,6 @@ class _StS {
     fontSize: 16,
     fontWeight: FontWeight.w700,
     color: NeuTones.violetPink.onColor,
-  );
-  static final sectionTitle = GoogleFonts.baloo2(
-    fontSize: 17,
-    fontWeight: FontWeight.w700,
-    color: const Color(0xFF1F2937),
-    height: 1.2,
-  );
-  // PC: tiêu đề trang cỡ lớn, cùng cỡ với PageHeader của các trang khác.
-  static final headerLarge = GoogleFonts.baloo2(
-    fontSize: 28,
-    fontWeight: FontWeight.w700,
-    color: const Color(0xFF1F2937),
-    height: 1.15,
   );
 }
 
@@ -122,9 +108,6 @@ String _fmtNum(double v) =>
 enum _ViewMode { day, month }
 
 // ─── Màn hình chính ───────────────────────────────────────────────────────────
-
-/// Bề ngang tối thiểu của cột bữa ăn (bản PC) để xếp được lưới 2 cột.
-const double _kMealGridMinWidth = 600;
 
 class StatsScreen extends ConsumerStatefulWidget {
   const StatsScreen({super.key});
@@ -279,30 +262,22 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     );
 
     if (_viewMode == _ViewMode.month) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final wide = constraints.maxWidth >= kWideContentWidth;
-          return SingleChildScrollView(
-            padding: wide
-                ? const EdgeInsets.fromLTRB(28, 24, 28, 40)
-                : const EdgeInsets.fromLTRB(20, 20, 20, 40),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                header,
-                const SizedBox(height: 16),
-                MonthOverview(
-                  month: _monthCursor,
-                  selectedDate: state.selectedDate,
-                  onMonthChanged: (m) => setState(() => _monthCursor = m),
-                  onDaySelected: _openDayFromMonth,
-                  onLockedTap: () =>
-                      showPaywall(context, PaywallReason.history),
-                ),
-              ],
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            header,
+            const SizedBox(height: 16),
+            MonthOverview(
+              month: _monthCursor,
+              selectedDate: state.selectedDate,
+              onMonthChanged: (m) => setState(() => _monthCursor = m),
+              onDaySelected: _openDayFromMonth,
+              onLockedTap: () => showPaywall(context, PaywallReason.history),
             ),
-          );
-        },
+          ],
+        ),
       );
     }
 
@@ -340,109 +315,22 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       onEditItem: _openEditItemSheet,
     ));
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // PC: tiêu đề trải hết bề ngang; cột trái cố định (chọn ngày, tổng
-        // quan, gợi ý) | bên phải các bữa xếp lưới 2 cột — mỗi thẻ bữa rộng
-        // xấp xỉ trên điện thoại nên không bị kéo giãn.
-        if (context.isDesktop) {
-          // Cửa sổ hẹp (~1024px): cột trái thu lại, các bữa về 1 cột.
-          final roomy = constraints.maxWidth - 64 - 400 - 28 >= _kMealGridMinWidth;
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(32, 28, 32, 40),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                header,
-                const SizedBox(height: 20),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: roomy ? 400 : 360,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          weekSelector,
-                          const SizedBox(height: 20),
-                          summaryCard,
-                          const SizedBox(height: 16),
-                          dayBound(
-                              _SuggestionCard(selectedDate: state.selectedDate)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 28),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Bữa ăn trong ngày', style: _StS.sectionTitle),
-                          const SizedBox(height: 12),
-                          dayBound(_MealTimeline(
-                            meals: state.dayData.meals,
-                            selectedDate: state.selectedDate,
-                            onAddItem: _openAddItemSheet,
-                            onEditItem: _openEditItemSheet,
-                            columns: roomy ? 2 : 1,
-                          )),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          );
-        }
-
-        // Màn rộng vừa (tablet): 2 cột — tổng quan trái | timeline phải.
-        if (constraints.maxWidth >= kWideContentWidth) {
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(28, 24, 28, 40),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 5,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      header,
-                      const SizedBox(height: 16),
-                      weekSelector,
-                      const SizedBox(height: 20),
-                      summaryCard,
-                      const SizedBox(height: 16),
-                      suggestionButton,
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 32),
-                Expanded(flex: 5, child: timeline),
-              ],
-            ),
-          );
-        }
-
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              header,
-              const SizedBox(height: 16),
-              weekSelector,
-              const SizedBox(height: 20),
-              summaryCard,
-              const SizedBox(height: 16),
-              suggestionButton,
-              const SizedBox(height: 28),
-              timeline,
-            ],
-          ),
-        );
-      },
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          header,
+          const SizedBox(height: 16),
+          weekSelector,
+          const SizedBox(height: 20),
+          summaryCard,
+          const SizedBox(height: 16),
+          suggestionButton,
+          const SizedBox(height: 28),
+          timeline,
+        ],
+      ),
     );
   }
 }
@@ -517,7 +405,7 @@ class _HeaderRow extends StatelessWidget {
             title ?? '$weekdayLabel, $dateLabel',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: context.isDesktop ? _StS.headerLarge : _StS.header,
+            style: _StS.header,
           ),
         ),
         const SizedBox(width: 8),
@@ -585,7 +473,7 @@ class _DaySwitchFade extends StatelessWidget {
   }
 }
 
-/// Hàng 7 ngày: bấm chip để chọn ngày; vuốt ngang (cả kéo chuột trên web) để
+/// Hàng 7 ngày: bấm chip để chọn ngày; vuốt ngang để
 /// sang tuần trước/sau; phím ←/→ đổi ngày, Shift+←/→ đổi tuần.
 class _WeekDaySelector extends StatefulWidget {
   final DateTime selectedDate;
@@ -1234,57 +1122,6 @@ class _WeightRow extends StatelessWidget {
 
 // ─── 4. Nút Xem đề xuất ──────────────────────────────────────────────────────
 
-/// PC: lời mời xem gợi ý dạng thẻ (lấp khoảng trống dưới thẻ tổng quan, có
-/// câu giải thích thay vì một nút trơ trọi).
-class _SuggestionCard extends StatelessWidget {
-  final DateTime selectedDate;
-  const _SuggestionCard({required this.selectedDate});
-
-  @override
-  Widget build(BuildContext context) {
-    return NeuCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.auto_awesome_rounded,
-                  size: 20, color: Color(0xFF7C3AED)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Chưa biết ăn gì tiếp?', style: _StS.sectionTitle),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Snaf gợi ý món bù đúng phần calo và chất còn thiếu của ngày này.',
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        color: const Color(0xFF6B7280),
-                        height: 1.45,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          NeuButton(
-            onPressed: () => showSuggestionsSheet(context, date: selectedDate),
-            tone: NeuTones.violetPink,
-            height: 48,
-            child: Text('Xem đề xuất', style: _StS.button),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _SuggestionButton extends StatelessWidget {
   final DateTime selectedDate;
   const _SuggestionButton({required this.selectedDate});
@@ -1315,55 +1152,15 @@ class _MealTimeline extends StatelessWidget {
   final Future<void> Function(MealEntry meal, MealItem item, DateTime date)
       onEditItem;
 
-  /// 1 = danh sách dọc (mobile); 2 = lưới 2 cột (PC), đọc theo hàng:
-  /// sáng | trưa, tối | phụ.
-  final int columns;
-
   const _MealTimeline({
     required this.meals,
     required this.selectedDate,
     required this.onAddItem,
     required this.onEditItem,
-    this.columns = 1,
   });
-
-  Widget _column(Iterable<MealEntry> items) {
-    final list = items.toList();
-    return Column(
-      children: [
-        for (var i = 0; i < list.length; i++) ...[
-          if (i > 0) const SizedBox(height: 14),
-          _MealCard(
-            meal: list[i],
-            selectedDate: selectedDate,
-            onAddItem: onAddItem,
-            onEditItem: onEditItem,
-          ),
-        ],
-      ],
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
-    if (columns == 2) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: _column([
-              for (var i = 0; i < meals.length; i += 2) meals[i],
-            ]),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: _column([
-              for (var i = 1; i < meals.length; i += 2) meals[i],
-            ]),
-          ),
-        ],
-      );
-    }
     return Column(
       children: [
         for (var i = 0; i < meals.length; i++) ...[

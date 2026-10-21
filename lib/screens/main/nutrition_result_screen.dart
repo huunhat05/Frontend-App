@@ -14,8 +14,6 @@ import '../../widgets/pro/paywall_sheet.dart';
 import '../../utils/debounced_request_runner.dart';
 import '../../utils/image_compress.dart';
 import '../../utils/picked_image.dart';
-import '../../utils/responsive.dart';
-import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/nutrition/meal_score_card.dart';
 import '../../widgets/app_toast.dart';
@@ -295,7 +293,6 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     final result = await showModalBottomSheet<MealItemInput>(
       context: context,
       isScrollControlled: true,
-      constraints: sheetConstraints(context),
       backgroundColor: Colors.transparent,
       builder: (_) => _LocalMealItemSheet(existing: existing),
     );
@@ -394,55 +391,28 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: context.isDesktop ? _buildDesktopBody() : _buildMobileBody(),
-      ),
-    );
-  }
-
-  Widget _buildMobileBody() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildHeaderPhoto(),
-          const SizedBox(height: 20),
-          _buildBody(),
-        ],
-      ),
-    );
-  }
-
-  /// Desktop: 2 cột — ảnh (cố định, không cuộn) | phân tích (cuộn).
-  Widget _buildDesktopBody() {
-    return MaxWidthBox(
-      maxWidth: 1100,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(32, 32, 32, 0),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(width: 380, child: _buildHeaderPhoto(size: 380)),
-            const SizedBox(width: 40),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.only(bottom: 32),
-                child: _buildBody(),
-              ),
-            ),
-          ],
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeaderPhoto(),
+              const SizedBox(height: 20),
+              _buildBody(),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildHeaderPhoto({double size = 160}) {
+  Widget _buildHeaderPhoto() {
     return Center(
       child: Padding(
         padding: const EdgeInsets.only(bottom: NeuDepth.s),
         child: Container(
-          width: size,
-          height: size,
+          width: 160,
+          height: 160,
           padding: const EdgeInsets.all(3),
           decoration: neuDeco(
             NeuTones.lavenderCard,

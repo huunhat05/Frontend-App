@@ -1,13 +1,6 @@
-import 'dart:ui' as ui;
-
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../theme/neu_tokens.dart';
-
-/// Tắt cache ảnh bóng trên web: --dart-define=SNAF_NEU_RASTER_CACHE=false.
-const bool _kNeuRasterCache =
-    bool.fromEnvironment('SNAF_NEU_RASTER_CACHE', defaultValue: true);
 
 /// Vẽ khối neumorphism: MỘT màu nền phẳng + 2 bóng đối xứng cùng-sắc-nền.
 ///
@@ -71,64 +64,7 @@ class NeuSurfacePainter extends CustomPainter {
       _paintFlat(canvas, size);
       return;
     }
-    // Web không có raster cache: mỗi khung hình khi cuộn đều vẽ lại toàn bộ
-    // bóng blur (2 MaskFilter/khối) → giật. Khối đứng yên (không đang nhấn)
-    // được vẽ sẵn thành ảnh 1 lần rồi chỉ drawImage — rẻ hơn nhiều.
-    if (kIsWeb &&
-        _kNeuRasterCache &&
-        (t == 0 || t == 1) &&
-        _paintCached(canvas, size, t)) {
-      return;
-    }
     _paintSurface(canvas, size, t);
-  }
-
-  /// Lề ảnh cache để chứa bóng ngoài (blur tràn ra ngoài khối).
-  double get _pad => depth * 2.4 * 2 + depth + 2;
-
-  bool _paintCached(Canvas canvas, Size size, double t) {
-    if (size.isEmpty) return false;
-    final dpr =
-        ui.PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 1.0;
-    final pad = _pad;
-    final pixels =
-        (size.width + pad * 2) * (size.height + pad * 2) * dpr * dpr;
-    // Khối rất lớn (card cả màn) tốn bộ nhớ GPU → vẽ trực tiếp như cũ.
-    if (pixels > _NeuRasterCache.maxImagePixels) return false;
-    final key = _NeuRasterKey(style.base, style.light, style.dark, radius,
-        depth, elevated, t, size, dpr);
-    final image = _NeuRasterCache.lookup(key) ?? _NeuRasterCache.store(
-      key,
-      _rasterize(size, t, pad, dpr),
-    );
-    final dst = Rect.fromLTWH(
-      -pad,
-      -pad,
-      image.width / dpr,
-      image.height / dpr,
-    );
-    canvas.drawImageRect(
-      image,
-      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-      dst,
-      Paint()..filterQuality = FilterQuality.low,
-    );
-    return true;
-  }
-
-  ui.Image _rasterize(Size size, double t, double pad, double dpr) {
-    final recorder = ui.PictureRecorder();
-    final c = Canvas(recorder);
-    c.scale(dpr);
-    c.translate(pad, pad);
-    _paintSurface(c, size, t);
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync(
-      ((size.width + pad * 2) * dpr).ceil(),
-      ((size.height + pad * 2) * dpr).ceil(),
-    );
-    picture.dispose();
-    return image;
   }
 
   void _paintFlat(Canvas canvas, Size size) {
@@ -189,63 +125,6 @@ class NeuSurfacePainter extends CustomPainter {
       old.inset != inset ||
       old.elevated != elevated ||
       old.flat != flat;
-}
-
-/// Key ảnh cache: mọi thứ ảnh hưởng tới hình vẽ của khối.
-@immutable
-class _NeuRasterKey {
-  final Color base, light, dark;
-  final double radius, depth, t, dpr;
-  final bool elevated;
-  final Size size;
-
-  const _NeuRasterKey(this.base, this.light, this.dark, this.radius,
-      this.depth, this.elevated, this.t, this.size, this.dpr);
-
-  @override
-  bool operator ==(Object other) =>
-      other is _NeuRasterKey &&
-      other.base == base &&
-      other.light == light &&
-      other.dark == dark &&
-      other.radius == radius &&
-      other.depth == depth &&
-      other.elevated == elevated &&
-      other.t == t &&
-      other.size == size &&
-      other.dpr == dpr;
-
-  @override
-  int get hashCode =>
-      Object.hash(base, light, dark, radius, depth, elevated, t, size, dpr);
-}
-
-/// LRU theo tổng số pixel, dùng chung: các khối giống nhau (chip ngày,
-/// pill...) chung 1 ảnh. Ảnh bị loại không dispose thủ công — có thể vẫn đang
-/// được một frame đã ghi tham chiếu; để GC thu hồi.
-abstract final class _NeuRasterCache {
-  /// ~2.5M px ≈ 10MB/ảnh; tổng ~16M px ≈ 64MB bộ nhớ GPU.
-  static const maxImagePixels = 2500000.0;
-  static const _maxTotalPixels = 16000000;
-  static final Map<_NeuRasterKey, ui.Image> _map = {};
-  static int _totalPixels = 0;
-
-  static ui.Image? lookup(_NeuRasterKey key) {
-    final image = _map.remove(key);
-    if (image != null) _map[key] = image; // đưa lên cuối = mới dùng
-    return image;
-  }
-
-  static ui.Image store(_NeuRasterKey key, ui.Image image) {
-    _map[key] = image;
-    _totalPixels += image.width * image.height;
-    while (_totalPixels > _maxTotalPixels && _map.length > 1) {
-      final oldest = _map.keys.first;
-      final evicted = _map.remove(oldest)!;
-      _totalPixels -= evicted.width * evicted.height;
-    }
-    return image;
-  }
 }
 
 /// Khối neumorphism tái dùng (nút, card, icon box, vỏ input).

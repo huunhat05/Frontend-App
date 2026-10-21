@@ -4,7 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/models/api_response.dart';
 import '../../providers/auth_provider.dart';
-import '../../widgets/layout/max_width_box.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
 
@@ -83,10 +82,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
         ),
       ),
       body: SafeArea(
-        // Màn rộng: form căn giữa, tối đa 560px (mobile không đổi).
-        child: MaxWidthBox(
-          maxWidth: 560,
-          child: SingleChildScrollView(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           child: Form(
             key: _formKey,
@@ -220,7 +216,6 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
               ],
             ),
           ),
-        ),
         ),
       ),
     );

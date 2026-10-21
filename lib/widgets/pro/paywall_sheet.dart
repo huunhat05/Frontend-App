@@ -4,7 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/models/billing.dart';
 import '../../navigation/navigation_types.dart';
-import '../../utils/responsive.dart';
 import '../neu/neu.dart';
 import 'pro_badge.dart';
 import 'pro_features.dart';
@@ -41,34 +40,18 @@ enum PaywallReason {
 /// Đang mở paywall — chặn mở chồng khi bấm nhanh hoặc 2 lỗi 429 đến liền nhau.
 bool _paywallOpen = false;
 
-/// Mở paywall: bottom sheet trên mobile, dialog giữa màn trên màn rộng.
+/// Mở paywall: bottom sheet.
 Future<void> showPaywall(BuildContext context, PaywallReason reason) async {
   if (_paywallOpen) return;
   _paywallOpen = true;
   try {
-    if (context.isWide) {
-      await showDialog<void>(
-        context: context,
-        barrierColor: const Color(0x662B2440),
-        builder: (_) => Dialog(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          insetPadding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: _PaywallBody(reason: reason, dialog: true),
-          ),
-        ),
-      );
-    } else {
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useRootNavigator: true,
-        backgroundColor: Colors.transparent,
-        builder: (_) => _PaywallBody(reason: reason, dialog: false),
-      );
-    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _PaywallBody(reason: reason),
+    );
   } finally {
     _paywallOpen = false;
   }
@@ -76,9 +59,8 @@ Future<void> showPaywall(BuildContext context, PaywallReason reason) async {
 
 class _PaywallBody extends StatelessWidget {
   final PaywallReason reason;
-  final bool dialog;
 
-  const _PaywallBody({required this.reason, required this.dialog});
+  const _PaywallBody({required this.reason});
 
   void _openPlans(BuildContext context) {
     final router = GoRouter.of(context);
@@ -89,34 +71,30 @@ class _PaywallBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
-    final radius = dialog
-        ? BorderRadius.circular(28)
-        : const BorderRadius.vertical(top: Radius.circular(28));
 
     return Container(
       decoration: BoxDecoration(
         color: NeuTones.mainWhite.base,
-        borderRadius: radius,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         boxShadow: const [BoxShadow(color: Color(0x332B2440), blurRadius: 30, offset: Offset(0, 10))],
       ),
-      padding: EdgeInsets.fromLTRB(24, dialog ? 28 : 12, 24, 20 + (dialog ? 0 : bottom)),
+      padding: EdgeInsets.fromLTRB(24, 12, 24, 20 + bottom),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!dialog)
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 20),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFD9D3E6),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD9D3E6),
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
+            ),
             Center(
               child: Stack(
                 clipBehavior: Clip.none,
