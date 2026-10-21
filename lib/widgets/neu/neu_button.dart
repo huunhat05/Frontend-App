@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/neu_tokens.dart';
-import 'neu_surface.dart';
+import 'clay_button_surface.dart';
 
-/// Nút neumorphism: NGHỈ = raised (bóng 2 chiều ngoài khối); NHẤN = chuyển
-/// sang inset (bóng đổi chỗ, nằm trong khối) — hiệu ứng đặc trưng của
-/// neumorphism, khác với "lún" (scale/translate) của claymorphism.
+/// Nút claymorphism: NGHỈ = thân phồng nằm trên gờ đậm; NHẤN = thân lún
+/// xuống phủ gờ. Tone CTA tím/error được vẽ thành nút đặc chữ trắng
+/// (xem [ClayPalette.fromTone]) để nổi rõ trên nền neu nhạt.
 class NeuButton extends StatefulWidget {
   final Widget child;
   final VoidCallback? onPressed;
@@ -72,7 +72,8 @@ class _NeuButtonState extends State<NeuButton>
   @override
   Widget build(BuildContext context) {
     final disabled = widget.onPressed == null;
-    final tone = disabled ? NeuTones.disabled : widget.tone;
+    final palette =
+        disabled ? ClayPalette.disabled : ClayPalette.fromTone(widget.tone);
     final r = widget.radius ?? widget.height / 2;
 
     Widget label = widget.loading
@@ -81,13 +82,13 @@ class _NeuButtonState extends State<NeuButton>
             height: 22,
             child: CircularProgressIndicator(
               strokeWidth: 2.4,
-              color: widget.spinnerColor ?? tone.onColor,
+              color: palette.filled
+                  ? palette.foreground
+                  : widget.spinnerColor ?? palette.foreground,
             ),
           )
         : widget.child;
-    if (disabled && !widget.loading) {
-      label = Opacity(opacity: 0.7, child: label);
-    }
+    label = clayForeground(palette, label);
 
     return Semantics(
       button: true,
@@ -104,23 +105,41 @@ class _NeuButtonState extends State<NeuButton>
                 widget.onPressed!();
               }
             : null,
-        child: AnimatedBuilder(
-          animation: _curve,
-          builder: (context, child) => NeuSurface(
-            tone: tone,
-            radius: r,
-            depth: widget.depth,
-            width: widget.width,
-            height: widget.height,
-            elevated: !disabled,
-            press: _curve,
-            child: Padding(
-              padding: widget.padding,
-              child: Center(child: label),
-            ),
+        child: ClayButtonSurface(
+          palette: palette,
+          radius: r,
+          ledge: clayLedge(widget.depth),
+          width: widget.width,
+          height: widget.height,
+          elevated: !disabled,
+          press: _curve,
+          child: Padding(
+            padding: widget.padding,
+            child: Center(child: label),
           ),
         ),
       ),
     );
   }
+}
+
+/// Nút đặc ([ClayPalette.filled]): ép mọi chữ/icon con sang màu foreground
+/// (trắng trên tím/đỏ, xám khi disabled) — call site cũ đặt màu cứng (tím
+/// đậm) sẽ chìm trên nền đặc. Nút sáng giữ nguyên màu con (vd logo Google).
+Widget clayForeground(ClayPalette palette, Widget child) {
+  final themed = IconTheme.merge(
+    data: IconThemeData(color: palette.foreground),
+    child: DefaultTextStyle.merge(
+      style: TextStyle(color: palette.foreground),
+      child: child,
+    ),
+  );
+  if (!palette.filled) return themed;
+  return ShaderMask(
+    blendMode: BlendMode.srcIn,
+    shaderCallback: (bounds) =>
+        LinearGradient(colors: [palette.foreground, palette.foreground])
+            .createShader(bounds),
+    child: themed,
+  );
 }

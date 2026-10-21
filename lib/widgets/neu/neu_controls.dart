@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/neu_tokens.dart';
+import 'clay_button_surface.dart';
+import 'neu_button.dart' show clayForeground;
 import 'neu_field_error.dart';
 import 'neu_surface.dart';
 import 'neu_text_field.dart';
 
-/// Nút icon tròn neu: raised khi nghỉ, inset khi nhấn.
+/// Nút icon tròn clay: thân tròn trên gờ, lún xuống khi nhấn.
 class NeuIconButton extends StatefulWidget {
   final IconData? icon;
   final Widget? child;
@@ -34,17 +36,28 @@ class NeuIconButton extends StatefulWidget {
   State<NeuIconButton> createState() => _NeuIconButtonState();
 }
 
-class _NeuIconButtonState extends State<NeuIconButton> {
-  bool _down = false;
+class _NeuIconButtonState extends State<NeuIconButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _press = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 110),
+    reverseDuration: const Duration(milliseconds: 180),
+  );
 
-  void _set(bool v) {
-    if (_down != v) setState(() => _down = v);
+  @override
+  void dispose() {
+    _press.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
     final s = widget.size;
+    final palette = enabled
+        ? ClayPalette.fromTone(widget.tone)
+        : ClayPalette.disabled;
+    final ledge = clayLedge(widget.depth);
     final content = widget.child ??
         Icon(
           widget.icon,
@@ -58,19 +71,20 @@ class _NeuIconButtonState extends State<NeuIconButton> {
       label: widget.tooltip,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: enabled ? (_) => _set(true) : null,
-        onTapUp: enabled ? (_) => _set(false) : null,
-        onTapCancel: enabled ? () => _set(false) : null,
+        onTapDown: enabled ? (_) => _press.forward() : null,
+        onTapUp: enabled ? (_) => _press.reverse() : null,
+        onTapCancel: enabled ? _press.reverse : null,
         onTap: widget.onPressed,
-        child: NeuSurface(
-          tone: widget.tone,
+        child: ClayButtonSurface(
+          palette: palette,
+          // Thân tròn: cao = s, gờ thêm phía dưới.
           radius: s / 2,
-          depth: widget.depth,
+          ledge: ledge,
           width: s,
-          height: s,
-          inset: _down && enabled,
+          height: s + ledge,
           elevated: enabled,
-          child: Center(child: content),
+          press: _press,
+          child: Center(child: clayForeground(palette, content)),
         ),
       ),
     );

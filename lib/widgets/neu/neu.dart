@@ -1,4 +1,5 @@
 export '../../theme/neu_tokens.dart';
+export 'clay_button_surface.dart';
 export 'neu_button.dart';
 export 'neu_card.dart';
 export 'neu_controls.dart';
