@@ -95,7 +95,7 @@ class CurvedNavBar extends StatelessWidget {
   static const double _barH = 58.0;
   static const double _activeSize = 46.0;
   static const double _inactiveSize = 34.0;
-  static const double _fabSize = 64.0;
+  static const double _fabSize = 60.0;
   static const double _extraH = 28.0;
   // Inset the icon row so edge tabs clear the bar's rounded corners — this is
   // what keeps the active-tab notch from overrunning the corner (the old bug).
@@ -153,11 +153,11 @@ class CurvedNavBar extends StatelessWidget {
                     if (slot != 2) _buildNavItem(slot, cx(slot)),
 
                   // 3. Camera FAB — always at center slot 2
-                  // NeuIconButton tự chừa _fabDepth px phía dưới cho lớp đáy
+                  // NeuIconButton chừa thêm gờ clay phía dưới thân tròn
                   // → trừ ra để tâm FAB giữ nguyên vị trí cũ.
                   Positioned(
                     left: cx(2) - _fabSize / 2,
-                    bottom: _depth + _barH - _fabSize / 2 - 8 - _fabDepth,
+                    bottom: _depth + _barH - _fabSize / 2 - 8 - clayLedge(_fabDepth),
                     child: _buildFab(),
                   ),
                 ],
@@ -204,11 +204,20 @@ class CurvedNavBar extends StatelessWidget {
               width: size,
               height: size,
               padding: EdgeInsets.all(isActive ? 4 : 0),
+              // Vòng trắng + bóng tím: nền thanh cũng gần trắng nên thiếu
+              // viền/bóng thì icon active trông như rơi lệch khỏi chỗ lõm.
               decoration: isActive
-                  ? neuDeco(
-                      NeuTones.mainWhite,
-                      r: _activeSize / 2,
-                      d: NeuDepth.m,
+                  ? BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFFE6E0F0)),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x336233C4),
+                          blurRadius: 12,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
                     )
                   : const BoxDecoration(
                       shape: BoxShape.rectangle,
@@ -242,23 +251,19 @@ class CurvedNavBar extends StatelessWidget {
           scale: isActive ? 1.08 : 1.0,
           duration: const Duration(milliseconds: 260),
           curve: Curves.easeOut,
-          // Neu FAB: khối tròn navFab (lớp đáy 6, nhấn còn 2) + gloss.
+          // FAB clay tím đặc + dấu cộng trắng — cùng ngôn ngữ với nút CTA
+          // chính (ClayPalette.violet), là hành động nổi bật nhất trên thanh.
           child: NeuIconButton(
             size: _fabSize,
-            tone: NeuTones.navFab,
+            tone: NeuTones.violet,
             depth: _fabDepth,
+            icon: Icons.add_rounded,
+            iconSize: 34,
+            tooltip: 'Chụp món ăn',
             onPressed: () {
               HapticFeedback.selectionClick();
               onTap(2);
             },
-            // The camera SVG carries its own circle (#C7E0FB = navFab base);
-            // render it edge-to-edge so it reads as the largest, primary action.
-            child: SvgPicture.string(
-              _kFabSvg,
-              width: _fabSize,
-              height: _fabSize,
-              fit: BoxFit.contain,
-            ),
           ),
         ),
       ),
