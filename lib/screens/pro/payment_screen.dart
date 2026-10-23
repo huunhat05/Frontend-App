@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gal/gal.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -19,6 +20,7 @@ import '../../widgets/neu/neu.dart';
 import '../../widgets/pro/pro_badge.dart';
 import 'checkout_screen.dart' show PaymentMethodLogo;
 import 'pro_widgets.dart';
+import 'qr_image_export.dart';
 
 /// Route wrapper: lấy session từ `extra`, hoặc khôi phục từ storage khi
 /// `extra` bị mất (vd. app bị kill). Không có gì để khôi phục → về chọn gói.
@@ -102,6 +104,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   bool _paid = false;
   bool _cancelling = false;
   bool _cancelDialogOpen = false;
+  bool _savingQr = false;
   BuildContext? _dialogCtx;
 
   CheckoutSession get _s => widget.session;
@@ -269,6 +272,36 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     if (mounted) AppToast.success(context, 'Đã sao chép $label');
   }
 
+  /// Lưu ảnh QR + thông tin chuyển khoản vào thư viện ảnh (album "Snaf") để
+  /// chọn trong app ngân hàng → Quét QR → chọn ảnh.
+  Future<void> _saveQr() async {
+    if (_savingQr) return;
+    setState(() => _savingQr = true);
+    try {
+      if (!await Gal.hasAccess(toAlbum: true) && !await Gal.requestAccess(toAlbum: true)) {
+        if (mounted) AppToast.error(context, 'Cần cấp quyền lưu ảnh để tải mã QR.');
+        return;
+      }
+      final bytes = await QrImageExport.render(_s);
+      await Gal.putImageBytes(bytes, album: 'Snaf', name: 'snaf-qr-${_s.id}');
+      HapticFeedback.lightImpact();
+      if (mounted) AppToast.success(context, 'Đã lưu mã QR vào thư viện ảnh');
+    } on GalException catch (e) {
+      if (!mounted) return;
+      AppToast.error(
+          context,
+          switch (e.type) {
+            GalExceptionType.accessDenied => 'Cần cấp quyền lưu ảnh để tải mã QR.',
+            GalExceptionType.notEnoughSpace => 'Máy không đủ dung lượng để lưu ảnh.',
+            _ => 'Không lưu được mã QR, vui lòng chụp màn hình.',
+          });
+    } catch (_) {
+      if (mounted) AppToast.error(context, 'Không lưu được mã QR, vui lòng chụp màn hình.');
+    } finally {
+      if (mounted) setState(() => _savingQr = false);
+    }
+  }
+
   Future<void> _openGateway() async {
     final url = _s.redirectUrl;
     if (url == null) return;
@@ -396,6 +429,24 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           Text('Snaf Pro · ${_s.cycle.label}', style: GoogleFonts.inter(fontSize: 12.5, color: ProColors.muted)),
           const SizedBox(height: 14),
           status,
+          if (QrImageExport.canExport(_s)) ...[
+            const SizedBox(height: 16),
+            NeuButton(
+              onPressed: _savingQr ? null : _saveQr,
+              loading: _savingQr,
+              tone: NeuTones.secondaryButton,
+              height: 48,
+              semanticLabel: 'Tải mã QR về máy',
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.download_rounded, size: 20, color: ProColors.violet),
+                  const SizedBox(width: 8),
+                  Text('Tải mã QR về máy', style: NeuText.button16Ink),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -618,8 +669,8 @@ class _SidePanel extends StatelessWidget {
           const ProSectionTitle('Cách thanh toán'),
           // Trên điện thoại không tự quét được màn hình của chính mình.
           const _Steps(steps: [
-            'Chụp màn hình mã QR, hoặc sao chép số tài khoản ở trên',
-            'Mở app ngân hàng → Quét QR → chọn ảnh vừa chụp',
+            'Bấm "Tải mã QR về máy" (hoặc chụp màn hình), hoặc sao chép số tài khoản ở trên',
+            'Mở app ngân hàng → Quét QR → chọn ảnh mã QR vừa lưu',
             'Kiểm tra số tiền, nội dung rồi xác nhận',
           ]),
         ],

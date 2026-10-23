@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.CAMERA"/>
     <!-- Declared as not required so the app still installs on camera-less devices -->
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <!-- gal (lưu ảnh mã QR thanh toán): Android 10+ ghi qua MediaStore không cần
+         quyền; Android 9 trở xuống mới cần quyền ghi bộ nhớ. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <!-- image_picker on Android 13+ uses the system photo picker — no storage
          permission is needed. Older targets that need READ_EXTERNAL_STORAGE
          should handle it separately if minSdk is ever lowered below 33. -->
