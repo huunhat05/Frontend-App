@@ -8,12 +8,14 @@ import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/home_provider.dart';
 import '../../providers/profile_provider.dart';
+import '../../providers/review_provider.dart';
 import '../../providers/subscription_provider.dart';
 import '../../widgets/pro/plan_card.dart';
 import '../../widgets/pro/pro_badge.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_status/neu_dialog_shell.dart';
 import '../../widgets/neu/neu.dart';
+import '../../widgets/review/review_sheet.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -47,7 +49,7 @@ class ProfileScreen extends ConsumerWidget {
                 const SizedBox(height: 20),
                 const _SectionLabel('Tài khoản'),
                 const SizedBox(height: 8),
-                _SettingsGroup(items: _settings(context)),
+                _SettingsGroup(items: _settings(context, ref.watch(myReviewRatingProvider))),
 
                 const SizedBox(height: 20),
                 _logoutButton(context, ref),
@@ -59,7 +61,7 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  List<_SettingItem> _settings(BuildContext context) => [
+  List<_SettingItem> _settings(BuildContext context, int? reviewRating) => [
         _SettingItem(
             icon: Icons.person_outline_rounded,
             label: 'Chỉnh sửa hồ sơ',
@@ -68,6 +70,11 @@ class ProfileScreen extends ConsumerWidget {
             icon: Icons.lock_outline_rounded,
             label: 'Đổi mật khẩu',
             onTap: () => context.push(AppRoutes.profileChangePassword)),
+        _SettingItem(
+            icon: Icons.star_rounded,
+            label: 'Đánh giá Snaf',
+            trailing: reviewRating == null ? null : '$reviewRating★',
+            onTap: () => showReviewSheet(context)),
         _SettingItem(
             icon: Icons.info_outline_rounded,
             label: 'Về Snaf',
@@ -180,23 +187,78 @@ _Identity _watchIdentity(WidgetRef ref) {
   );
 }
 
+const double _kHeaderExpanded = 180;
+const double _kHeaderCollapsed = 56;
+
+/// Header thu gọn theo cuộn (180 → 56 + status bar). Phần đầy đủ (avatar lớn,
+/// tên, email, mục tiêu) mờ dần + trôi lên; thanh gọn (avatar nhỏ + tên + nút
+/// sửa) hiện dần ở nửa sau — không cắt xén nội dung khi khung co lại. Bo góc
+/// và bóng đổi theo mức thu gọn.
 class _ProfileHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final id = _watchIdentity(ref);
-    final displayName = id.name;
-    final displayEmail = id.email;
-    final initial = id.initial;
-    final isPro = id.isPro;
-    final goalLabel = id.goalLabel;
-    return SliverAppBar(
-      expandedHeight: 180,
+    return SliverPersistentHeader(
       pinned: true,
-      flexibleSpace: FlexibleSpaceBar(
-        background: Stack(
+      delegate: _ProfileHeaderDelegate(
+        id: _watchIdentity(ref),
+        topInset: MediaQuery.paddingOf(context).top,
+        onEdit: () => context.push(AppRoutes.profileEdit),
+      ),
+    );
+  }
+}
+
+class _ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final _Identity id;
+  final double topInset;
+  final VoidCallback onEdit;
+
+  _ProfileHeaderDelegate({
+    required this.id,
+    required this.topInset,
+    required this.onEdit,
+  });
+
+  @override
+  double get maxExtent => topInset + _kHeaderExpanded;
+
+  @override
+  double get minExtent => topInset + _kHeaderCollapsed;
+
+  @override
+  bool shouldRebuild(covariant _ProfileHeaderDelegate old) =>
+      old.id != id || old.topInset != topInset;
+
+  static double _clamp01(double v) => v.clamp(0.0, 1.0);
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    const range = _kHeaderExpanded - _kHeaderCollapsed;
+    final t = _clamp01(shrinkOffset / range); // 0 = mở rộng, 1 = thu gọn
+    final radius = 28 * (1 - t);
+    final fullOpacity = _clamp01(1 - t * 1.6);
+    final compactOpacity = _clamp01((t - 0.35) / 0.5);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(radius)),
+        boxShadow: t >= 1
+            ? const [
+                BoxShadow(
+                  color: Color(0x384C1D95),
+                  blurRadius: 18,
+                  offset: Offset(0, 6),
+                ),
+              ]
+            : const [],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(radius)),
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            Container(
-              decoration: const BoxDecoration(gradient: AppColors.gradient),
+            const DecoratedBox(
+              decoration: BoxDecoration(gradient: AppColors.gradient),
             ),
             Positioned(
               top: -40,
@@ -211,110 +273,256 @@ class _ProfileHeader extends ConsumerWidget {
                 ),
               ),
             ),
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            Positioned(
+              bottom: -70,
+              left: -40,
+              child: Container(
+                width: 160,
+                height: 160,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.06),
+                ),
+              ),
+            ),
+            // Đầy đủ: cao cố định 180, căn giữa dọc; trôi lên + mờ dần.
+            if (fullOpacity > 0 && t <= 0.65)
+              Positioned(
+                top: topInset,
+                left: 0,
+                right: 0,
+                height: _kHeaderExpanded,
+                child: Opacity(
+                  opacity: fullOpacity,
+                  child: Transform.translate(
+                    offset: Offset(0, -range * t * 0.35),
+                    child: Transform.scale(
+                      scale: 1 - 0.06 * t,
+                      alignment: Alignment.topCenter,
+                      child: _buildFull(),
+                    ),
+                  ),
+                ),
+              ),
+            // Thu gọn: một hàng trong 56px, hiện dần ở nửa sau.
+            if (compactOpacity > 0)
+              Positioned(
+                top: topInset,
+                left: 0,
+                right: 0,
+                height: _kHeaderCollapsed,
+                child: Opacity(
+                  opacity: compactOpacity,
+                  child: Transform.translate(
+                    offset: Offset(0, (1 - compactOpacity) * 8),
+                    child: _buildCompact(),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFull() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        children: [
+          Container(
+            width: 76,
+            height: 76,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.white.withValues(alpha: 0.25),
+                  spreadRadius: 4,
+                ),
+                const BoxShadow(
+                  color: Color(0x40310A65),
+                  blurRadius: 20,
+                  offset: Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Text(
+              id.initial,
+              style: GoogleFonts.baloo2(
+                fontSize: 32,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Row(
+                    Flexible(
+                      child: Text(
+                        id.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.baloo2(
+                          fontSize: 22,
+                          height: 1.2,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    if (id.isPro) ...[
+                      const SizedBox(width: 8),
+                      const ProBadge(fontSize: 10),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  id.email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    color: Colors.white.withValues(alpha: 0.8),
+                  ),
+                ),
+                if (id.goalLabel != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        // Avatar
-                        // Avatar — khối neu trắng tròn (lớp đáy M).
-                        Container(
-                          width: 72,
-                          height: 72,
-                          margin: const EdgeInsets.only(bottom: NeuDepth.m),
-                          decoration: neuDeco(
-                            NeuTones.mainWhite,
-                            r: 36,
-                            d: NeuDepth.m,
-                          ),
-                          child: Center(
-                            child: Text(
-                              initial,
-                              style: GoogleFonts.inter(
-                                fontSize: 30,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
+                        const Icon(Icons.track_changes_rounded,
+                            size: 13, color: Colors.white),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            'Mục tiêu: ${id.goalLabel}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 11.5,
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      displayName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.inter(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                  if (isPro) ...[
-                                    const SizedBox(width: 8),
-                                    const ProBadge(fontSize: 10),
-                                  ],
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                displayEmail,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
-                                  fontSize: 13,
-                                  color: Colors.white.withValues(alpha: 0.75),
-                                ),
-                              ),
-                              if (goalLabel != null) ...[
-                                const SizedBox(height: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    'Mục tiêu: $goalLabel',
-                                    style: GoogleFonts.inter(
-                                        fontSize: 11,
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w500),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => context.push(AppRoutes.profileEdit),
-                          icon: const Icon(Icons.edit_outlined,
-                              color: Colors.white, size: 20),
-                          style: IconButton.styleFrom(
-                            backgroundColor:
-                                Colors.white.withValues(alpha: 0.2),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
                           ),
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          // Căn lệch lên so với tâm, như webapp.
+          Align(
+            alignment: Alignment.topCenter,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 38),
+              child: _EditButton(visualSize: 44, onTap: onEdit),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompact() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 12, 0),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              id.initial,
+              style: GoogleFonts.baloo2(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
               ),
             ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              id.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.baloo2(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          if (id.isPro) ...[
+            const SizedBox(width: 10),
+            const ProBadge(fontSize: 9),
           ],
+          const SizedBox(width: 10),
+          _EditButton(visualSize: 38, onTap: onEdit),
+        ],
+      ),
+    );
+  }
+}
+
+/// Nút sửa hồ sơ: ô trong mờ [visualSize], vùng chạm tối thiểu 44.
+class _EditButton extends StatelessWidget {
+  final double visualSize;
+  final VoidCallback onTap;
+
+  const _EditButton({required this.visualSize, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Chỉnh sửa hồ sơ',
+      child: Tooltip(
+        message: 'Chỉnh sửa hồ sơ',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: Container(
+                width: visualSize,
+                height: visualSize,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(visualSize / 3.2),
+                ),
+                child: Icon(Icons.edit_outlined,
+                    color: Colors.white, size: visualSize >= 44 ? 20 : 18),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -578,6 +786,8 @@ class _SettingItem extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  /// Chữ nhỏ bên phải (vd số sao đã chấm).
+  final String? trailing;
 
   // `isDestructive` đã bỏ: mục "Đăng xuất" giờ là NeuButton tone error
   // riêng, không còn _SettingItem nào dạng destructive.
@@ -585,6 +795,7 @@ class _SettingItem extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.trailing,
   });
 
   @override
@@ -609,8 +820,25 @@ class _SettingItem extends StatelessWidget {
           color: color,
         ),
       ),
-      trailing: const Icon(Icons.chevron_right_rounded,
-          color: AppColors.textHint, size: 18),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (trailing != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Text(
+                trailing!,
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFFB45309),
+                ),
+              ),
+            ),
+          const Icon(Icons.chevron_right_rounded,
+              color: AppColors.textHint, size: 18),
+        ],
+      ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
       minLeadingWidth: 0,
     );
