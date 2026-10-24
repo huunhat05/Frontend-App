@@ -427,6 +427,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               style: GoogleFonts.baloo2(fontSize: 30, fontWeight: FontWeight.w800, color: ProColors.ink, height: 1)),
           const SizedBox(height: 4),
           Text('Snaf Pro · ${_s.cycle.label}', style: GoogleFonts.inter(fontSize: 12.5, color: ProColors.muted)),
+          if (_s.originalAmount > _s.amount) ...[
+            const SizedBox(height: 10),
+            _DiscountPill(session: _s),
+          ],
           const SizedBox(height: 14),
           status,
           if (QrImageExport.canExport(_s)) ...[
@@ -551,6 +555,46 @@ class _QrView extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// Nhãn ưu đãi dưới số tiền: giá gốc gạch ngang + % giảm + số tiền tiết kiệm.
+class _DiscountPill extends StatelessWidget {
+  final CheckoutSession session;
+  const _DiscountPill({required this.session});
+
+  static const _fg = Color(0xFF0A6B4B);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = session;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(color: const Color(0xFFDCF0E7), borderRadius: BorderRadius.circular(12)),
+      child: Text.rich(
+        TextSpan(children: [
+          const WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: EdgeInsets.only(right: 6),
+              child: Icon(Icons.local_offer_rounded, size: 16, color: _fg),
+            ),
+          ),
+          TextSpan(
+            text: 'Đã giảm ${s.discountPercent}% lần nạp đầu',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const TextSpan(text: ' · '),
+          TextSpan(
+            text: formatVnd(s.originalAmount),
+            style: const TextStyle(decoration: TextDecoration.lineThrough, decorationColor: _fg),
+          ),
+          TextSpan(text: ' · tiết kiệm ${formatVnd(s.originalAmount - s.amount)}'),
+        ]),
+        textAlign: TextAlign.center,
+        style: GoogleFonts.inter(fontSize: 13, color: _fg, height: 1.4),
+      ),
+    );
+  }
 }
 
 class _WaitingPill extends StatefulWidget {

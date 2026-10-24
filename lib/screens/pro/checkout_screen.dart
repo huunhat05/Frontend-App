@@ -36,8 +36,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     setState(() => _submitting = true);
     try {
       final repo = ref.read(subscriptionRepositoryProvider);
+      final shown = _price.amount;
       final session = await repo.createCheckout(_cycle, _method);
       if (!mounted) return;
+      // Giá chốt ở server lúc tạo đơn — admin vừa bật/tắt ưu đãi thì báo cho user.
+      if (session.amount != shown) {
+        AppToast.info(
+          context,
+          session.amount > shown
+              ? 'Ưu đãi đã kết thúc, giá hiện tại là ${formatVnd(session.amount)}.'
+              : 'Giá đã cập nhật: ${formatVnd(session.amount)}.',
+        );
+      }
+      ref.invalidate(planPricingProvider);
       context.push(AppRoutes.proPayment, extra: session);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -53,12 +64,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
   }
 
+  PlanPrice get _price =>
+      (ref.read(planPricingProvider).valueOrNull ?? PlanPricing.fallback)[_cycle];
+
   @override
   Widget build(BuildContext context) {
-    final payLabel = 'Thanh toán ${formatVnd(_cycle.price)}';
+    final pricing = ref.watch(planPricingProvider).valueOrNull ?? PlanPricing.fallback;
+    final price = pricing[_cycle];
+    final payLabel = 'Thanh toán ${formatVnd(price.amount)}';
 
     final summary = _OrderSummary(
-      cycle: _cycle,
+      price: price,
       onChangeCycle: (c) => setState(() => _cycle = c),
     );
     final methods = Column(
@@ -127,23 +143,25 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           ],
         ),
       ),
-      bottomBar: ProBottomBar(caption: 'Tổng thanh toán', amount: formatVnd(_cycle.price), button: payButton),
+      bottomBar: ProBottomBar(caption: 'Tổng thanh toán', amount: formatVnd(price.amount), button: payButton),
     );
   }
 }
 
 class _OrderSummary extends StatelessWidget {
-  final BillingCycle cycle;
+  final PlanPrice price;
   final ValueChanged<BillingCycle> onChangeCycle;
 
-  const _OrderSummary({required this.cycle, required this.onChangeCycle});
+  const _OrderSummary({required this.price, required this.onChangeCycle});
 
   @override
   Widget build(BuildContext context) {
     final label = GoogleFonts.inter(fontSize: 13, color: ProColors.muted);
     final value = GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: ProColors.ink);
+    final cycle = price.cycle;
     final yearly = cycle == BillingCycle.yearly;
     final fullPrice = BillingCycle.monthly.price * cycle.months;
+    final promoOff = price.originalAmount - price.amount;
 
     return NeuCard(
       radius: 24,
@@ -161,7 +179,7 @@ class _OrderSummary extends StatelessWidget {
                   children: [
                     Text('Snaf Pro',
                         style: GoogleFonts.baloo2(fontSize: 18, fontWeight: FontWeight.w700, color: ProColors.ink)),
-                    Text(yearly ? '12 tháng · ${formatVnd(cycle.perMonth)}/tháng' : '1 tháng',
+                    Text(yearly ? '12 tháng · ${formatVnd(price.perMonth)}/tháng' : '1 tháng',
                         style: GoogleFonts.inter(fontSize: 12.5, color: ProColors.muted)),
                   ],
                 ),
@@ -192,6 +210,13 @@ class _OrderSummary extends StatelessWidget {
                   style: value.copyWith(color: const Color(0xFF0A8A60))),
             ]),
           ],
+          if (promoOff > 0) ...[
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(child: Text('Ưu đãi lần nạp đầu (-${price.discountPercent}%)', style: label)),
+              Text('-${formatVnd(promoOff)}', style: value.copyWith(color: const Color(0xFF0A8A60))),
+            ]),
+          ],
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Divider(height: 1, color: Color(0xFFE9E4F2)),
@@ -202,8 +227,8 @@ class _OrderSummary extends StatelessWidget {
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
                 child: Text(
-                  formatVnd(cycle.price),
-                  key: ValueKey(cycle),
+                  formatVnd(price.amount),
+                  key: ValueKey((cycle, price.amount)),
                   style: GoogleFonts.baloo2(fontSize: 24, fontWeight: FontWeight.w800, color: ProColors.ink),
                 ),
               ),

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/demo/demo_repositories.dart';
+import '../data/models/billing.dart';
 import '../data/models/entitlements.dart';
 import '../data/repositories/subscription_repository.dart';
 import 'auth_provider.dart';
@@ -13,6 +14,20 @@ final subscriptionRepositoryProvider = Provider<SubscriptionRepository>((ref) {
     return DemoSubscriptionRepository(ref.watch(demoStoreProvider));
   }
   return DioSubscriptionRepository(ref.read(apiClientProvider));
+});
+
+// ── Giá gói ───────────────────────────────────────────────────────────────────
+
+/// Giá gói theo user (có thể đang giảm lần nạp đầu). autoDispose: rời màn Pro
+/// là bỏ cache, mở lại là gọi API mới — admin bật/tắt ưu đãi thì lần mở kế tiếp
+/// thấy ngay. Lỗi (backend cũ, mất mạng) → giá niêm yết.
+final planPricingProvider = FutureProvider.autoDispose<PlanPricing>((ref) async {
+  final repo = ref.watch(subscriptionRepositoryProvider);
+  try {
+    return await repo.getPlans();
+  } catch (_) {
+    return PlanPricing.fallback;
+  }
 });
 
 // ── Gói hiện tại ──────────────────────────────────────────────────────────────

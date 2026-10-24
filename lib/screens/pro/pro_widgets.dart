@@ -84,21 +84,29 @@ class ProBottomBar extends StatelessWidget {
   }
 }
 
+/// Màu nhấn ưu đãi (pink-700) — chữ trắng đạt tương phản 4.5:1.
+const kPromoPink = Color(0xFFBE185D);
+
 /// Thẻ chọn gói tháng/năm (dạng radio).
 class PlanOptionCard extends StatelessWidget {
-  final BillingCycle cycle;
+  final PlanPrice price;
   final bool selected;
   final VoidCallback onTap;
 
-  const PlanOptionCard({super.key, required this.cycle, required this.selected, required this.onTap});
+  const PlanOptionCard({super.key, required this.price, required this.selected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
+    final cycle = price.cycle;
     final yearly = cycle == BillingCycle.yearly;
+    final discounted = price.isDiscounted;
     return Semantics(
       button: true,
       selected: selected,
-      label: '${cycle.label} ${formatVnd(cycle.price)}',
+      label: discounted
+          ? '${cycle.label} ${formatVnd(price.amount)}, giảm ${price.discountPercent}% từ ${formatVnd(price.originalAmount)}'
+          : '${cycle.label} ${formatVnd(price.amount)}',
+      excludeSemantics: true,
       child: GestureDetector(
         onTap: () {
           HapticFeedback.selectionClick();
@@ -145,13 +153,26 @@ class PlanOptionCard extends StatelessWidget {
                                 style: GoogleFonts.inter(
                                     fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF0A8A60))),
                           ),
+                        if (discounted)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: kPromoPink,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text('-${price.discountPercent}% lần đầu',
+                                style: GoogleFonts.inter(
+                                    fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 2),
                     Text(
                       yearly
-                          ? 'Chỉ ${formatVnd(cycle.perMonth)}/tháng, trả 1 lần/năm'
-                          : 'Linh hoạt, gia hạn từng tháng',
+                          ? 'Chỉ ${formatVnd(price.perMonth)}/tháng, trả 1 lần/năm'
+                          : discounted
+                              ? 'Ưu đãi cho lần nạp đầu tiên'
+                              : 'Linh hoạt, gia hạn từng tháng',
                       style: GoogleFonts.inter(fontSize: 12.5, color: ProColors.muted),
                     ),
                   ],
@@ -161,8 +182,18 @@ class PlanOptionCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(formatVnd(cycle.price),
-                      style: GoogleFonts.baloo2(fontSize: 18, fontWeight: FontWeight.w800, color: ProColors.ink)),
+                  if (discounted)
+                    Text(formatVnd(price.originalAmount),
+                        style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: ProColors.muted,
+                            decoration: TextDecoration.lineThrough,
+                            decorationColor: ProColors.muted)),
+                  Text(formatVnd(price.amount),
+                      style: GoogleFonts.baloo2(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: discounted ? ProColors.violet : ProColors.ink)),
                   Text(cycle.periodLabel, style: GoogleFonts.inter(fontSize: 11, color: ProColors.muted)),
                 ],
               ),

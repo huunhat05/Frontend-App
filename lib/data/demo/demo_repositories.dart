@@ -209,6 +209,10 @@ class DemoSubscriptionRepository implements SubscriptionRepository {
   @override
   Future<Entitlements> getEntitlements() => _fake(_store.entitlements);
 
+  /// Demo: giá niêm yết, không có ưu đãi.
+  @override
+  Future<PlanPricing> getPlans() => _fake(() => PlanPricing.fallback);
+
   @override
   Future<CheckoutSession> createCheckout(BillingCycle cycle, PaymentMethod method) =>
       _fake(() => _store.createCheckout(cycle, method));

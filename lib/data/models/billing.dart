@@ -21,6 +21,81 @@ enum BillingCycle {
 
   String get label => this == monthly ? 'Gói tháng' : 'Gói năm';
   String get periodLabel => this == monthly ? '/tháng' : '/năm';
+
+  static BillingCycle? fromApi(Object? v) {
+    for (final c in values) {
+      if (c.apiValue == v) return c;
+    }
+    return null;
+  }
+}
+
+/// Giá 1 gói theo từng user (GET /billing/plans) — server quyết định, có thể
+/// đang giảm giá lần nạp đầu.
+class PlanPrice {
+  final BillingCycle cycle;
+  final int amount;
+  final int originalAmount;
+  final int discountPercent;
+  final String? promoLabel;
+
+  const PlanPrice({
+    required this.cycle,
+    required this.amount,
+    required this.originalAmount,
+    this.discountPercent = 0,
+    this.promoLabel,
+  });
+
+  /// Giá niêm yết, không ưu đãi.
+  PlanPrice.listed(this.cycle)
+      : amount = cycle.price,
+        originalAmount = cycle.price,
+        discountPercent = 0,
+        promoLabel = null;
+
+  bool get isDiscounted => discountPercent > 0 && amount < originalAmount;
+
+  /// Giá/tháng theo giá thực trả.
+  int get perMonth => (amount / cycle.months).round();
+}
+
+class PlanPricing {
+  final Map<BillingCycle, PlanPrice> plans;
+
+  /// % giảm lần nạp đầu (gói tháng) nếu user đủ điều kiện và admin đang bật.
+  final int? firstPurchaseDiscountPercent;
+
+  const PlanPricing({required this.plans, this.firstPurchaseDiscountPercent});
+
+  /// Dùng khi chưa tải được /billing/plans (backend cũ, mất mạng).
+  static final fallback = PlanPricing(plans: {
+    for (final c in BillingCycle.values) c: PlanPrice.listed(c),
+  });
+
+  PlanPrice operator [](BillingCycle c) => plans[c] ?? PlanPrice.listed(c);
+
+  factory PlanPricing.fromJson(Map<String, dynamic> json) {
+    final plans = {for (final c in BillingCycle.values) c: PlanPrice.listed(c)};
+    for (final p in (json['plans'] as List? ?? const [])) {
+      if (p is! Map) continue;
+      final cycle = BillingCycle.fromApi(p['cycle']);
+      if (cycle == null) continue;
+      final amount = (p['amount'] as num?)?.toInt() ?? cycle.price;
+      plans[cycle] = PlanPrice(
+        cycle: cycle,
+        amount: amount,
+        originalAmount: (p['originalAmount'] as num?)?.toInt() ?? amount,
+        discountPercent: (p['discountPercent'] as num?)?.toInt() ?? 0,
+        promoLabel: p['promoLabel'] as String?,
+      );
+    }
+    final pct = (json['firstPurchaseDiscountPercent'] as num?)?.toInt();
+    return PlanPricing(
+      plans: plans,
+      firstPurchaseDiscountPercent: pct != null && pct > 0 ? pct : null,
+    );
+  }
 }
 
 /// Phương thức thanh toán: cổng thanh toán VN, dùng chung mọi nền tảng.
@@ -84,6 +159,10 @@ class CheckoutSession {
   final BillingCycle cycle;
   final PaymentMethod method;
   final int amount;
+
+  /// Giá gốc trước ưu đãi (= [amount] nếu không giảm).
+  final int originalAmount;
+  final int discountPercent;
   final DateTime expiresAt;
 
   /// Số giây còn lại tại lúc server trả response (ưu tiên dùng).
@@ -107,6 +186,8 @@ class CheckoutSession {
     required this.cycle,
     required this.method,
     required this.amount,
+    int? originalAmount,
+    this.discountPercent = 0,
     required this.expiresAt,
     this.expiresInSeconds,
     this.serverTime,
@@ -118,7 +199,8 @@ class CheckoutSession {
     this.accountNumber,
     this.accountName,
     this.transferNote,
-  }) : receivedAt = receivedAt ?? DateTime.now();
+  })  : originalAmount = originalAmount ?? amount,
+        receivedAt = receivedAt ?? DateTime.now();
 
   /// Mốc hết hạn theo đồng hồ máy, không phụ thuộc máy chạy lệch giờ:
   /// expiresInSeconds > (expiresAt - serverTime) > expiresAt (cũ).
@@ -148,6 +230,8 @@ class CheckoutSession {
       cycle: cycle,
       method: method,
       amount: (json['amount'] as num).toInt(),
+      originalAmount: (json['originalAmount'] as num?)?.toInt(),
+      discountPercent: (json['discountPercent'] as num?)?.toInt() ?? 0,
       expiresAt: DateTime.parse(json['expiresAt'] as String),
       expiresInSeconds: (json['expiresInSeconds'] as num?)?.toInt(),
       serverTime: st is String ? DateTime.tryParse(st) : null,
@@ -168,6 +252,8 @@ class CheckoutSession {
         'cycle': cycle.apiValue,
         'method': method.apiValue,
         'amount': amount,
+        'originalAmount': originalAmount,
+        'discountPercent': discountPercent,
         'expiresAt': expiresAt.toIso8601String(),
         if (expiresInSeconds != null) 'expiresInSeconds': expiresInSeconds,
         if (serverTime != null) 'serverTime': serverTime!.toIso8601String(),

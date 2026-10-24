@@ -14,6 +14,9 @@ abstract interface class SubscriptionRepository {
   /// GET /me/entitlements
   Future<Entitlements> getEntitlements();
 
+  /// GET /billing/plans — giá gói theo user (có thể đang giảm lần nạp đầu).
+  Future<PlanPricing> getPlans();
+
   /// POST /billing/checkout {cycle, method} — tạo đơn thanh toán.
   Future<CheckoutSession> createCheckout(BillingCycle cycle, PaymentMethod method);
 
@@ -65,6 +68,12 @@ class DioSubscriptionRepository implements SubscriptionRepository {
   @override
   Future<Entitlements> getEntitlements() =>
       _call(() => _dio.get('/me/entitlements'), _entitlements);
+
+  @override
+  Future<PlanPricing> getPlans() => _call(
+        () => _dio.get('/billing/plans'),
+        (json) => PlanPricing.fromJson(json as Map<String, dynamic>),
+      );
 
   @override
   Future<CheckoutSession> createCheckout(BillingCycle cycle, PaymentMethod method) =>

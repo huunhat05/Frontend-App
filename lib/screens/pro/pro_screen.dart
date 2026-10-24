@@ -34,6 +34,9 @@ class _ProScreenState extends ConsumerState<ProScreen> {
   Widget build(BuildContext context) {
     final e = ref.watch(entitlementsProvider).valueOrNull;
     final rows = proFeatureRows(e);
+    final pricing = ref.watch(planPricingProvider).valueOrNull ?? PlanPricing.fallback;
+    final offer = pricing.firstPurchaseDiscountPercent;
+    final price = pricing[_cycle];
 
     final ctaLabel = e?.isPro == true ? 'Gia hạn Pro' : 'Tiếp tục';
 
@@ -51,7 +54,16 @@ class _ProScreenState extends ConsumerState<ProScreen> {
             ],
             const SizedBox(height: 24),
             const ProSectionTitle('Chọn gói'),
+            if (offer != null) ...[
+              _FirstPurchaseBanner(
+                percent: offer,
+                selected: _cycle == BillingCycle.monthly,
+                onSelect: () => setState(() => _cycle = BillingCycle.monthly),
+              ),
+              const SizedBox(height: 12),
+            ],
             _PlanPicker(
+              pricing: pricing,
               cycle: _cycle,
               onChanged: (c) => setState(() => _cycle = c),
             ),
@@ -71,7 +83,7 @@ class _ProScreenState extends ConsumerState<ProScreen> {
       ),
       bottomBar: ProBottomBar(
         caption: _cycle.label,
-        amount: formatVnd(_cycle.price),
+        amount: formatVnd(price.amount),
         button: NeuButton(
           onPressed: _continue,
           tone: NeuTones.violet,
@@ -120,20 +132,84 @@ class _Hero extends StatelessWidget {
 }
 
 class _PlanPicker extends StatelessWidget {
+  final PlanPricing pricing;
   final BillingCycle cycle;
   final ValueChanged<BillingCycle> onChanged;
 
-  const _PlanPicker({required this.cycle, required this.onChanged});
+  const _PlanPicker({required this.pricing, required this.cycle, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
         for (final c in const [BillingCycle.yearly, BillingCycle.monthly]) ...[
-          PlanOptionCard(cycle: c, selected: c == cycle, onTap: () => onChanged(c)),
+          PlanOptionCard(price: pricing[c], selected: c == cycle, onTap: () => onChanged(c)),
           if (c == BillingCycle.yearly) const SizedBox(height: 12),
         ],
       ],
+    );
+  }
+}
+
+/// Băng ưu đãi lần nạp đầu — chạm để chọn ngay gói tháng. Ẩn khi admin tắt
+/// hoặc user đã từng nạp.
+class _FirstPurchaseBanner extends StatelessWidget {
+  final int percent;
+  final bool selected;
+  final VoidCallback onSelect;
+
+  const _FirstPurchaseBanner({required this.percent, required this.selected, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onSelect,
+          borderRadius: BorderRadius.circular(18),
+          child: Ink(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFFFCE7F3), Color(0xFFF3ECFF)]),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFF5C2DD)),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 36),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(color: kPromoPink, borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(Icons.local_offer_rounded, size: 20, color: Colors.white),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Giảm $percent% gói tháng cho lần nạp đầu',
+                            style: GoogleFonts.baloo2(
+                                fontSize: 15, fontWeight: FontWeight.w700, color: const Color(0xFF9D174D))),
+                        Text(
+                          selected
+                              ? 'Đã chọn gói tháng, ưu đãi tự áp dụng khi thanh toán'
+                              : 'Chạm để chọn gói tháng',
+                          style: GoogleFonts.inter(fontSize: 12, color: ProColors.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
