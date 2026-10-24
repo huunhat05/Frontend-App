@@ -88,6 +88,53 @@ class MealItemInput {
   }
 }
 
+/// Món hay ăn (GET /meals/frequent): món đã ghi từ 2 lần trở lên, khẩu phần
+/// và dinh dưỡng lấy theo lần ghi gần nhất. Dùng cho thẻ "Ghi nhanh" ở Home.
+class FrequentFood {
+  final String name;
+  final double? quantity;
+  final String? unit;
+  final double calories;
+  final double proteinG;
+  final double fatG;
+  final double carbsG;
+  final int count;
+
+  const FrequentFood({
+    required this.name,
+    this.quantity,
+    this.unit,
+    required this.calories,
+    required this.proteinG,
+    required this.fatG,
+    required this.carbsG,
+    required this.count,
+  });
+
+  factory FrequentFood.fromJson(Map<String, dynamic> json) {
+    return FrequentFood(
+      name: json['name'] as String? ?? '',
+      quantity: (json['quantity'] as num?)?.toDouble(),
+      unit: json['unit'] as String?,
+      calories: (json['calories'] as num?)?.toDouble() ?? 0,
+      proteinG: (json['proteinG'] as num?)?.toDouble() ?? 0,
+      fatG: (json['fatG'] as num?)?.toDouble() ?? 0,
+      carbsG: (json['carbsG'] as num?)?.toDouble() ?? 0,
+      count: (json['count'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  MealItemInput toInput() => MealItemInput(
+        name: name,
+        quantity: quantity,
+        unit: unit,
+        calories: calories,
+        proteinG: proteinG,
+        fatG: fatG,
+        carbsG: carbsG,
+      );
+}
+
 /// Model bất biến cho một bữa ăn trong ngày, dùng cho timeline dinh dưỡng.
 /// Visual constants (gradient, icon) không nằm ở đây — chúng được map trong
 /// widget tương ứng để giữ model thuần Dart.

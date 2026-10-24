@@ -341,6 +341,47 @@ class DemoStore {
     _meals[meal.dateKey]?.remove(meal.type);
   }
 
+  /// Như GET /meals/frequent: món ghi từ 2 lần trong 60 ngày, gộp theo tên
+  /// (không phân biệt hoa thường), khẩu phần lấy theo lần ghi gần nhất.
+  List<FrequentFood> frequentFoods(int limit) {
+    final from = formatApiDate(
+        DateTime.now().subtract(const Duration(days: 59)));
+    final latest = <String, (String, MealItem)>{};
+    final counts = <String, int>{};
+    _meals.forEach((dateKey, byType) {
+      if (dateKey.compareTo(from) < 0) return;
+      for (final meal in byType.values) {
+        for (final item in meal.items) {
+          final k = item.name.trim().toLowerCase();
+          if (k.isEmpty) continue;
+          counts[k] = (counts[k] ?? 0) + 1;
+          final prev = latest[k];
+          if (prev == null || dateKey.compareTo(prev.$1) >= 0) {
+            latest[k] = (dateKey, item);
+          }
+        }
+      }
+    });
+    final keys = counts.keys.where((k) => counts[k]! >= 2).toList()
+      ..sort((a, b) {
+        final c = counts[b]!.compareTo(counts[a]!);
+        return c != 0 ? c : latest[b]!.$1.compareTo(latest[a]!.$1);
+      });
+    return [
+      for (final k in keys.take(limit.clamp(1, 12)))
+        FrequentFood(
+          name: latest[k]!.$2.name,
+          quantity: latest[k]!.$2.quantity,
+          unit: latest[k]!.$2.unit,
+          calories: latest[k]!.$2.calories,
+          proteinG: latest[k]!.$2.proteinG,
+          fatG: latest[k]!.$2.fatG,
+          carbsG: latest[k]!.$2.carbsG,
+          count: counts[k]!,
+        ),
+    ];
+  }
+
   FoodAnalysisResult analyzeImage({MealType? mealType}) {
     if (_analyzeUsesToday >= _limits.photo) {
       throw const ApiException(

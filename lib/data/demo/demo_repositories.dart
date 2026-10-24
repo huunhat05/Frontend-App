@@ -152,6 +152,10 @@ class DemoNutritionRepository implements NutritionRepository {
   @override
   Future<void> deleteMeal(String mealId) =>
       _fake(() => _store.deleteMeal(mealId));
+
+  @override
+  Future<List<FrequentFood>> getFrequentFoods({int limit = 6}) =>
+      _fake(() => _store.frequentFoods(limit));
 }
 
 // ── Profile ───────────────────────────────────────────────────────────────────

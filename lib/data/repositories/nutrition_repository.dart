@@ -104,6 +104,10 @@ abstract interface class NutritionRepository {
 
   /// DELETE /meals/{mealId} — xoá toàn bộ bữa ăn.
   Future<void> deleteMeal(String mealId);
+
+  /// GET /meals/frequent?limit= — món hay ăn (ghi từ 2 lần trong 60 ngày gần
+  /// nhất, gói Free giới hạn theo số ngày lịch sử), nhiều lần nhất lên trước.
+  Future<List<FrequentFood>> getFrequentFoods({int limit = 6});
 }
 
 /// Định dạng ngày local `yyyy-MM-dd` theo đúng quy ước contract (server không
@@ -351,6 +355,25 @@ class DioNutritionRepository implements NutritionRepository {
   Future<void> deleteMeal(String mealId) async {
     try {
       await _dio.delete('/meals/$mealId');
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  @override
+  Future<List<FrequentFood>> getFrequentFoods({int limit = 6}) async {
+    try {
+      final resp = await _dio.get(
+        '/meals/frequent',
+        queryParameters: {'limit': limit},
+      );
+      final apiResponse = ApiResponse.fromJson(
+        resp.data as Map<String, dynamic>,
+        (json) => (json as List<dynamic>? ?? const [])
+            .map((e) => FrequentFood.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+      return apiResponse.result ?? const [];
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);
     }
