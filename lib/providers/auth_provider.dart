@@ -5,6 +5,9 @@ import '../data/demo/demo_store.dart';
 import '../data/models/api_response.dart';
 import '../data/token_storage.dart';
 import '../data/repositories/auth_repository.dart';
+import '../utils/review_prompt.dart';
+import 'analysis_job_provider.dart';
+import 'coach_provider.dart';
 import 'demo_provider.dart';
 
 part 'auth_provider.g.dart';
@@ -54,6 +57,8 @@ class AuthNotifier extends _$AuthNotifier {
     // đồng bộ auth state — mà go_router redirect dựa vào — thay vì để state
     // treo ở AsyncData(true) trong khi token đã bị xoá.
     final subscription = apiClient.onForceLogout.listen((_) {
+      resetReviewPrompt();
+      _clearAiSessionState();
       state = const AsyncData(false);
     });
     ref.onDispose(subscription.cancel);
@@ -140,6 +145,8 @@ class AuthNotifier extends _$AuthNotifier {
     final repo = ref.read(authRepositoryProvider);
     await repo.changePassword(currentPassword, newPassword);
     await repo.logout();
+    resetReviewPrompt();
+    _clearAiSessionState();
     state = const AsyncData(false);
   }
 
@@ -169,6 +176,15 @@ class AuthNotifier extends _$AuthNotifier {
     state = const AsyncData(true);
   }
 
+  // ── dọn state AI khi rời phiên ──────────────────────────────────────────────
+  // Job phân tích ảnh nền + lịch sử chat AI Coach là dữ liệu của tài khoản cũ:
+  // bỏ đi để tài khoản đăng nhập sau không thấy pill/tin nhắn của người trước.
+
+  void _clearAiSessionState() {
+    ref.read(analysisJobProvider.notifier).clear();
+    ref.invalidate(coachChatNotifierProvider);
+  }
+
   // ── logout ───────────────────────────────────────────────────────────────────
 
   Future<void> logout() async {
@@ -189,6 +205,8 @@ class AuthNotifier extends _$AuthNotifier {
         await ref.read(tokenStorageProvider).clear();
       } catch (_) {}
     } finally {
+      resetReviewPrompt();
+      _clearAiSessionState();
       state = const AsyncData(false);
     }
   }

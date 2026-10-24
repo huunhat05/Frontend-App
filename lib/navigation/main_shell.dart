@@ -9,6 +9,8 @@ import '../screens/main/nutrition_result_screen.dart';
 import '../screens/main/profile_screen.dart';
 import '../screens/main/stats_screen.dart';
 import '../widgets/nav_bar/curved_nav_bar.dart';
+import '../widgets/review/review_prompt_host.dart';
+import '../widgets/nutrition/analysis_indicator.dart';
 
 // Tab giữ NoTransitionPage có chủ đích: StatefulShellRoute.indexedStack chỉ đổi
 // visibility giữa các branch (không push/pop page) nên transition của page
@@ -96,7 +98,8 @@ final nutritionRoute = GoRoute(
   path: AppRoutes.mainNutrition,
   pageBuilder: (context, state) => fadeThroughPage(
     state: state,
-    child: NutritionResultScreen(imagePath: state.extra as String),
+    // extra null = mở lại từ pill nổi → màn lấy ảnh/kết quả từ job nền.
+    child: NutritionResultScreen(imagePath: state.extra as String?),
   ),
 );
 
@@ -144,13 +147,31 @@ class MainShell extends StatelessWidget {
     final currentNavIndex = _branchToNav[navigationShell.currentIndex];
     final path = GoRouterState.of(context).uri.path;
 
-    return Scaffold(
-      body: navigationShell,
-      extendBody: true,
-      bottomNavigationBar: CurvedNavBar(
-        currentIndex: currentNavIndex,
-        onTap: (navIndex) => _onNavTap(context, navIndex, path),
-      ),
+    // Stack bọc ngoài Scaffold: pill nổi báo phân tích ảnh chạy nền nằm trên
+    // các tab (và tự bị che khi camera/màn kết quả đẩy lên trên shell).
+    return Stack(
+      children: [
+        Scaffold(
+          body: navigationShell,
+          extendBody: true,
+          bottomNavigationBar: CurvedNavBar(
+            currentIndex: currentNavIndex,
+            onTap: (navIndex) => _onNavTap(context, navIndex, path),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: AnalysisIndicator(showPill: navigationShell.currentIndex != 2),
+        ),
+        // Mời đánh giá chỉ khi ở tab Trang chủ và shell là route trên cùng
+        // (không có camera/màn kết quả/sheet root phủ lên).
+        ReviewPromptHost(
+          active: navigationShell.currentIndex == 0 &&
+              (ModalRoute.of(context)?.isCurrent ?? true),
+        ),
+      ],
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,12 +10,12 @@ import '../../data/models/api_response.dart';
 import '../../data/models/food_analysis.dart';
 import '../../data/models/meal_entry.dart';
 import '../../navigation/navigation_types.dart';
+import '../../providers/analysis_job_provider.dart';
 import '../../providers/nutrition_provider.dart';
-import '../../providers/subscription_provider.dart';
 import '../../widgets/pro/paywall_sheet.dart';
 import '../../utils/debounced_request_runner.dart';
-import '../../utils/image_compress.dart';
 import '../../utils/picked_image.dart';
+import '../../utils/review_prompt.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/nutrition/meal_score_card.dart';
 import '../../widgets/app_toast.dart';
@@ -41,6 +43,7 @@ const _kGreenGradient = LinearGradient(
 
 const _kInk = Color(0xFF1F2937);
 const _kMuted = Color(0xFF6B7280);
+const _kAccentPurple = Color(0xFF5826A8);
 
 const _kMealTypeName = {
   MealType.breakfast: 'Bữa sáng',
@@ -111,13 +114,47 @@ enum _Status { input, analyzing, error, noFood, success }
 
 const _kMaxNoteLength = 200;
 
+/// Gợi ý chạm nhanh cho ghi chú — chạm lần nữa để bỏ.
+const _kNoteHints = [
+  'Ăn một nửa',
+  'Phần lớn',
+  'Ít đường',
+  'Không đường',
+  'Chiên/rán',
+  'Thêm trứng',
+];
+
+const _kPhotoTips = [
+  'Chụp gần, món ăn chiếm phần lớn khung hình',
+  'Đủ sáng, tránh ngược sáng và bóng che',
+  'Chụp chếch từ trên xuống để thấy rõ cả đĩa',
+];
+
+/// Ghi chú tách theo dấu phẩy → các mảnh đã trim, bỏ mảnh rỗng.
+List<String> _noteParts(String note) =>
+    note.split(',').map((p) => p.trim()).where((p) => p.isNotEmpty).toList();
+
+/// Thêm/bỏ [hint] trong ghi chú (so khớp không phân biệt hoa thường).
+String _toggleHint(String note, String hint) {
+  final parts = _noteParts(note);
+  final i = parts.indexWhere((p) => p.toLowerCase() == hint.toLowerCase());
+  if (i >= 0) {
+    parts.removeAt(i);
+  } else {
+    parts.add(hint);
+  }
+  return parts.join(', ').characters.take(_kMaxNoteLength).toString();
+}
+
 // ─── Màn hình kết quả phân tích dinh dưỡng ────────────────────────────────────
 
 class NutritionResultScreen extends ConsumerStatefulWidget {
-  /// Đường dẫn file ảnh vừa chụp/chọn, truyền từ màn camera.
-  final String imagePath;
+  /// Đường dẫn file ảnh vừa chụp/chọn, truyền từ màn camera. null = mở lại từ
+  /// pill nổi (hoặc sau khi rời màn lúc đang phân tích) → lấy ảnh + trạng thái
+  /// từ job phân tích nền ([analysisJobProvider]).
+  final String? imagePath;
 
-  const NutritionResultScreen({super.key, required this.imagePath});
+  const NutritionResultScreen({super.key, this.imagePath});
 
   @override
   ConsumerState<NutritionResultScreen> createState() =>
@@ -125,10 +162,21 @@ class NutritionResultScreen extends ConsumerStatefulWidget {
 }
 
 class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
-  /// Mở màn → cho user nhập ghi chú trước, bấm "Phân tích" mới gọi AI.
-  _Status _status = _Status.input;
   final _noteCtrl = TextEditingController();
-  ApiException? _error;
+  final _noteFocus = FocusNode();
+  late final AnalysisJobNotifier _jobNotifier;
+
+  /// Ảnh trả từ job về bước nhập ghi chú ("Thêm ghi chú & thử lại").
+  String? _localPath;
+
+  /// Ảnh cuối cùng đã hiển thị — giữ cho màn khi job bị xoá lúc lưu xong.
+  String? _lastPath;
+
+  /// Job đã nạp vào state chỉnh sửa (một lần cho mỗi job).
+  int? _appliedJob;
+  int? _paywallShownFor;
+  bool _leaving = false;
+
   String? _description;
   String? _imageKey;
   final List<_EditableItem> _items = [];
@@ -152,11 +200,82 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
 
   bool _saving = false;
 
+  /// Đã lưu xong → job nền bị xoá nhưng màn vẫn giữ giao diện kết quả cho tới
+  /// khi chuyển trang xong.
+  bool _saved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _jobNotifier = ref.read(analysisJobProvider.notifier);
+    // Đang xem màn này → pill nền không cần toast "đã xong".
+    _jobNotifier.resultScreenOpen = true;
+    // Mở lại khi job đã xong → đánh dấu đã xem / mở paywall nếu hết lượt.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _onJobSettled(ref.read(analysisJobProvider));
+    });
+  }
+
   @override
   void dispose() {
+    _jobNotifier.resultScreenOpen = false;
+    // Không sửa provider ngay trong lúc unmount cây widget → đẩy sang microtask.
+    if (!_saved) {
+      final notifier = _jobNotifier;
+      Future.microtask(notifier.markUnseen);
+    }
     _noteCtrl.dispose();
+    _noteFocus.dispose();
     _scoreRunner.dispose();
     super.dispose();
+  }
+
+  // ── Job phân tích nền ────────────────────────────────────────────────────
+
+  /// Ảnh đang chờ phân tích (mới chụp, hoặc trả về từ job để thử lại).
+  String? get _capturePath => _localPath ?? widget.imagePath;
+
+  /// Job nền chi phối màn này: ảnh mới chụp khác ảnh của job → job cũ bị bỏ
+  /// qua (sẽ bị thay khi bấm Phân tích).
+  bool _usingJob(AnalysisJob? job) =>
+      job != null && (_capturePath == null || job.imagePath == _capturePath);
+
+  /// Job vừa xong trên màn này → pill thôi nhắc; hết lượt → mở paywall (một
+  /// lần cho mỗi job).
+  void _onJobSettled(AnalysisJob? job) {
+    if (!mounted || !_usingJob(job) || job!.status == AnalysisStatus.analyzing) {
+      return;
+    }
+    _jobNotifier.markSeen();
+    if (job.error?.code == 'ai_daily_limit_exceeded' &&
+        _paywallShownFor != job.id) {
+      _paywallShownFor = job.id;
+      showPaywall(context, PaywallReason.photoLimit);
+    }
+  }
+
+  /// Nạp kết quả job thành công vào state chỉnh sửa. Gọi trong build — chỉ gán
+  /// field (không setState), build ngay sau đó đọc giá trị mới.
+  void _applyJobResult(AnalysisJob job) {
+    final r = job.result!;
+    _appliedJob = job.id;
+    _scoreRunner.cancel();
+    _scoring = false;
+    _description = r.description;
+    _imageKey = r.imageKey;
+    _items
+      ..clear()
+      ..addAll(
+        r.items
+            .asMap()
+            .entries
+            .map((e) => _EditableItem.fromAnalysis(e.value, e.key)),
+      );
+    _flags = r.flags;
+    _comment = r.comment;
+    _score = r.score;
+    _aiQuality = r.quality;
+    _mealType = r.mealType ?? job.mealType;
   }
 
   /// Gọi lại POST /meals/score (debounce ~400ms) mỗi khi user sửa/xoá/thêm
@@ -198,71 +317,69 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
 
   // ── Phân tích ảnh ────────────────────────────────────────────────────────
 
-  Future<void> _analyze() async {
+  /// Bắt đầu phân tích nền (hoặc chạy lại job lỗi với cùng ảnh + ghi chú).
+  void _analyze() {
     FocusScope.of(context).unfocus();
-    setState(() {
-      _status = _Status.analyzing;
-      _error = null;
-    });
-
-    try {
-      final repo = ref.read(nutritionRepositoryProvider);
-      final uploadPath = await compressImageForUpload(widget.imagePath);
-      final result = await repo.analyzeImage(
-        uploadPath,
+    final job = ref.read(analysisJobProvider);
+    final notifier = ref.read(analysisJobProvider.notifier);
+    if (_usingJob(job)) {
+      notifier.start(
+        imagePath: job!.imagePath,
+        note: job.note,
+        mealType: job.mealType,
+      );
+    } else if (_capturePath != null) {
+      notifier.start(
+        imagePath: _capturePath!,
         note: _noteCtrl.text,
         mealType: _mealType,
       );
-      // Cập nhật "còn x lượt" (hồ sơ, trang Pro) — chạy ngầm, không chờ.
-      ref.read(entitlementsProvider.notifier).refresh();
+    }
+  }
 
-      if (!mounted) return;
+  /// Chụp lại: bỏ job (nếu đang chi phối màn) rồi về camera.
+  void _retake() {
+    if (_usingJob(ref.read(analysisJobProvider))) {
+      ref.read(analysisJobProvider.notifier).clear();
+    }
+    if (widget.imagePath != null && context.canPop()) {
+      context.pop();
+    } else {
+      // Mở từ pill (không có camera bên dưới) → thay màn này bằng camera.
+      context.pushReplacement(
+        '${AppRoutes.mainCamera}?from=${AppRoutes.mainHome}',
+      );
+    }
+  }
 
-      if (!result.food) {
-        setState(() {
-          _status = _Status.noFood;
-          _description = result.description;
-        });
-        return;
-      }
+  /// Rời màn khi đang phân tích — job vẫn chạy, pill báo khi xong.
+  void _leaveWhileAnalyzing() => context.go(AppRoutes.mainHome);
 
-      setState(() {
-        _status = _Status.success;
-        _description = result.description;
-        _imageKey = result.imageKey;
-        _items
-          ..clear()
-          ..addAll(
-            result.items
-                .asMap()
-                .entries
-                .map((e) => _EditableItem.fromAnalysis(e.value, e.key)),
-          );
-        _flags = result.flags;
-        _comment = result.comment;
-        _score = result.score;
-        _aiQuality = result.quality;
-        _mealType = result.mealType ?? _mealType;
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _status = _Status.error;
-        _error = e;
-      });
-      if (e.code == 'ai_daily_limit_exceeded') {
-        ref.read(entitlementsProvider.notifier).markExhausted(AiFeature.photo);
-        showPaywall(context, PaywallReason.photoLimit);
-      }
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _status = _Status.error;
-        _error = const ApiException(
-          code: 'unknown_error',
-          message: 'Có lỗi xảy ra, vui lòng thử lại.',
-        );
-      });
+  /// Kết quả "không thấy món": trả ảnh về bước nhập để user thêm ghi chú.
+  void _restoreToInput() {
+    final job = ref.read(analysisJobProvider);
+    if (job == null) return;
+    setState(() {
+      _localPath = job.imagePath;
+      if (_noteCtrl.text.isEmpty) _noteCtrl.text = job.note;
+    });
+    ref.read(analysisJobProvider.notifier).clear();
+    // Ô ghi chú dựng ở lượt sau → focus (cuộn tới + mở bàn phím).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _noteFocus.requestFocus();
+    });
+  }
+
+  void _onBack(_Status status) {
+    switch (status) {
+      case _Status.analyzing:
+        _leaveWhileAnalyzing();
+      case _Status.success:
+        context.canPop() ? context.pop() : context.go(AppRoutes.mainHome);
+      case _Status.input:
+      case _Status.error:
+      case _Status.noFood:
+        _retake();
     }
   }
 
@@ -368,7 +485,13 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
           .refreshIfSelected(_date);
 
       if (!mounted) return;
+      // ── Lưu thành công (đường duy nhất) ──
       AppToast.success(context, 'Đã lưu bữa ăn');
+      unawaited(recordMealSaved());
+      // Lưu xong → bỏ job nền (pill không nhắc lại). _saved giữ giao diện kết
+      // quả cho tới khi chuyển trang xong.
+      _saved = true;
+      ref.read(analysisJobProvider.notifier).clear();
       context.go(AppRoutes.mainHome);
     } on ApiException catch (e) {
       _showSnack(e.friendlyMessage);
@@ -388,6 +511,59 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final job = ref.watch(analysisJobProvider);
+    ref.listen<AnalysisJob?>(
+      analysisJobProvider,
+      (_, next) => _onJobSettled(next),
+    );
+
+    final usingJob = _usingJob(job);
+    final path = usingJob ? job!.imagePath : (_capturePath ?? _lastPath);
+
+    // Không có ảnh (mở lại khi job đã bị xoá...) → quay lại.
+    if (path == null) {
+      if (!_leaving) {
+        _leaving = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          context.canPop() ? context.pop() : context.go(AppRoutes.mainHome);
+        });
+      }
+      return const Scaffold(backgroundColor: Colors.white);
+    }
+    _lastPath = path;
+
+    if (usingJob &&
+        job!.status == AnalysisStatus.success &&
+        job.result != null &&
+        _appliedJob != job.id) {
+      _applyJobResult(job);
+    }
+
+    final _Status status = _saved
+        ? _Status.success
+        : !usingJob
+            ? _Status.input
+            : switch (job!.status) {
+                AnalysisStatus.analyzing => _Status.analyzing,
+                AnalysisStatus.success => _Status.success,
+                AnalysisStatus.noFood => _Status.noFood,
+                AnalysisStatus.error => _Status.error,
+              };
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _onBack(status);
+      },
+      child: status == _Status.success
+          ? _buildSuccessScaffold(path)
+          : _buildReviewScaffold(path, status, usingJob ? job : null),
+    );
+  }
+
+  /// Kết quả thành công: ảnh nhỏ + danh sách món chỉnh sửa/lưu.
+  Widget _buildSuccessScaffold(String path) {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -396,9 +572,9 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildHeaderPhoto(),
+              _buildHeaderPhoto(path),
               const SizedBox(height: 20),
-              _buildBody(),
+              _buildSuccess(),
             ],
           ),
         ),
@@ -406,7 +582,114 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     );
   }
 
-  Widget _buildHeaderPhoto() {
+  /// Màn xác nhận ảnh + kết quả không thành (chưa có món để sửa): ảnh lớn,
+  /// nội dung theo trạng thái, thanh hành động cố định ở đáy khi nhập ghi chú.
+  Widget _buildReviewScaffold(String path, _Status status, AnalysisJob? job) {
+    final isInput = status == _Status.input;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    final (title, subtitle) = switch (status) {
+      _Status.input || _Status.analyzing => (
+          'Xác nhận ảnh',
+          'Kiểm tra ảnh rõ món ăn rồi bấm Phân tích',
+        ),
+      _Status.noFood => ('Kết quả phân tích', 'AI chưa tìm thấy món ăn'),
+      _ => ('Kết quả phân tích', 'Có lỗi khi phân tích ảnh'),
+    };
+
+    final badge = switch (status) {
+      _Status.noFood => const _HeroBadge(
+          text: 'Không thấy món ăn',
+          icon: Icons.no_food_rounded,
+          color: Color(0xFF92400E),
+          bg: Color(0xFFFEF3C7),
+        ),
+      _Status.error => const _HeroBadge(
+          text: 'Chưa phân tích được',
+          icon: Icons.error_outline_rounded,
+          color: Color(0xFF991B1B),
+          bg: Color(0xFFFEE2E2),
+        ),
+      _ => null,
+    };
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      bottomNavigationBar:
+          isInput ? _ReviewActionBar(onAnalyze: _analyze, onRetake: _retake) : null,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFF6F1FD), Colors.white],
+            stops: [0, 0.46],
+          ),
+        ),
+        child: SafeArea(
+          bottom: !isInput,
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _ReviewHeader(
+                      title: title,
+                      subtitle: subtitle,
+                      onBack: () => _onBack(status),
+                    ),
+                    const SizedBox(height: 16),
+                    _PhotoHero(
+                      path: path,
+                      analyzing: status == _Status.analyzing,
+                      badge: badge,
+                    ),
+                    const SizedBox(height: 18),
+                    // Đổi trạng thái → nội dung hiện dần (tắt khi giảm chuyển động).
+                    TweenAnimationBuilder<double>(
+                      key: ValueKey(status),
+                      tween: Tween(begin: reduceMotion ? 1 : 0, end: 1),
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 220),
+                      curve: Curves.easeOut,
+                      builder: (_, t, child) => Opacity(opacity: t, child: child),
+                      child: _buildReviewBody(status, job),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildReviewBody(_Status status, AnalysisJob? job) {
+    switch (status) {
+      case _Status.input:
+        return _buildNoteInput();
+      case _Status.analyzing:
+        return _AnalyzingCard(
+          startedAt: job?.startedAt ?? DateTime.now(),
+          onLeave: _leaveWhileAnalyzing,
+        );
+      case _Status.error:
+        return _buildError(job?.error);
+      case _Status.noFood:
+        return _buildNoFood(job);
+      case _Status.success:
+        return const SizedBox.shrink(); // success dùng scaffold riêng
+    }
+  }
+
+  Widget _buildHeaderPhoto(String path) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.only(bottom: NeuDepth.s),
@@ -422,261 +705,253 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(17),
-            child: pickedImage(widget.imagePath, fit: BoxFit.cover),
+            child: pickedImage(path, fit: BoxFit.cover),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildBody() {
-    switch (_status) {
-      case _Status.input:
-        return _buildNoteInput();
-      case _Status.analyzing:
-        return _buildAnalyzing();
-      case _Status.error:
-        return _buildError();
-      case _Status.noFood:
-        return _buildNoFood();
-      case _Status.success:
-        return _buildSuccess();
-    }
-  }
+  // ── Ghi chú cho AI ───────────────────────────────────────────────────────
 
   Widget _buildNoteInput() {
     // Chiều cao khung theo text scale hệ thống để 3 dòng không tràn ra ngoài.
     const noteLines = 3;
-    final lineHeight = MediaQuery.textScalerOf(context).scale(14) * 1.3;
-    final shellHeight = lineHeight * noteLines + 28;
+    final lineHeight = MediaQuery.textScalerOf(context).scale(14) * 1.35;
+    final shellHeight = lineHeight * noteLines + 40;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _Label('Ghi chú cho AI (không bắt buộc)'),
-        const SizedBox(height: 8),
-        NeuInsetShell(
-          main: true,
-          height: shellHeight,
-          radius: 20,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: TextField(
-            controller: _noteCtrl,
-            minLines: noteLines,
-            maxLines: noteLines,
-            maxLength: _kMaxNoteLength,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _analyze(),
-            style: GoogleFonts.inter(fontSize: 14, height: 1.3, color: _kInk),
-            buildCounter: (_,
-                    {required currentLength, required isFocused, maxLength}) =>
-                null,
-            cursorColor: const Color(0xFF7B5EA7),
-            decoration: neuBareInputDecoration(
-              hintMaxLines: noteLines,
-              hintText:
-                  'VD: tô đặc biệt thêm bò viên, ăn một nửa, trà sữa 50% đường...',
-              hintStyle: GoogleFonts.inter(
-                fontSize: 14,
-                height: 1.3,
-                color: const Color(0xFFB8BEC8),
+    return NeuCard(
+      tone: NeuTones.lavenderCard,
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: _kPurpleGradient,
+                ),
+                child: const Icon(Icons.edit_note_rounded,
+                    size: 20, color: Colors.white),
               ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Text(
-                'Ghi thêm những gì ảnh không thể hiện: khẩu phần, cách chế biến, lượng đường, nguyên liệu bị che...',
-                style: GoogleFonts.inter(fontSize: 12, color: _kMuted),
-              ),
-            ),
-            const SizedBox(width: 12),
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: _noteCtrl,
-              builder: (context, value, child) => Text(
-                '${value.text.characters.length}/$_kMaxNoteLength',
-                style: GoogleFonts.inter(fontSize: 11, color: _kMuted),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 22),
-        Row(
-          children: [
-            Expanded(
-              flex: 2,
-              child: NeuButton(
-                onPressed: () => context.pop(),
-                tone: NeuTones.secondaryButton,
-                height: 52,
-                child: const _ButtonLabel('Chụp lại'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 3,
-              child: NeuButton(
-                onPressed: _analyze,
-                tone: NeuTones.violetPink,
-                height: 52,
-                child: const _ButtonLabel('Phân tích'),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAnalyzing() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 40),
-        child: Column(
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: _kPurpleGradient,
-              ),
-              child: const Center(
-                child: SizedBox(
-                  width: 32,
-                  height: 32,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 3,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Ghi chú cho AI',
+                  style: GoogleFonts.inter(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: _kInk,
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              'AI đang phân tích món ăn...',
-              style: GoogleFonts.inter(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: _kInk,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Việc này có thể mất 5-15 giây.',
-              style: GoogleFonts.inter(fontSize: 13, color: _kMuted),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildError() {
-    final message = _error != null
-        ? _friendlyErrorMessage(_error!)
-        : 'Có lỗi xảy ra, vui lòng thử lại.';
-    return Center(
-      child: NeuCard(
-        tone: NeuTones.lavenderCard,
-        padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.error_outline_rounded,
-              color: Color(0xFFB91C1C),
-              size: 40,
-            ),
-            const SizedBox(height: 14),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: _kInk,
-              ),
-            ),
-            const SizedBox(height: 22),
-            Row(
-              children: [
-                Expanded(
-                  child: NeuButton(
-                    onPressed: () => context.pop(),
-                    tone: NeuTones.secondaryButton,
-                    height: 50,
-                    child: const _ButtonLabel('Chụp lại'),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE9E1F7),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  'Không bắt buộc',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF7C6F99),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _error?.code == 'ai_daily_limit_exceeded'
-                      ? NeuButton(
-                          onPressed: () =>
-                              showPaywall(context, PaywallReason.photoLimit),
-                          tone: NeuTones.violetPink,
-                          height: 50,
-                          child: const _ButtonLabel('Nâng cấp Pro'),
-                        )
-                      : NeuButton(
-                          onPressed: _analyze,
-                          tone: NeuTones.violetPink,
-                          height: 50,
-                          child: const _ButtonLabel('Thử lại'),
-                        ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNoFood() {
-    return Center(
-      child: NeuCard(
-        tone: NeuTones.lavenderCard,
-        padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.no_food_rounded,
-              color: Color(0xFF9CA3AF),
-              size: 40,
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'Không nhận diện được món ăn',
-              style: GoogleFonts.inter(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: _kInk,
-              ),
-            ),
-            if (_description != null && _description!.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                _description!,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(fontSize: 13, color: _kMuted),
               ),
             ],
-            const SizedBox(height: 22),
-            NeuButton(
-              onPressed: () => context.pop(),
-              tone: NeuTones.violetPink,
-              height: 50,
-              child: const _ButtonLabel('Chụp lại'),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Ghi những gì ảnh không thể hiện: khẩu phần, cách chế biến, lượng đường, nguyên liệu bị che…',
+            style: GoogleFonts.inter(
+              fontSize: 12.5,
+              height: 1.45,
+              color: _kMuted,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 12),
+
+          // Gợi ý chạm nhanh — chạm lần nữa để bỏ.
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _noteCtrl,
+            builder: (context, value, _) {
+              final picked =
+                  _noteParts(value.text).map((p) => p.toLowerCase()).toSet();
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final hint in _kNoteHints)
+                    _buildHintChip(hint, picked.contains(hint.toLowerCase())),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 14),
+
+          Stack(
+            children: [
+              NeuInsetShell(
+                main: true,
+                height: shellHeight,
+                radius: 18,
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 26),
+                child: TextField(
+                  controller: _noteCtrl,
+                  focusNode: _noteFocus,
+                  minLines: noteLines,
+                  maxLines: noteLines,
+                  maxLength: _kMaxNoteLength,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _analyze(),
+                  style:
+                      GoogleFonts.inter(fontSize: 14, height: 1.35, color: _kInk),
+                  buildCounter: (_,
+                          {required currentLength,
+                          required isFocused,
+                          maxLength}) =>
+                      null,
+                  cursorColor: const Color(0xFF7B5EA7),
+                  decoration: neuBareInputDecoration(
+                    hintMaxLines: noteLines,
+                    hintText:
+                        'VD: tô đặc biệt thêm bò viên, ăn một nửa, trà sữa 50% đường…',
+                    hintStyle: GoogleFonts.inter(
+                      fontSize: 14,
+                      height: 1.35,
+                      color: const Color(0xFFA9A3B8),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 14,
+                bottom: 9,
+                child: IgnorePointer(
+                  child: ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _noteCtrl,
+                    builder: (context, value, child) {
+                      final length = value.text.characters.length;
+                      return Text(
+                        '$length/$_kMaxNoteLength',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: length >= _kMaxNoteLength
+                              ? const Color(0xFFB91C1C)
+                              : const Color(0xFF9A93AB),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHintChip(String hint, bool on) {
+    return NeuChip(
+      selected: on,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      onTap: () {
+        final next = _toggleHint(_noteCtrl.text, hint);
+        _noteCtrl.value = TextEditingValue(
+          text: next,
+          selection: TextSelection.collapsed(offset: next.length),
+        );
+      },
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            on ? Icons.check_rounded : Icons.add_rounded,
+            size: 14,
+            color: on ? _kAccentPurple : const Color(0xFF8B7FA8),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            hint,
+            style: GoogleFonts.inter(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: on ? const Color(0xFF3B1F73) : const Color(0xFF4B4560),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Kết quả không thành ──────────────────────────────────────────────────
+
+  Widget _buildError(ApiException? error) {
+    final limit = error?.code == 'ai_daily_limit_exceeded';
+    final offline =
+        error?.code == 'network_error' || error?.code == 'network_timeout';
+    return _OutcomeCard(
+      tone: _OutcomeTone.error,
+      icon: limit
+          ? Icons.hourglass_bottom_rounded
+          : offline
+              ? Icons.cloud_off_rounded
+              : Icons.error_outline_rounded,
+      title: limit
+          ? 'Hết lượt phân tích hôm nay'
+          : offline
+              ? 'Mất kết nối'
+              : 'Phân tích chưa thành công',
+      message: error != null
+          ? _friendlyErrorMessage(error)
+          : 'Có lỗi xảy ra, vui lòng thử lại.',
+      primary: limit
+          ? _OutcomeAction(
+              label: 'Nâng cấp Pro',
+              icon: Icons.workspace_premium_rounded,
+              onPressed: () => showPaywall(context, PaywallReason.photoLimit),
+            )
+          : _OutcomeAction(
+              label: 'Thử lại',
+              icon: Icons.refresh_rounded,
+              onPressed: _analyze,
+            ),
+      secondary: _OutcomeAction(
+        label: 'Chụp lại',
+        icon: Icons.photo_camera_rounded,
+        onPressed: _retake,
+      ),
+    );
+  }
+
+  Widget _buildNoFood(AnalysisJob? job) {
+    final saw = job?.result?.description;
+    return _OutcomeCard(
+      tone: _OutcomeTone.warn,
+      icon: Icons.no_food_rounded,
+      title: 'Không thấy món ăn trong ảnh',
+      message:
+          'AI chưa nhận ra đồ ăn hay thức uống nào. Hãy chụp lại, hoặc thêm ghi chú mô tả món rồi thử lại.',
+      aiSaw: (saw != null && saw.isNotEmpty) ? saw : null,
+      showTips: true,
+      primary: _OutcomeAction(
+        label: 'Chụp lại',
+        icon: Icons.photo_camera_rounded,
+        onPressed: _retake,
+      ),
+      secondary: _OutcomeAction(
+        label: 'Thêm ghi chú & thử lại',
+        icon: Icons.edit_note_rounded,
+        onPressed: _restoreToInput,
       ),
     );
   }
@@ -1359,19 +1634,32 @@ class _LocalMealItemSheetState extends State<_LocalMealItemSheet> {
   }
 }
 
-/// Nhãn nút 1 dòng: tự thu nhỏ thay vì xuống dòng khi text scale lớn.
+/// Nhãn nút 1 dòng: tự thu nhỏ thay vì xuống dòng khi text scale lớn. [icon]
+/// (nếu có) đứng trước chữ; nút đặc tự ép icon sang màu trắng.
 class _ButtonLabel extends StatelessWidget {
   final String text;
-  const _ButtonLabel(this.text);
+  final IconData? icon;
+  final Color? iconColor;
+  const _ButtonLabel(this.text, {this.icon, this.iconColor});
 
   @override
   Widget build(BuildContext context) {
+    final label = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(text, maxLines: 1, style: NeuText.button16Ink),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(text, maxLines: 1, style: NeuText.button16Ink),
-      ),
+      child: icon == null
+          ? label
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 20, color: iconColor),
+                const SizedBox(width: 6),
+                Flexible(child: label),
+              ],
+            ),
     );
   }
 }
@@ -1388,6 +1676,774 @@ class _Label extends StatelessWidget {
         fontSize: 12,
         fontWeight: FontWeight.w600,
         color: const Color(0xFF4B5563),
+      ),
+    );
+  }
+}
+
+// ─── Màn xác nhận ảnh ─────────────────────────────────────────────────────────
+
+/// Header màn xác nhận ảnh: nút lùi (44px) + tiêu đề + phụ đề.
+class _ReviewHeader extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final VoidCallback onBack;
+
+  const _ReviewHeader({
+    required this.title,
+    required this.subtitle,
+    required this.onBack,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        NeuIconButton(
+          icon: Icons.arrow_back_rounded,
+          size: 44,
+          iconSize: 22,
+          iconColor: _kInk,
+          tooltip: 'Quay lại',
+          onPressed: onBack,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: GoogleFonts.baloo2(
+                  fontSize: 20,
+                  height: 1.2,
+                  fontWeight: FontWeight.w700,
+                  color: _kInk,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: GoogleFonts.inter(fontSize: 12, color: _kMuted),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeroBadge {
+  final String text;
+  final IconData icon;
+  final Color color;
+  final Color bg;
+
+  const _HeroBadge({
+    required this.text,
+    required this.icon,
+    required this.color,
+    required this.bg,
+  });
+}
+
+/// Ảnh lớn có viền gradient; khi phân tích: phủ mờ + vệt quét sáng chạy dọc.
+class _PhotoHero extends StatelessWidget {
+  final String path;
+  final bool analyzing;
+  final _HeroBadge? badge;
+
+  const _PhotoHero({
+    required this.path,
+    required this.analyzing,
+    this.badge,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AspectRatio(
+      aspectRatio: 16 / 11,
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          gradient: _kCardGradient,
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0xE6FFFFFF),
+              offset: Offset(-6, -6),
+              blurRadius: 14,
+            ),
+            BoxShadow(
+              color: Color(0x2E7C3AED),
+              offset: Offset(8, 10),
+              blurRadius: 22,
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(25),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const ColoredBox(color: Color(0xFFEDE7F6)),
+              Semantics(
+                image: true,
+                label: 'Ảnh món ăn',
+                child: pickedImage(path, fit: BoxFit.cover),
+              ),
+              if (badge != null)
+                Positioned(left: 12, top: 12, child: _buildBadge(badge!)),
+              if (analyzing) const _ScanOverlay(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBadge(_HeroBadge b) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      decoration: BoxDecoration(
+        color: b.bg,
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1F000000),
+            offset: Offset(0, 2),
+            blurRadius: 8,
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(b.icon, size: 15, color: b.color),
+          const SizedBox(width: 5),
+          Text(
+            b.text,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: b.color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lớp phủ khi AI đang phân tích: phủ mờ, vệt quét sáng chạy từ trên xuống
+/// (1.8s + nghỉ 0.2s, lặp) và nhãn "AI đang phân tích". Giảm chuyển động →
+/// bỏ vệt quét, chỉ còn lớp phủ + nhãn tĩnh.
+class _ScanOverlay extends StatefulWidget {
+  const _ScanOverlay();
+
+  @override
+  State<_ScanOverlay> createState() => _ScanOverlayState();
+}
+
+class _ScanOverlayState extends State<_ScanOverlay>
+    with SingleTickerProviderStateMixin {
+  static const _bandFraction = 0.38;
+
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2000),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _ctrl.stop();
+    } else if (!_ctrl.isAnimating) {
+      _ctrl.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: Color(0x472B2440)),
+        if (!reduceMotion)
+          ExcludeSemantics(
+            child: LayoutBuilder(
+              builder: (context, c) {
+                final bandH = c.maxHeight * _bandFraction;
+                return AnimatedBuilder(
+                  animation: _ctrl,
+                  builder: (context, _) {
+                    // 90% đầu chu kỳ quét xuống (easeInOut), 10% cuối nghỉ.
+                    final p = Curves.easeInOut
+                        .transform((_ctrl.value / 0.9).clamp(0.0, 1.0));
+                    final top = -bandH + p * (c.maxHeight + bandH);
+                    return Stack(
+                      children: [
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: top,
+                          height: bandH,
+                          child: const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Color(0x00A78BFA), Color(0x80C4B5FD)],
+                              ),
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: Color(0xF2FFFFFF),
+                                  width: 2,
+                                ),
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Color(0xE6C4B5FD),
+                                  offset: Offset(0, 10),
+                                  blurRadius: 18,
+                                  spreadRadius: -6,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 14,
+          child: Center(
+            child: Semantics(
+              liveRegion: true,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                decoration: BoxDecoration(
+                  color: const Color(0xEBFFFFFF),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!reduceMotion) ...[
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFF7C3AED),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Text(
+                      'AI đang phân tích',
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: _kAccentPurple,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Thanh hành động cố định ở đáy màn xác nhận ảnh: Chụp lại + Phân tích.
+class _ReviewActionBar extends StatelessWidget {
+  final VoidCallback onAnalyze;
+  final VoidCallback onRetake;
+
+  const _ReviewActionBar({required this.onAnalyze, required this.onRetake});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x00FFFFFF), Color(0xF0FFFFFF), Colors.white],
+          stops: [0, 0.3, 1],
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: NeuButton(
+                      onPressed: onRetake,
+                      tone: NeuTones.secondaryButton,
+                      height: 52,
+                      child: const _ButtonLabel(
+                        'Chụp lại',
+                        icon: Icons.photo_camera_rounded,
+                        iconColor: _kAccentPurple,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 3,
+                    child: NeuButton(
+                      onPressed: onAnalyze,
+                      tone: NeuTones.violetPink,
+                      height: 52,
+                      child: const _ButtonLabel(
+                        'Phân tích',
+                        icon: Icons.auto_awesome_rounded,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Kết quả không thành (không thấy món / lỗi) ───────────────────────────────
+
+enum _OutcomeTone { warn, error }
+
+class _OutcomeAction {
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  const _OutcomeAction({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
+}
+
+/// Lý do + mẹo chụp + hành động tiếp theo.
+class _OutcomeCard extends StatelessWidget {
+  final _OutcomeTone tone;
+  final IconData icon;
+  final String title;
+  final String message;
+  final String? aiSaw;
+  final bool showTips;
+  final _OutcomeAction primary;
+  final _OutcomeAction secondary;
+
+  const _OutcomeCard({
+    required this.tone,
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.aiSaw,
+    this.showTips = false,
+    required this.primary,
+    required this.secondary,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final (fg, gradient) = switch (tone) {
+      _OutcomeTone.warn => (
+          const Color(0xFFB45309),
+          const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFDE68A), Color(0xFFF59E0B)],
+          ),
+        ),
+      _OutcomeTone.error => (
+          const Color(0xFFB91C1C),
+          const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFCA5A5), Color(0xFFEF4444)],
+          ),
+        ),
+    };
+
+    return NeuCard(
+      tone: NeuTones.lavenderCard,
+      radius: 24,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            liveRegion: true,
+            container: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration:
+                      BoxDecoration(shape: BoxShape.circle, gradient: gradient),
+                  child: Icon(icon, size: 24, color: Colors.white),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: GoogleFonts.inter(
+                          fontSize: 16,
+                          height: 1.3,
+                          fontWeight: FontWeight.w700,
+                          color: _kInk,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        message,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          height: 1.5,
+                          color: _kMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (aiSaw != null) ...[
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: ColoredBox(
+                color: Colors.white,
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ColoredBox(color: fg, child: const SizedBox(width: 3)),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(9, 10, 12, 10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'AI THẤY TRONG ẢNH',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.3,
+                                  color: fg,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                aiSaw!,
+                                style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  height: 1.45,
+                                  color: const Color(0xFF3F3A52),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (showTips) ...[
+            const SizedBox(height: 14),
+            Text(
+              'MẸO CHỤP ĐỂ AI NHẬN RA MÓN',
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.2,
+                color: _kMuted,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final tip in _kPhotoTips)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 1),
+                      child: Icon(Icons.check_circle_rounded,
+                          size: 17, color: Color(0xFF8B5CF6)),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        tip,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          height: 1.4,
+                          color: const Color(0xFF3F3A52),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          const SizedBox(height: 10),
+          NeuButton(
+            onPressed: primary.onPressed,
+            tone: NeuTones.violetPink,
+            height: 50,
+            child: _ButtonLabel(primary.label, icon: primary.icon),
+          ),
+          const SizedBox(height: 10),
+          NeuButton(
+            onPressed: secondary.onPressed,
+            tone: NeuTones.secondaryButton,
+            height: 48,
+            depth: NeuDepth.m,
+            child: _ButtonLabel(
+              secondary.label,
+              icon: secondary.icon,
+              iconColor: _kAccentPurple,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Đang phân tích ───────────────────────────────────────────────────────────
+
+const _kAnalyzeSteps = [
+  (0, 'Nhận diện món ăn trong ảnh'),
+  (3500, 'Ước lượng khẩu phần'),
+  (7500, 'Tính calo & chấm điểm bữa ăn'),
+];
+
+/// Các bước phân tích — ước theo thời gian (API không báo tiến độ thật), tính
+/// từ lúc job bắt đầu nên mở lại màn giữa chừng vẫn đúng bước.
+class _AnalyzingCard extends StatefulWidget {
+  final DateTime startedAt;
+  final VoidCallback onLeave;
+
+  const _AnalyzingCard({required this.startedAt, required this.onLeave});
+
+  @override
+  State<_AnalyzingCard> createState() => _AnalyzingCardState();
+}
+
+class _AnalyzingCardState extends State<_AnalyzingCard> {
+  Timer? _timer;
+  int _current = 0;
+
+  int _stepAt(Duration elapsed) {
+    var c = 0;
+    for (var i = 0; i < _kAnalyzeSteps.length; i++) {
+      if (elapsed.inMilliseconds >= _kAnalyzeSteps[i].$1) c = i;
+    }
+    return c;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _current = _stepAt(DateTime.now().difference(widget.startedAt));
+    _timer = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      final next = _stepAt(DateTime.now().difference(widget.startedAt));
+      if (next != _current && mounted) setState(() => _current = next);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return NeuCard(
+      tone: NeuTones.lavenderCard,
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            liveRegion: true,
+            container: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'AI đang phân tích món ăn…',
+                  style: GoogleFonts.inter(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: _kInk,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Thường mất 5–15 giây.',
+                  style: GoogleFonts.inter(fontSize: 12.5, color: _kMuted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          ExcludeSemantics(
+            child: Column(
+              children: [
+                for (var i = 0; i < _kAnalyzeSteps.length; i++)
+                  _buildStep(i, reduceMotion),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 1),
+                  child: Icon(Icons.info_outline_rounded,
+                      size: 17, color: Color(0xFF7C3AED)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Bạn có thể rời màn này — AI vẫn chạy nền và báo khi xong.',
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      height: 1.45,
+                      color: const Color(0xFF4B4560),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          NeuButton(
+            onPressed: widget.onLeave,
+            tone: NeuTones.secondaryButton,
+            height: 46,
+            depth: NeuDepth.m,
+            child: Text('Về trang chủ', style: NeuText.button16Ink),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStep(int i, bool reduceMotion) {
+    final done = i < _current;
+    final active = i == _current;
+    return Opacity(
+      opacity: done || active ? 1 : 0.45,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(
+          children: [
+            Container(
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: done
+                    ? _kGreenGradient
+                    : active
+                        ? _kPurpleGradient
+                        : null,
+                color: done || active ? null : const Color(0xFFE4DDF0),
+              ),
+              alignment: Alignment.center,
+              child: done
+                  ? const Icon(Icons.check_rounded,
+                      size: 16, color: Colors.white)
+                  : active
+                      ? (reduceMotion
+                          ? const Icon(Icons.more_horiz_rounded,
+                              size: 16, color: Colors.white)
+                          : const SizedBox(
+                              width: 13,
+                              height: 13,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            ))
+                      : Text(
+                          '${i + 1}',
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF8B7FA8),
+                          ),
+                        ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                _kAnalyzeSteps[i].$2,
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  color: _kInk,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
