@@ -5,149 +5,36 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/models/api_response.dart';
 import '../../data/models/home_summary.dart';
-import '../../data/models/meal_entry.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/home_provider.dart';
 import '../../providers/profile_provider.dart';
+import '../../widgets/brand/app_logo.dart';
+import '../../widgets/home/home_actions.dart';
+import '../../widgets/home/home_hero.dart';
+import '../../widgets/home/home_logic.dart';
+import '../../widgets/home/home_quality.dart';
+import '../../widgets/home/home_quick_add.dart';
+import '../../widgets/home/home_style.dart';
+import '../../widgets/home/home_trackers.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/nutrition/suggestions_sheet.dart';
 
 // ─── Trang chủ ────────────────────────────────────────────────────────────────
-// "Hôm nay làm gì & giữ động lực" — khác tab Thống kê (xem số liệu chi tiết):
-//   1. Dòng tóm tắt calo hôm nay (bấm → Thống kê)
-//   2. Bữa tiếp theo + chụp món / xem gợi ý
-//   3. Nhiệm vụ hằng ngày & điểm, chuỗi ngày
-//   4. Nhận xét từ AI Coach
-//   5. Thành tích (huy hiệu)
-// Dữ liệu: homeSummaryProvider (GET /home).
+// Thứ bậc: "hôm nay mình thế nào & làm gì tiếp" (hero calo + macro → bữa tiếp
+// theo, dòng thời gian, chụp/gợi ý) → ghi nhanh món quen → chất lượng hôm nay
+// → nhiệm vụ → nhận xét AI Coach → chuỗi tuần / cân nặng / tổng kết tuần →
+// thành tích. Dữ liệu: GET /home + /nutrition (hôm nay) + /nutrition/month
+// (tháng này & trước) + /meals/frequent.
 
-const _kInk = Color(0xFF1F2937);
-const _kMuted = Color(0xFF6B7280);
-const _kFaint = Color(0xFF9CA3AF);
-const _kViolet = Color(0xFF7C3AED);
-const _kGreen = Color(0xFF10B981);
-
-const _kPurpleGradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFFA78BFA), Color(0xFF818CF8)],
-);
-
-// Cached text styles — GoogleFonts chỉ resolve một lần cho cả process.
-class _HS {
-  static final appBarTitle = GoogleFonts.balooBhai2(
-    fontSize: 32,
-    fontWeight: FontWeight.w400,
-    color: Colors.black,
-    height: 1,
-    letterSpacing: -0.5,
-  );
-  static final pill = GoogleFonts.balooBhai2(
-    fontSize: 12,
-    color: Colors.black87,
-    height: 1,
-    fontWeight: FontWeight.w600,
-  );
-  static final greeting = GoogleFonts.baloo2(
-    fontSize: 22,
-    fontWeight: FontWeight.w700,
-    color: _kInk,
-    height: 1.15,
-  );
-  static final greetingSub = GoogleFonts.inter(
-    fontSize: 13,
-    fontWeight: FontWeight.w500,
-    color: _kMuted,
-  );
-  static final cardTitle = GoogleFonts.baloo2(
-    fontSize: 16,
-    fontWeight: FontWeight.w700,
-    color: _kInk,
-    height: 1.2,
-  );
-  static final label = GoogleFonts.inter(
-    fontSize: 12,
-    fontWeight: FontWeight.w600,
-    color: _kMuted,
-  );
-  static final body = GoogleFonts.inter(
-    fontSize: 13,
-    fontWeight: FontWeight.w500,
-    color: _kMuted,
-    height: 1.4,
-  );
-  static final bigNumber = GoogleFonts.baloo2(
-    fontSize: 26,
-    fontWeight: FontWeight.w700,
-    color: _kInk,
-    height: 1.05,
-  );
-  static final small = GoogleFonts.inter(
-    fontSize: 11.5,
-    fontWeight: FontWeight.w500,
-    color: _kFaint,
-  );
-  static final link = GoogleFonts.inter(
-    fontSize: 12.5,
-    fontWeight: FontWeight.w700,
-    color: _kViolet,
-  );
-  static final onGradientTitle = GoogleFonts.baloo2(
-    fontSize: 20,
-    fontWeight: FontWeight.w700,
-    color: Colors.white,
-    height: 1.15,
-  );
-  static final onGradient = GoogleFonts.inter(
-    fontSize: 13,
-    fontWeight: FontWeight.w500,
-    color: Colors.white,
-    height: 1.4,
-  );
-  static final onGradientLabel = GoogleFonts.inter(
-    fontSize: 11.5,
-    fontWeight: FontWeight.w700,
-    color: Colors.white,
-    letterSpacing: 0.3,
-  );
-  static final actionOnWhite = GoogleFonts.baloo2(
-    fontSize: 14,
-    fontWeight: FontWeight.w700,
-    color: _kViolet,
-  );
-  static final missionTitle = GoogleFonts.inter(
-    fontSize: 13.5,
-    fontWeight: FontWeight.w600,
-    color: _kInk,
-  );
-  static final badgeTitle = GoogleFonts.inter(
-    fontSize: 11.5,
-    fontWeight: FontWeight.w700,
-    color: _kInk,
-    height: 1.2,
-  );
-}
-
-/// 1280 → "1.280" (dấu chấm ngăn nghìn kiểu Việt Nam).
-String _fmtInt(num v) {
-  final s = v.round().abs().toString();
-  final buf = StringBuffer(v < 0 ? '-' : '');
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
-    buf.write(s[i]);
-  }
-  return buf.toString();
-}
-
-const _kMealLabel = {
-  MealType.breakfast: 'Bữa sáng',
-  MealType.lunch: 'Bữa trưa',
-  MealType.dinner: 'Bữa tối',
-  MealType.snack: 'Bữa phụ',
-};
+const _gap = SizedBox(height: 24);
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
+
+  Future<void> _refresh(WidgetRef ref) {
+    ref.invalidate(homeDayMapProvider);
+    return ref.refresh(homeSummaryProvider.future);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -156,9 +43,7 @@ class HomeScreen extends ConsumerWidget {
     final summary = async.valueOrNull;
 
     final Widget content;
-    if (summary != null) {
-      content = _HomeContent(summary: summary);
-    } else if (async.hasError) {
+    if (summary == null && async.hasError) {
       final e = async.error;
       content = _HomeError(
         message: e is ApiException
@@ -166,20 +51,18 @@ class HomeScreen extends ConsumerWidget {
             : 'Không tải được dữ liệu, vui lòng thử lại.',
         onRetry: () => ref.invalidate(homeSummaryProvider),
       );
+    } else if (summary == null) {
+      // Chưa có dữ liệu → skeleton cùng khung layout.
+      content = const _HomeSkeleton();
     } else {
-      content = const Padding(
-        padding: EdgeInsets.only(top: 120),
-        child: Center(
-          child: CircularProgressIndicator(color: Color(0xFFA78BFA)),
-        ),
-      );
+      content = _HomeContent(summary: summary);
     }
 
     return Scaffold(
       backgroundColor: Colors.white,
       body: RefreshIndicator(
-        color: _kViolet,
-        onRefresh: () => ref.refresh(homeSummaryProvider.future),
+        color: kViolet,
+        onRefresh: () => _refresh(ref),
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
@@ -208,7 +91,8 @@ class _HomeAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final current = streak?.current ?? 0;
+    final streak = this.streak;
+    final points = this.points;
     return SliverAppBar(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
@@ -217,18 +101,46 @@ class _HomeAppBar extends StatelessWidget {
       scrolledUnderElevation: 2,
       floating: true,
       snap: true,
-      toolbarHeight: 64,
+      toolbarHeight: 60,
       titleSpacing: 0,
       automaticallyImplyLeading: false,
       title: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
           children: [
-            Text('Snaf', style: _HS.appBarTitle),
-            const Spacer(),
-            _StreakPill(current: current),
-            const SizedBox(width: 6),
-            _PointsPill(total: points?.total ?? 0),
+            // Logo + chữ thương hiệu; cả cụm đọc là "Snaf".
+            // Màn hẹp + điểm lớn: cụm logo tự thu nhỏ thay vì tràn.
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Semantics(
+                    label: 'Snaf',
+                    image: true,
+                    excludeSemantics: true,
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppLogo(size: 32, shadow: false),
+                        SizedBox(width: 8),
+                        BrandWordmark(size: 26),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (streak == null || points == null) ...[
+              const HomeSkel(width: 44, height: 34, radius: 17),
+              const SizedBox(width: 6),
+              const HomeSkel(width: 84, height: 34, radius: 17),
+            ] else ...[
+              _StreakPill(current: streak.current),
+              const SizedBox(width: 8),
+              _PointsPill(total: points.total),
+            ],
           ],
         ),
       ),
@@ -248,7 +160,7 @@ class _StreakPill extends StatelessWidget {
       child: _Pill(
         icon: Icons.local_fire_department_rounded,
         // Chuỗi đang chạy → lửa cam; chưa có chuỗi → xám.
-        iconColor: current > 0 ? Colors.deepOrange.shade500 : _kFaint,
+        iconColor: current > 0 ? Colors.deepOrange.shade500 : kFaint,
         text: '$current',
       ),
     );
@@ -267,7 +179,7 @@ class _PointsPill extends StatelessWidget {
       child: _Pill(
         icon: Icons.emoji_events_rounded,
         iconColor: const Color(0xFF7B5EA7),
-        text: '${_fmtInt(total)} điểm',
+        text: '${fmtInt(total)} điểm',
       ),
     );
   }
@@ -293,7 +205,7 @@ class _Pill extends StatelessWidget {
         children: [
           Icon(icon, size: 16, color: iconColor),
           const SizedBox(width: 4),
-          Text(text, style: _HS.pill),
+          Text(text, style: HS.pill),
         ],
       ),
     );
@@ -310,28 +222,70 @@ class _HomeContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final fullName = ref.watch(profileNotifierProvider).valueOrNull?.fullName;
-
+    final todayDay = ref.watch(homeTodayDayProvider).valueOrNull;
+    final dayMapAsync = ref.watch(homeDayMapProvider);
+    final dayMap = dayMapAsync.valueOrNull ?? const {};
+    final monthsLoading = !dayMapAsync.hasValue && !dayMapAsync.hasError;
+    final now = DateTime.now();
     final insight = summary.insight;
+    void openStats() => context.go(AppRoutes.mainStats);
+
+    // Chỉ Chủ nhật / Thứ Hai và đủ dữ liệu.
+    final weekly = !monthsLoading && isWeeklySummaryDay(now)
+        ? weeklySummary(now, dayMap, summary.today.targets?.calories)
+        : null;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 6, 18, 0),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Greeting(fullName: fullName, streak: summary.streak),
-          const SizedBox(height: 14),
-          _TodayStrip(today: summary.today),
-          const SizedBox(height: 14),
-          _NextMealCard(today: summary.today),
-          const SizedBox(height: 14),
-          _StreakPointsRow(streak: summary.streak, points: summary.points),
-          const SizedBox(height: 14),
+          _Greeting(
+            fullName: fullName,
+            sub: contextualGreeting(now.hour, summary.today, summary.streak),
+          ),
+          _gap,
+          HomeHeroCard(today: summary.today, onOpen: openStats),
+          _gap,
+          HomeActionsCard(
+            today: summary.today,
+            meals: todayDay?.meals,
+            // push giữ shell sống bên dưới — xem MainShell._onNavTap.
+            onCamera: () => context.push(
+              '${AppRoutes.mainCamera}?from=${AppRoutes.mainHome}',
+            ),
+            onSuggest: () => showSuggestionsSheet(context, date: DateTime.now()),
+            onOpenStats: openStats,
+          ),
+          _gap,
+          // Tự kèm khoảng cách dưới; ẩn hẳn khi backend chưa có endpoint.
+          HomeQuickAddCard(today: summary.today),
+          HomeQualityCard(
+            quality: dayQuality(todayDay?.meals),
+            onOpen: openStats,
+          ),
+          _gap,
           _MissionsCard(missions: summary.missions, points: summary.points),
           if (insight != null) ...[
-            const SizedBox(height: 14),
+            _gap,
             _InsightCard(insight: insight),
           ],
-          const SizedBox(height: 22),
+          _gap,
+          HomeStreakWeekCard(
+            streak: summary.streak,
+            dots: weekDots(now, dayMap, summary.streak.loggedToday),
+          ),
+          _gap,
+          HomeWeightCard(
+            points: weightSeries(now, dayMap, todayDay?.weightKg),
+            loading: monthsLoading,
+            weightLogged: summary.today.weightLogged,
+          ),
+          if (weekly != null) ...[
+            _gap,
+            HomeWeeklySummaryCard(data: weekly, onOpen: openStats),
+          ],
+          _gap,
           _Achievements(items: summary.achievements),
         ],
       ),
@@ -341,15 +295,16 @@ class _HomeContent extends ConsumerWidget {
 
 class _Greeting extends StatelessWidget {
   final String? fullName;
-  final HomeStreak streak;
 
-  const _Greeting({required this.fullName, required this.streak});
+  /// Câu phụ theo ngữ cảnh (xem contextualGreeting).
+  final String sub;
+
+  const _Greeting({required this.fullName, required this.sub});
 
   @override
   Widget build(BuildContext context) {
     // Tên gọi của người Việt là từ cuối cùng trong họ tên.
-    final parts = (fullName ?? '').trim().split(RegExp(r'\s+'));
-    final name = parts.last;
+    final name = (fullName ?? '').trim().split(RegExp(r'\s+')).last;
     final hour = DateTime.now().hour;
     final hello = hour < 11
         ? 'Chào buổi sáng'
@@ -358,463 +313,36 @@ class _Greeting extends StatelessWidget {
             : hour < 18
                 ? 'Chào buổi chiều'
                 : 'Chào buổi tối';
-    final sub = streak.loggedToday
-        ? 'Hôm nay bạn đã bắt đầu ghi rồi, tiếp tục nhé.'
-        : streak.current > 0
-            ? 'Ghi một bữa hôm nay để giữ chuỗi ${streak.current} ngày.'
-            : 'Ghi bữa đầu tiên để bắt đầu chuỗi ngày của bạn.';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          name.isEmpty ? '$hello!' : '$hello, $name!',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: _HS.greeting,
+        Semantics(
+          header: true,
+          child: Text.rich(
+            TextSpan(
+              text: name.isEmpty ? '$hello!' : '$hello, ',
+              children: [
+                // Tên người dùng tô tím thương hiệu cho cảm giác thân mật.
+                if (name.isNotEmpty)
+                  TextSpan(
+                    text: '$name!',
+                    style: const TextStyle(color: kViolet),
+                  ),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: HS.greeting,
+          ),
         ),
-        const SizedBox(height: 2),
-        Text(sub, style: _HS.greetingSub),
+        const SizedBox(height: 4),
+        Text(sub, style: HS.greetingSub),
       ],
     );
   }
 }
 
-// ─── 1. Tóm tắt hôm nay ───────────────────────────────────────────────────────
-
-class _TodayStrip extends StatelessWidget {
-  final HomeToday today;
-
-  const _TodayStrip({required this.today});
-
-  @override
-  Widget build(BuildContext context) {
-    final eaten = today.totals.calories;
-    final target = today.targets?.calories;
-    final ratio = (target == null || target <= 0)
-        ? 0.0
-        : (eaten / target).clamp(0.0, 1.0);
-    final String note;
-    if (target == null) {
-      note = 'Hoàn thiện hồ sơ để có mục tiêu calo';
-    } else if (eaten > target) {
-      note = 'Vượt ${_fmtInt(eaten - target)} kcal';
-    } else {
-      note = 'Còn ${_fmtInt(target - eaten)} kcal';
-    }
-
-    return Semantics(
-      button: true,
-      label: 'Hôm nay đã ăn ${_fmtInt(eaten)} kcal. $note. Xem chi tiết',
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => context.go(AppRoutes.mainStats),
-        child: NeuCard(
-          raised: true,
-          tone: NeuTones.lavenderCard,
-          padding: const EdgeInsets.fromLTRB(18, 14, 14, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: Text('Hôm nay', style: _HS.label)),
-                  Text('Chi tiết', style: _HS.link),
-                  const Icon(Icons.chevron_right_rounded,
-                      size: 18, color: _kViolet),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(_fmtInt(eaten), style: _HS.bigNumber),
-                  const SizedBox(width: 5),
-                  Text(
-                    target != null ? '/ ${_fmtInt(target)} kcal' : 'kcal',
-                    style: _HS.body,
-                  ),
-                  Expanded(
-                    child: Text(
-                      note,
-                      textAlign: TextAlign.end,
-                      maxLines: 2,
-                      style: _HS.label.copyWith(
-                        color: target != null && eaten > target
-                            ? const Color(0xFFF43F5E)
-                            : _kMuted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: _Bar(
-                    ratio: ratio.toDouble(),
-                    height: 10,
-                    gradient: _kPurpleGradient),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Thanh tiến độ bo tròn, có animation khi giá trị đổi.
-class _Bar extends StatelessWidget {
-  final double ratio;
-  final double height;
-  final Gradient? gradient;
-  final Color? color;
-
-  const _Bar({
-    required this.ratio,
-    this.height = 6,
-    this.gradient,
-    this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final r = BorderRadius.circular(height);
-    return ClipRRect(
-      borderRadius: r,
-      child: SizedBox(
-        height: height,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            const ColoredBox(color: Color(0x1F7C3AED)),
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: ratio.clamp(0.0, 1.0).toDouble()),
-              duration: const Duration(milliseconds: 500),
-              curve: Curves.easeOutCubic,
-              builder: (context, v, _) => FractionallySizedBox(
-                alignment: Alignment.centerLeft,
-                widthFactor: v,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: gradient,
-                    color: gradient == null ? color : null,
-                    borderRadius: r,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─── 2. Bữa tiếp theo ─────────────────────────────────────────────────────────
-
-/// Bữa nên ghi tiếp theo theo giờ hiện tại; null khi đã ghi đủ 3 bữa chính.
-MealType? _nextMeal(Set<MealType> logged, int hour) {
-  const mains = [MealType.breakfast, MealType.lunch, MealType.dinner];
-  // Khung giờ khớp với backend (MealType.inferFromTime).
-  final byTime = hour >= 5 && hour < 10
-      ? MealType.breakfast
-      : hour >= 10 && hour < 14
-          ? MealType.lunch
-          : hour >= 17 && hour < 22
-              ? MealType.dinner
-              : MealType.snack;
-  if (!logged.contains(byTime)) {
-    // Giờ ăn phụ nhưng còn thiếu bữa chính trước đó thì vẫn mời bữa phụ.
-    return byTime;
-  }
-  final from = mains.indexOf(byTime);
-  for (var i = from < 0 ? 0 : from + 1; i < mains.length; i++) {
-    if (!logged.contains(mains[i])) return mains[i];
-  }
-  return mains.every(logged.contains)
-      ? null
-      : mains.firstWhere((m) => !logged.contains(m));
-}
-
-class _NextMealCard extends StatelessWidget {
-  final HomeToday today;
-
-  const _NextMealCard({required this.today});
-
-  static const _gradients = {
-    MealType.breakfast: [Color(0xFF38BDF8), Color(0xFF818CF8)],
-    MealType.lunch: [Color(0xFFFBBF24), Color(0xFFF97316)],
-    MealType.dinner: [Color(0xFFF472B6), Color(0xFFA855F7)],
-    MealType.snack: [Color(0xFF34D399), Color(0xFF14B8A6)],
-  };
-  static const _icons = {
-    MealType.breakfast: Icons.wb_twilight_rounded,
-    MealType.lunch: Icons.wb_sunny_rounded,
-    MealType.dinner: Icons.nightlight_round,
-    MealType.snack: Icons.cookie_rounded,
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final meal = _nextMeal(today.loggedMealTypes, DateTime.now().hour);
-    final targets = today.targets;
-    final colors = meal == null
-        ? const [Color(0xFF34D399), Color(0xFF10B981)]
-        : _gradients[meal]!;
-
-    final String title;
-    final String subtitle;
-    if (meal == null) {
-      title = 'Đã ghi đủ 3 bữa chính';
-      subtitle = 'Tuyệt vời! Còn ăn thêm gì thì ghi vào bữa phụ nhé.';
-    } else {
-      title = _kMealLabel[meal]!;
-      if (targets == null) {
-        subtitle = 'Chụp món để Snaf tính calo và dinh dưỡng giúp bạn.';
-      } else {
-        final kcal = targets.calories - today.totals.calories;
-        final protein = targets.proteinG - today.totals.proteinG;
-        subtitle = kcal <= 0
-            ? 'Bạn đã đủ calo hôm nay, nên chọn món thật nhẹ.'
-            : 'Hôm nay còn ${_fmtInt(kcal)} kcal'
-                '${protein > 0 ? ' và ${_fmtInt(protein)}g protein' : ''}.';
-      }
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(NeuRadius.card),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: colors.last.withValues(alpha: 0.35),
-            offset: const Offset(0, 10),
-            blurRadius: 22,
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      meal == null ? 'HÔM NAY' : 'BỮA TIẾP THEO',
-                      style: _HS.onGradientLabel,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(title, style: _HS.onGradientTitle),
-                    const SizedBox(height: 4),
-                    Text(subtitle, style: _HS.onGradient),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.24),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  meal == null ? Icons.check_rounded : _icons[meal],
-                  color: Colors.white,
-                  size: 26,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: _WhiteAction(
-                  icon: Icons.photo_camera_rounded,
-                  label: 'Chụp món',
-                  // push giữ shell sống bên dưới — xem MainShell._onNavTap.
-                  onTap: () => context.push(
-                    '${AppRoutes.mainCamera}?from=${AppRoutes.mainHome}',
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _WhiteAction(
-                  icon: Icons.auto_awesome_rounded,
-                  label: 'Xem gợi ý',
-                  onTap: () =>
-                      showSuggestionsSheet(context, date: DateTime.now()),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _WhiteAction extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  const _WhiteAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: SizedBox(
-          height: 44,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 18, color: _kViolet),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: _HS.actionOnWhite,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── 3. Chuỗi ngày, điểm & nhiệm vụ ───────────────────────────────────────────
-
-class _StreakPointsRow extends StatelessWidget {
-  final HomeStreak streak;
-  final HomePoints points;
-
-  const _StreakPointsRow({required this.streak, required this.points});
-
-  @override
-  Widget build(BuildContext context) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: _StatTile(
-              icon: Icons.local_fire_department_rounded,
-              iconColor:
-                  streak.current > 0 ? Colors.deepOrange.shade500 : _kFaint,
-              value: '${streak.current}',
-              unit: 'ngày liên tục',
-              footer: 'Kỷ lục: ${streak.best} ngày',
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _StatTile(
-              icon: Icons.emoji_events_rounded,
-              iconColor: const Color(0xFFF59E0B),
-              value: _fmtInt(points.total),
-              unit: 'điểm',
-              footer: 'Hôm nay: +${points.today}',
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatTile extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final String value;
-  final String unit;
-  final String footer;
-
-  const _StatTile({
-    required this.icon,
-    required this.iconColor,
-    required this.value,
-    required this.unit,
-    required this.footer,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return NeuCard(
-      radius: 22,
-      depth: NeuDepth.m,
-      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-      child: Row(
-        children: [
-          NeuSurface(
-            tone: NeuTones.mainWhite,
-            radius: 14,
-            depth: NeuDepth.s,
-            flat: true,
-            width: 42,
-            height: 42,
-            child: Icon(icon, size: 24, color: iconColor),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(value, style: _HS.bigNumber.copyWith(fontSize: 22)),
-                      const SizedBox(width: 4),
-                      Text(unit, style: _HS.small),
-                    ],
-                  ),
-                ),
-                Text(
-                  footer,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: _HS.small.copyWith(color: _kMuted),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+// ─── Nhiệm vụ ─────────────────────────────────────────────────────────────────
 
 class _MissionsCard extends StatelessWidget {
   final List<HomeMission> missions;
@@ -826,26 +354,26 @@ class _MissionsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final done = missions.where((m) => m.completed).length;
     return NeuCard(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Expanded(
-                child: Text('Nhiệm vụ hôm nay', style: _HS.cardTitle),
+                child: Text('Nhiệm vụ hôm nay', style: HS.cardTitle),
               ),
               Text(
                 '$done/${missions.length} · ${points.today}/${points.todayMax} điểm',
-                style: _HS.label,
+                style: HS.label,
               ),
             ],
           ),
           const SizedBox(height: 10),
-          _Bar(
+          HomeBar(
             ratio: points.todayMax == 0 ? 0 : points.today / points.todayMax,
             height: 8,
-            gradient: _kPurpleGradient,
+            gradient: kPurpleGradient,
           ),
           const SizedBox(height: 6),
           for (final m in missions) _MissionRow(mission: m),
@@ -866,7 +394,7 @@ class _MissionRow extends StatelessWidget {
     final ratio = m.target <= 0 ? 0.0 : (m.progress / m.target).clamp(0.0, 1.0);
     final progressText = m.target <= 1
         ? (m.completed ? 'Đã xong' : m.description)
-        : '${_fmtInt(m.progress)}/${_fmtInt(m.target)} ${m.unit}';
+        : '${fmtInt(m.progress)}/${fmtInt(m.target)} ${m.unit}';
 
     return Semantics(
       label: '${m.title}, $progressText, ${m.points} điểm'
@@ -882,9 +410,9 @@ class _MissionRow extends StatelessWidget {
               height: 26,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: m.completed ? _kGreen : Colors.transparent,
+                color: m.completed ? kGreen : Colors.transparent,
                 border: Border.all(
-                  color: m.completed ? _kGreen : const Color(0xFFD1D5DB),
+                  color: m.completed ? kGreen : const Color(0xFFD1D5DB),
                   width: 2,
                 ),
               ),
@@ -901,19 +429,19 @@ class _MissionRow extends StatelessWidget {
                   Text(
                     m.title,
                     style: m.completed
-                        ? _HS.missionTitle.copyWith(color: _kMuted)
-                        : _HS.missionTitle,
+                        ? HS.missionTitle.copyWith(color: kMuted)
+                        : HS.missionTitle,
                   ),
                   const SizedBox(height: 2),
                   Text(
                     progressText,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: _HS.small,
+                    style: HS.small,
                   ),
                   if (m.target > 1 && !m.completed) ...[
                     const SizedBox(height: 5),
-                    _Bar(
+                    HomeBar(
                         ratio: ratio.toDouble(),
                         height: 5,
                         color: const Color(0xFFA78BFA)),
@@ -926,7 +454,7 @@ class _MissionRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
               decoration: BoxDecoration(
                 color: m.completed
-                    ? _kGreen.withValues(alpha: 0.14)
+                    ? kGreen.withValues(alpha: 0.14)
                     : const Color(0x147C3AED),
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -935,7 +463,7 @@ class _MissionRow extends StatelessWidget {
                 style: GoogleFonts.baloo2(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: m.completed ? const Color(0xFF059669) : _kViolet,
+                  color: m.completed ? const Color(0xFF059669) : kViolet,
                   height: 1.1,
                 ),
               ),
@@ -947,7 +475,7 @@ class _MissionRow extends StatelessWidget {
   }
 }
 
-// ─── 4. Nhận xét từ AI Coach ──────────────────────────────────────────────────
+// ─── Nhận xét từ AI Coach ─────────────────────────────────────────────────────
 
 class _InsightCard extends ConsumerWidget {
   final HomeInsight insight;
@@ -957,14 +485,14 @@ class _InsightCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final (icon, color) = switch (insight.tone) {
-      InsightTone.positive => (Icons.thumb_up_alt_rounded, _kGreen),
+      InsightTone.positive => (Icons.thumb_up_alt_rounded, kGreen),
       InsightTone.warning => (Icons.lightbulb_rounded, const Color(0xFFF59E0B)),
-      InsightTone.info => (Icons.auto_awesome_rounded, _kViolet),
+      InsightTone.info => (Icons.auto_awesome_rounded, kViolet),
     };
 
     return NeuCard(
       tone: NeuTones.lavenderCard,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -985,11 +513,11 @@ class _InsightCard extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Nhận xét từ AI Coach', style: _HS.label),
+                    Text('Nhận xét từ AI Coach', style: HS.label),
                     const SizedBox(height: 4),
                     Text(
                       insight.message,
-                      style: _HS.body.copyWith(color: _kInk, fontSize: 13.5),
+                      style: HS.body.copyWith(color: kInk, fontSize: 13.5),
                     ),
                   ],
                 ),
@@ -1005,9 +533,12 @@ class _InsightCard extends ConsumerWidget {
                     insight.coachPrompt;
                 context.go(AppRoutes.mainMessages);
               },
-              style: TextButton.styleFrom(foregroundColor: _kViolet),
+              style: TextButton.styleFrom(
+                foregroundColor: kViolet,
+                minimumSize: const Size(0, 44),
+              ),
               icon: const Icon(Icons.chat_bubble_rounded, size: 16),
-              label: Text('Hỏi Coach', style: _HS.link),
+              label: Text('Hỏi Coach', style: HS.link),
             ),
           ),
         ],
@@ -1016,7 +547,11 @@ class _InsightCard extends ConsumerWidget {
   }
 }
 
-// ─── 5. Thành tích ────────────────────────────────────────────────────────────
+// ─── Thành tích ───────────────────────────────────────────────────────────────
+
+/// Rộng 104 để ở 375px lộ một phần ô thứ 4, gợi ý có thể cuộn ngang.
+const _badgeW = 104.0;
+const _badgeH = 144.0;
 
 class _Achievements extends StatelessWidget {
   final List<HomeAchievement> items;
@@ -1039,13 +574,13 @@ class _Achievements extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(child: Text('Thành tích', style: _HS.cardTitle)),
-            Text('$unlocked/${items.length} huy hiệu', style: _HS.label),
+            Expanded(child: Text('Thành tích', style: HS.cardTitle)),
+            Text('$unlocked/${items.length} huy hiệu', style: HS.label),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         SizedBox(
-          height: 150,
+          height: _badgeH + 12,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             clipBehavior: Clip.none,
@@ -1101,31 +636,72 @@ class _BadgeTile extends StatelessWidget {
             '${a.unlocked ? 'Đã đạt' : '${a.progress}/${a.target}'}',
         excludeSemantics: true,
         child: NeuCard(
-          width: 108,
-          radius: 22,
+          width: _badgeW,
+          radius: 24,
           depth: NeuDepth.m,
-          padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
+          padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
           child: Column(
             children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: a.unlocked
-                      ? LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: colors,
-                        )
-                      : null,
-                  color: a.unlocked ? null : const Color(0xFFE5E7EB),
-                ),
-                child: Icon(
-                  _icons[a.code] ?? Icons.star_rounded,
-                  size: 24,
-                  color: a.unlocked ? Colors.white : _kFaint,
-                ),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: a.unlocked
+                          ? LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: colors,
+                            )
+                          : null,
+                      color: a.unlocked ? null : const Color(0xFFECEAF1),
+                      border: a.unlocked
+                          ? null
+                          : Border.all(color: const Color(0xFFD9D5E3), width: 1.5),
+                      boxShadow: a.unlocked
+                          ? [
+                              BoxShadow(
+                                color: colors.last.withValues(alpha: 0.35),
+                                offset: const Offset(0, 4),
+                                blurRadius: 10,
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Icon(
+                      _icons[a.code] ?? Icons.star_rounded,
+                      size: 24,
+                      color: a.unlocked ? Colors.white : const Color(0xFF8B8697),
+                    ),
+                  ),
+                  // Ổ khoá nhỏ ở góc: huy hiệu chưa mở trông "đang chờ" thay
+                  // vì bị vô hiệu hoá.
+                  if (!a.unlocked)
+                    Positioned(
+                      right: -4,
+                      bottom: -2,
+                      child: Container(
+                        width: 20,
+                        height: 20,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Color(0x2E1F2937),
+                              offset: Offset(0, 1),
+                              blurRadius: 4,
+                            ),
+                          ],
+                        ),
+                        child: const Icon(Icons.lock_rounded,
+                            size: 12, color: kMuted),
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 8),
               Expanded(
@@ -1135,25 +711,126 @@ class _BadgeTile extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: a.unlocked
-                      ? _HS.badgeTitle
-                      : _HS.badgeTitle.copyWith(color: _kMuted),
+                      ? HS.badgeTitle
+                      : HS.badgeTitle.copyWith(color: kMuted),
                 ),
               ),
               if (a.unlocked)
                 Text(
                   'Đã đạt',
-                  style: _HS.small.copyWith(
+                  style: HS.small.copyWith(
                     color: const Color(0xFF059669),
                     fontWeight: FontWeight.w700,
                   ),
                 )
               else ...[
-                _Bar(ratio: ratio, height: 5, color: const Color(0xFFA78BFA)),
+                HomeBar(ratio: ratio, height: 5, color: const Color(0xFFA78BFA)),
                 const SizedBox(height: 4),
-                Text('${a.progress}/${a.target}', style: _HS.small),
+                Text('${a.progress}/${a.target}', style: HS.small),
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Skeleton ─────────────────────────────────────────────────────────────────
+
+class _SkelCard extends StatelessWidget {
+  final List<Widget> children;
+  const _SkelCard({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF4F2F8),
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
+  }
+}
+
+class _HomeSkeleton extends StatelessWidget {
+  const _HomeSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    return Semantics(
+      label: 'Đang tải trang chủ',
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            HomeSkel(width: w * 0.6, height: 25, radius: 10),
+            const SizedBox(height: 6),
+            HomeSkel(width: w * 0.75, height: 15, radius: 8),
+            _gap,
+            const _SkelCard(children: [
+              HomeSkel(width: 80, height: 20, radius: 8),
+              SizedBox(height: 16),
+              Center(child: HomeSkel(width: 176, height: 176, radius: 88)),
+              SizedBox(height: 14),
+              Center(child: HomeSkel(width: 190, height: 14, radius: 7)),
+              SizedBox(height: 14),
+              Center(child: HomeSkel(width: 204, height: 32, radius: 16)),
+              SizedBox(height: 16),
+              HomeSkel(height: 14, radius: 7),
+              SizedBox(height: 8),
+              HomeSkel(height: 8, radius: 8),
+              SizedBox(height: 14),
+              HomeSkel(height: 14, radius: 7),
+              SizedBox(height: 8),
+              HomeSkel(height: 8, radius: 8),
+            ]),
+            _gap,
+            _SkelCard(children: [
+              const Row(
+                children: [
+                  HomeSkel(width: 48, height: 48, radius: 24),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        HomeSkel(width: 100, height: 13, radius: 6),
+                        SizedBox(height: 6),
+                        HomeSkel(width: 140, height: 20, radius: 8),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  for (var i = 0; i < 4; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    const Expanded(child: HomeSkel(height: 56, radius: 16)),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Row(
+                children: [
+                  Expanded(flex: 2, child: HomeSkel(height: 56, radius: 20)),
+                  SizedBox(width: 12),
+                  Expanded(child: HomeSkel(height: 56, radius: 20)),
+                ],
+              ),
+            ]),
+            _gap,
+            const HomeSkel(height: 190, radius: 24),
+          ],
         ),
       ),
     );
@@ -1174,9 +851,9 @@ class _HomeError extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 90, 24, 0),
       child: Column(
         children: [
-          const Icon(Icons.cloud_off_rounded, size: 40, color: _kFaint),
+          const Icon(Icons.cloud_off_rounded, size: 40, color: kFaint),
           const SizedBox(height: 12),
-          Text(message, textAlign: TextAlign.center, style: _HS.body),
+          Text(message, textAlign: TextAlign.center, style: HS.body),
           const SizedBox(height: 16),
           NeuButton(
             onPressed: onRetry,

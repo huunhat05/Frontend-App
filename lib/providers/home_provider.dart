@@ -1,10 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/demo/demo_repositories.dart';
+import '../data/models/daily_nutrition.dart';
 import '../data/models/home_summary.dart';
+import '../data/models/meal_entry.dart';
 import '../data/repositories/home_repository.dart';
+import '../data/repositories/nutrition_repository.dart' show formatApiDate;
 import 'auth_provider.dart';
 import 'demo_provider.dart';
+import 'nutrition_provider.dart';
 
 final homeRepositoryProvider = Provider<HomeRepository>((ref) {
   if (ref.watch(demoSessionProvider)) {
@@ -22,6 +26,43 @@ final homeSummaryProvider = FutureProvider<HomeSummary?>((ref) async {
   final isAuth = ref.watch(authNotifierProvider).valueOrNull ?? false;
   if (!isAuth) return null;
   return ref.watch(homeRepositoryProvider).getSummary(DateTime.now());
+});
+
+/// Chi tiết hôm nay cho Home (ảnh + kcal từng bữa, điểm bữa, cân nặng hôm nay).
+/// Tải lại theo [homeSummaryProvider] — mọi thay đổi món/cân nặng đều
+/// invalidate nó — nên không cần chỗ nào invalidate riêng.
+final homeTodayDayProvider = FutureProvider<NutritionDayData?>((ref) async {
+  final summary = await ref.watch(homeSummaryProvider.future);
+  if (summary == null) return null;
+  return ref.watch(nutritionRepositoryProvider).getDayData(DateTime.now());
+});
+
+/// Món hay ăn cho thẻ "Ghi nhanh". Cũng tải lại theo [homeSummaryProvider]
+/// (vừa ghi thêm món thì danh sách/khẩu phần có thể đổi).
+final frequentFoodsProvider = FutureProvider<List<FrequentFood>>((ref) async {
+  final summary = await ref.watch(homeSummaryProvider.future);
+  if (summary == null) return const [];
+  return ref.watch(nutritionRepositoryProvider).getFrequentFoods();
+});
+
+/// Tổng quan theo ngày của tháng này + tháng trước, tra theo "yyyy-MM-dd" —
+/// đủ cho chuỗi tuần, tổng kết 14 ngày và cân nặng 30 ngày ở Home. Không tự tải
+/// lại theo món mới (hôm nay đã có streak.loggedToday); ghi cân / kéo làm mới
+/// thì invalidate.
+final homeDayMapProvider =
+    FutureProvider<Map<String, MonthDaySummary>>((ref) async {
+  final isAuth = ref.watch(authNotifierProvider).valueOrNull ?? false;
+  if (!isAuth) return const {};
+  final repo = ref.watch(nutritionRepositoryProvider);
+  final now = DateTime.now();
+  final months = await Future.wait([
+    repo.getMonthData(DateTime(now.year, now.month - 1)),
+    repo.getMonthData(DateTime(now.year, now.month)),
+  ]);
+  return {
+    for (final m in months)
+      for (final d in m.days) formatApiDate(d.date): d,
+  };
 });
 
 /// Câu hỏi chờ điền sẵn vào ô chat AI Coach (đặt từ thẻ nhận xét ở Home, màn
