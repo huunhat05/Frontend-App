@@ -177,11 +177,15 @@ Future<RefreshOutcome> classifyRefreshSuccess(
 
 // ── Auth interceptor ──────────────────────────────────────────────────────────
 // 1. Attaches "Authorization: Bearer <accessToken>" for non-public endpoints.
-// 2. On 401 from a non-public endpoint, attempts a single token refresh.
-//    - ok      → retry the original request.
+// 2. On 401 from a non-public endpoint, attempts a single token refresh
+//    (concurrent 401s of the same session share one refresh call).
+//    - ok      → retry the original request once.
 //    - invalid → clear tokens, force-logout, reject with the original error.
 //    - network → keep tokens, reject with the original error.
 // 3. On 503 {code: "maintenance"} → notify via onMaintenance callback.
+// 4. Mỗi request gắn session generation lúc gửi. Phiên đổi (đăng xuất / đăng
+//    nhập tài khoản khác) trong lúc request đang bay → bỏ response đó, không
+//    refresh, không retry — dữ liệu của phiên cũ không lọt sang phiên mới.
 
 class AuthInterceptor extends Interceptor {
   AuthInterceptor(
@@ -198,77 +202,148 @@ class AuthInterceptor extends Interceptor {
   final void Function() _onRefreshFailed;
   final void Function()? _onMaintenance;
   final HttpClientAdapter? _refreshAdapter;
+
+  /// `options.extra` key: session generation lúc request được gửi lần đầu.
   static const _sessionKey = 'snaf.sessionGeneration';
+
+  /// `options.extra` key: request này đã được retry sau refresh (chỉ retry 1 lần).
   static const _retryKey = 'snaf.authRetried';
+
+  /// Refresh đang chạy — các 401 cùng phiên chờ chung future này.
   Future<RefreshOutcome>? _refreshFuture;
   int? _refreshGeneration;
-  DioException _stale(RequestOptions options) => DioException(
-    requestOptions: options, type: DioExceptionType.cancel,
-    message: 'Session changed while request was in flight.');
+
   @override
-  Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
-    if (_isPublicPath(options.path)) { handler.next(options); return; }
-    final generation = options.extra[_sessionKey] as int? ?? _storage.sessionGeneration;
+  Future<void> onRequest(
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) async {
+    if (_isPublicPath(options.path)) {
+      handler.next(options);
+      return;
+    }
+    // Retry giữ generation của lần gửi đầu.
+    final generation =
+        options.extra[_sessionKey] as int? ?? _storage.sessionGeneration;
     options.extra[_sessionKey] = generation;
+
+    // Luôn gọi handler: interceptor async ném lỗi mà không gọi handler thì
+    // request của Dio treo vĩnh viễn (timeout không áp dụng).
     try {
       final token = await _storage.readAccessToken();
-      if (!_storage.isCurrentSession(generation)) { handler.reject(_stale(options)); return; }
+      if (!_storage.isCurrentSession(generation)) {
+        handler.reject(_stale(options));
+        return;
+      }
       if (token != null && token.isNotEmpty) {
         options.headers['Authorization'] = 'Bearer $token';
-      } else { options.headers.remove('Authorization'); }
+      } else {
+        options.headers.remove('Authorization');
+      }
       handler.next(options);
     } catch (error) {
       handler.reject(DioException(requestOptions: options, error: error));
     }
   }
+
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) {
     final generation = response.requestOptions.extra[_sessionKey] as int?;
     if (generation != null && !_storage.isCurrentSession(generation)) {
-      handler.reject(_stale(response.requestOptions)); return;
+      handler.reject(_stale(response.requestOptions));
+      return;
     }
     handler.next(response);
   }
-  Future<RefreshOutcome> _refresh(int generation) {
-    if (_refreshFuture != null && _refreshGeneration == generation) return _refreshFuture!;
+
+  @override
+  Future<void> onError(
+    DioException err,
+    ErrorInterceptorHandler handler,
+  ) async {
+    // 503 bảo trì → báo để app refetch status và chuyển màn ngay. Request vẫn
+    // bị reject như cũ.
+    if (isMaintenanceError(err)) _onMaintenance?.call();
+
+    final request = err.requestOptions;
+    final generation = request.extra[_sessionKey] as int?;
+    final shouldRefresh = err.response?.statusCode == 401 &&
+        !_isPublicPath(request.path) &&
+        request.extra[_retryKey] != true &&
+        generation != null &&
+        _storage.isCurrentSession(generation);
+    if (!shouldRefresh) {
+      handler.next(err);
+      return;
+    }
+
+    try {
+      final outcome = await _refreshFor(request, generation);
+      if (!_storage.isCurrentSession(generation)) {
+        handler.next(err);
+        return;
+      }
+
+      switch (outcome) {
+        case RefreshOutcome.ok:
+          // Lỗi của chính request retry được trả nguyên, KHÔNG đăng xuất.
+          request.extra[_retryKey] = true;
+          handler.resolve(await _dio.fetch(request));
+          return;
+        case RefreshOutcome.invalid:
+          // Refresh token bị từ chối → xoá token và báo AuthNotifier đăng
+          // xuất, trừ khi user đã đăng nhập phiên khác trong lúc chờ.
+          final cleared = await _storage.clearForSession(generation);
+          if (cleared && _storage.isCurrentSession(generation + 1)) {
+            _onRefreshFailed();
+          }
+        case RefreshOutcome.network:
+          // Mất mạng / timeout / 5xx: giữ token, user vẫn đăng nhập.
+          break;
+      }
+    } on DioException catch (retryError) {
+      handler.next(retryError);
+      return;
+    } catch (_) {
+      // Lỗi storage không phải bằng chứng token hỏng — giữ phiên.
+    }
+    handler.next(err);
+  }
+
+  /// Token trong storage đã khác token request dùng → request khác vừa refresh
+  /// xong, chỉ cần gửi lại. Không thì refresh (dùng chung nếu đang chạy).
+  Future<RefreshOutcome> _refreshFor(RequestOptions request, int generation) async {
+    final currentAccess = await _storage.readAccessToken();
+    if (!_storage.isCurrentSession(generation)) return RefreshOutcome.network;
+    final alreadyRefreshed = currentAccess != null &&
+        request.headers['Authorization'] != 'Bearer $currentAccess';
+    if (alreadyRefreshed) return RefreshOutcome.ok;
+    return _sharedRefresh(generation);
+  }
+
+  Future<RefreshOutcome> _sharedRefresh(int generation) {
+    final running = _refreshFuture;
+    if (running != null && _refreshGeneration == generation) return running;
+
     _refreshGeneration = generation;
     final future = _attemptRefresh(generation);
     _refreshFuture = future;
     void clearShared() {
       if (identical(_refreshFuture, future)) _refreshFuture = null;
     }
-    unawaited(future.then<void>((_) => clearShared(),
-      onError: (Object _, StackTrace __) => clearShared()));
+
+    unawaited(future.then<void>(
+      (_) => clearShared(),
+      onError: (Object _, StackTrace __) => clearShared(),
+    ));
     return future;
   }
-  @override
-  Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
-    if (isMaintenanceError(err)) _onMaintenance?.call();
-    final request = err.requestOptions;
-    final generation = request.extra[_sessionKey] as int?;
-    if (err.response?.statusCode != 401 || _isPublicPath(request.path) ||
-        request.extra[_retryKey] == true || generation == null ||
-        !_storage.isCurrentSession(generation)) { handler.next(err); return; }
-    try {
-      final currentAccess = await _storage.readAccessToken();
-      if (!_storage.isCurrentSession(generation)) { handler.next(err); return; }
-      final changed = currentAccess != null &&
-          request.headers['Authorization'] != 'Bearer $currentAccess';
-      final outcome = changed ? RefreshOutcome.ok : await _refresh(generation);
-      if (!_storage.isCurrentSession(generation)) { handler.next(err); return; }
-      if (outcome == RefreshOutcome.ok) {
-        request.extra[_retryKey] = true;
-        final response = await _dio.fetch(request);
-        handler.resolve(response); return;
-      }
-      if (outcome == RefreshOutcome.invalid && await _storage.clearForSession(generation) &&
-          _storage.isCurrentSession(generation + 1)) {
-        _onRefreshFailed();
-      }
-    } on DioException catch (retryError) { handler.next(retryError); return;
-    } catch (_) { /* Storage failures do not invalidate credentials. */ }
-    handler.next(err);
-  }
+
+  DioException _stale(RequestOptions options) => DioException(
+        requestOptions: options,
+        type: DioExceptionType.cancel,
+        message: 'Session changed while request was in flight.',
+      );
 
   Future<RefreshOutcome> _attemptRefresh(int generation) async {
     final refreshToken = await _storage.readRefreshToken();
@@ -299,8 +374,12 @@ class AuthInterceptor extends Interceptor {
       return await classifyRefreshSuccess(
         resp.data,
         (a, r) async {
-          await _storage.saveTokensForSession(expectedGeneration: generation,
-            accessToken: a, refreshToken: r);
+          // Phiên đã đổi trong lúc refresh → không ghi token cũ đè phiên mới.
+          await _storage.saveTokensForSession(
+            expectedGeneration: generation,
+            accessToken: a,
+            refreshToken: r,
+          );
         },
       );
     } on DioException catch (e) {

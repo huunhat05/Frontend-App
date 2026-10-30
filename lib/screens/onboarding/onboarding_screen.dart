@@ -181,21 +181,21 @@ class _SplashView extends StatelessWidget {
           Positioned(
             top: size.height * 0.16,
             right: -size.width * 0.12,
-            child: _FoodCircle(url: _kSplashEllipse3, diameter: 200),
+            child: const _FoodCircle(url: _kSplashEllipse3, diameter: 200),
           ),
 
           // Bottom-left food circle
           Positioned(
             bottom: size.height * 0.08,
             left: -size.width * 0.15,
-            child: _FoodCircle(url: _kSplashEllipse2, diameter: 230, angle: -1.3),
+            child: const _FoodCircle(url: _kSplashEllipse2, diameter: 230, angle: -1.3),
           ),
 
           // Center-left food circle
           Positioned(
             top: size.height * 0.4,
             left: -size.width * 0.05,
-            child: _FoodCircle(url: _kSplashCircle, diameter: 180, angle: 0.5),
+            child: const _FoodCircle(url: _kSplashCircle, diameter: 180, angle: 0.5),
           ),
 
           // Center logo circle
@@ -281,11 +281,11 @@ class _SlidesView extends StatelessWidget {
       child: Column(
         children: [
           // Logo
-          Padding(
-            padding: const EdgeInsets.only(left: 26, top: 14),
+          const Padding(
+            padding: EdgeInsets.only(left: 26, top: 14),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: const AppLogo(size: 46),
+              child: AppLogo(size: 46),
             ),
           ),
 
@@ -361,7 +361,7 @@ class _SlidePage extends StatelessWidget {
                 width: 170,
                 height: 170,
                 decoration: BoxDecoration(
-                  color: slide.accentColor.withOpacity(0.6),
+                  color: slide.accentColor.withValues(alpha: 0.6),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -443,8 +443,8 @@ class _BottomNav extends StatelessWidget {
                 height: 6,
                 decoration: BoxDecoration(
                   color: active
-                      ? Colors.black.withOpacity(0.75)
-                      : Colors.black.withOpacity(0.18),
+                      ? Colors.black.withValues(alpha: 0.75)
+                      : Colors.black.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(3),
                 ),
               );

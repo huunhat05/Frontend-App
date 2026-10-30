@@ -14,7 +14,7 @@ explicitly deferred by the owner; static review is not release verification.
   without an owner are checked against the authenticated backend before showing QR.
 - Normal app updates retain local data; Android cloud/device backup is disabled
   because device-bound token encryption keys cannot be restored on another device.
-- App version is 1.0.1+2. Before publishing, ensure build 2 is greater than the
+- App version is 1.0.2+3. Before publishing, ensure build 3 is greater than the
   highest versionCode already distributed; increase it if a higher build exists.
 
 ## Release order

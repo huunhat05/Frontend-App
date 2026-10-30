@@ -71,18 +71,18 @@ class _PaymentRouteState extends ConsumerState<PaymentRoute> {
           return;
         }
         await PendingCheckoutStore.clear(stored.id);
-        if (!current()) return;
+        if (!mounted || !current()) return;
         if (status == CheckoutStatus.paid) {
           ref.invalidate(entitlementsProvider);
           context.go(AppRoutes.proSuccess, extra: stored.cycle);
           return;
         }
       }
-      if (_redirected) return;
+      if (_redirected || !mounted) return;
       _redirected = true;
       context.go(AppRoutes.pro);
     } on ApiException catch (e) {
-      if (!current()) return;
+      if (!mounted || !current()) return;
       if (e.code == 'checkout_not_found') {
         context.go(AppRoutes.pro);
       } else {
@@ -239,14 +239,14 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     if (manual) setState(() {});
     try {
       final status = await ref.read(subscriptionRepositoryProvider).getCheckoutStatus(_s.id);
-      if (!_currentSession) return;
+      if (!mounted || !_currentSession) return;
       if (status == CheckoutStatus.paid) {
         _paid = true;
         _stopTimers();
         PendingCheckoutStore.clear(_s.id);
         _closeCancelDialog();
         ref.invalidate(entitlementsProvider);
-        if (_currentSession) context.go(AppRoutes.proSuccess, extra: _s.cycle);
+        if (mounted && _currentSession) context.go(AppRoutes.proSuccess, extra: _s.cycle);
         return;
       }
       if (status != CheckoutStatus.pending) {
@@ -308,7 +308,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         throw StateError('Checkout is still pending');
       }
       await PendingCheckoutStore.clear(_s.id);
-      if (!_currentSession) return;
+      if (!mounted || !_currentSession) return;
       if (status == CheckoutStatus.paid) {
         _paid = true;
         ref.invalidate(entitlementsProvider);

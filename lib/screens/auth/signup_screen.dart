@@ -573,7 +573,7 @@ class _OrDivider extends StatelessWidget {
         Expanded(
           child: Container(
             height: 1.5,
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               gradient: LinearGradient(
                 colors: [Colors.transparent, Colors.black26],
               ),
@@ -587,7 +587,7 @@ class _OrDivider extends StatelessWidget {
         Expanded(
           child: Container(
             height: 1.5,
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               gradient: LinearGradient(
                 colors: [Colors.black26, Colors.transparent],
               ),
