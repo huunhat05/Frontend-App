@@ -18,6 +18,11 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
 
       final originalOnError = FlutterError.onError;
+      addTearDown(() async {
+        FlutterError.onError = originalOnError;
+        await tester.binding.setSurfaceSize(null);
+        tester.view.reset();
+      });
       FlutterError.onError = (details) {
         // ignore: avoid_print
         print('${entry.key}: FULL_ERROR: ${details.exceptionAsString()}');
@@ -76,7 +81,7 @@ void main() {
       // ignore: avoid_print
       print('${entry.key}: min-Row count=${socialRowFinder.evaluate().length}');
 
-      addTearDown(() => tester.view.reset());
+      expect(exception, isNull, reason: 'Login must fit ${entry.key} without layout errors');
     });
   }
 }

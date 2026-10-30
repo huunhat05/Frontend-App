@@ -8,6 +8,9 @@ import '../../data/models/meal_entry.dart';
 import '../../data/models/suggestion.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/nutrition_provider.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/home_provider.dart';
+import '../../utils/meal_save_operation.dart';
 import '../../providers/subscription_provider.dart';
 import '../pro/paywall_sheet.dart';
 import '../neu/neu.dart';
@@ -54,6 +57,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
   MealType? _selectedMealType;
   final Set<String> _addedNames = {};
   bool _addingAny = false;
+  MealSaveOperation _addOperation = MealSaveOperation();
 
   @override
   void initState() {
@@ -107,19 +111,29 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
 
   Future<void> _addSuggestion(NutritionSuggestion s) async {
     final mealType = _selectedMealType;
-    if (mealType == null || _addingAny) return;
+    if (mealType == null || _addingAny || _addedNames.contains(s.name)) return;
+    final storage = ref.read(tokenStorageProvider);
+    final generation = storage.sessionGeneration;
     setState(() => _addingAny = true);
     try {
       final repo = ref.read(nutritionRepositoryProvider);
-      await repo.addMealItems(
-        date: widget.date,
-        mealType: mealType,
-        items: [s.toInput()],
+      await _addOperation.save(
+        payload: {'session': generation, 'date': widget.date.toIso8601String(),
+          'mealType': mealType.apiValue, 'item': s.toInput().toJson()},
+        write: (key) async {
+          await repo.addMealItems(date: widget.date, mealType: mealType,
+            items: [s.toInput()], idempotencyKey: key);
+        },
+        refresh: () async {
+          if (!mounted || !storage.isCurrentSession(generation)) return;
+          ref.invalidate(homeSummaryProvider);
+          ref.invalidate(homeDayMapProvider);
+          ref.invalidate(nutritionMonthProvider);
+          await ref.read(nutritionDayNotifierProvider.notifier).refreshIfSelected(widget.date);
+        },
       );
-      await ref
-          .read(nutritionDayNotifierProvider.notifier)
-          .refreshIfSelected(widget.date);
-      if (!mounted) return;
+      _addOperation = MealSaveOperation();
+      if (!mounted || !storage.isCurrentSession(generation)) return;
       setState(() => _addedNames.add(s.name));
       AppToast.success(context, 'Đã thêm "${s.name}" vào nhật ký');
     } on ApiException catch (e) {

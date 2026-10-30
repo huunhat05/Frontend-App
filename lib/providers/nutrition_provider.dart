@@ -7,6 +7,7 @@ import '../data/repositories/nutrition_repository.dart';
 import 'auth_provider.dart';
 import 'demo_provider.dart';
 import 'home_provider.dart';
+import '../utils/meal_save_operation.dart';
 
 part 'nutrition_provider.g.dart';
 
@@ -75,6 +76,7 @@ class NutritionDayNotifier extends _$NutritionDayNotifier {
   /// Tăng mỗi lần chọn ngày; response nào về sau lượt chọn mới hơn thì bỏ qua
   /// (bấm nhanh nhiều ngày không bị ngày cũ ghi đè ngày mới).
   int _selectSeq = 0;
+  MealSaveOperation _addOperation = MealSaveOperation();
 
   static DateTime _key(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -82,15 +84,21 @@ class NutritionDayNotifier extends _$NutritionDayNotifier {
       a.year == b.year && a.month == b.month && a.day == b.day;
 
   Future<NutritionDayData> _fetch(DateTime date) async {
+    final sequence = _selectSeq;
     final data = await ref.read(nutritionRepositoryProvider).getDayData(date);
-    _cache[_key(date)] = data;
+    if (sequence == _selectSeq) _cache[_key(date)] = data;
     return data;
   }
 
   @override
   Future<NutritionDayState> build() async {
+    ref.watch(authNotifierProvider);
+    ref.watch(nutritionRepositoryProvider);
+    final today = ref.watch(currentDayProvider);
+    state = const AsyncLoading();
     _cache.clear();
-    final today = DateTime.now();
+    _selectSeq++;
+    _addOperation = MealSaveOperation();
     final dayData = await _fetch(today);
     _prefetchAround(today);
     return NutritionDayState(selectedDate: today, dayData: dayData);
@@ -138,11 +146,14 @@ class NutritionDayNotifier extends _$NutritionDayNotifier {
 
   /// Tải lại ngày đang chọn — gọi sau mọi thay đổi (thêm/sửa/xoá món).
   Future<void> refreshSelectedDate() async {
+    ref.invalidate(homeSummaryProvider);
+    ref.invalidate(homeDayMapProvider);
+    ref.invalidate(nutritionMonthProvider);
     final current = state.valueOrNull;
+    final sequence = _selectSeq;
     final date = current?.selectedDate ?? DateTime.now();
     final dayData = await _fetch(date);
-    // Món/cân nặng vừa đổi → điểm, nhiệm vụ, chuỗi ngày ở Home phải tính lại.
-    ref.invalidate(homeSummaryProvider);
+    if (sequence != _selectSeq) return;
     final latest = state.valueOrNull;
     if (latest != null && !_sameDay(latest.selectedDate, date)) return;
     state = AsyncData(NutritionDayState(selectedDate: date, dayData: dayData));
@@ -159,13 +170,26 @@ class NutritionDayNotifier extends _$NutritionDayNotifier {
     final current = state.valueOrNull;
     final date = current?.selectedDate ?? DateTime.now();
     final repo = ref.read(nutritionRepositoryProvider);
-    await repo.addMealItem(
-      date: date,
-      mealType: mealType,
-      eatenTime: eatenTime,
-      item: item,
+    final storage = ref.read(tokenStorageProvider);
+    final generation = storage.sessionGeneration;
+    final operation = _addOperation;
+    await operation.save(
+      payload: {
+        'session': generation,
+        'date': date.toIso8601String(), 'mealType': mealType.apiValue,
+        'eatenTime': eatenTime, 'item': item.toJson(),
+      },
+      write: (key) async {
+        await repo.addMealItem(date: date, mealType: mealType,
+            eatenTime: eatenTime, item: item, idempotencyKey: key);
+      },
+      refresh: () async {
+        if (storage.isCurrentSession(generation)) await refreshSelectedDate();
+      },
     );
-    await refreshSelectedDate();
+    if (identical(operation, _addOperation) && operation.saved) {
+      _addOperation = MealSaveOperation();
+    }
   }
 
   Future<void> updateMealItem({
@@ -175,7 +199,7 @@ class NutritionDayNotifier extends _$NutritionDayNotifier {
   }) async {
     final repo = ref.read(nutritionRepositoryProvider);
     await repo.updateMealItem(mealId: mealId, itemId: itemId, item: item);
-    await refreshSelectedDate();
+    refreshSelectedDate().ignore();
   }
 
   Future<void> deleteMealItem({
@@ -184,7 +208,7 @@ class NutritionDayNotifier extends _$NutritionDayNotifier {
   }) async {
     final repo = ref.read(nutritionRepositoryProvider);
     await repo.deleteMealItem(mealId: mealId, itemId: itemId);
-    await refreshSelectedDate();
+    refreshSelectedDate().ignore();
   }
 
   /// Refresh ngày [date] nếu đó đúng là ngày đang được xem — dùng sau khi
@@ -199,6 +223,8 @@ class NutritionDayNotifier extends _$NutritionDayNotifier {
       // Ngày khác vừa được ghi dữ liệu → bỏ cache để lần xem sau tải mới.
       _cache.remove(_key(date));
       ref.invalidate(homeSummaryProvider);
+      ref.invalidate(homeDayMapProvider);
+      ref.invalidate(nutritionMonthProvider);
     }
   }
 }

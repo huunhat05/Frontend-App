@@ -6,7 +6,9 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/models/api_response.dart';
 import '../../data/models/billing.dart';
+import '../../data/pending_checkout_store.dart';
 import '../../navigation/navigation_types.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/subscription_provider.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/neu/neu.dart';
@@ -33,12 +35,22 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   bool _submitting = false;
 
   Future<void> _pay() async {
+    if (_submitting) return;
+    final storage = ref.read(tokenStorageProvider);
+    final generation = storage.sessionGeneration;
     setState(() => _submitting = true);
     try {
       final repo = ref.read(subscriptionRepositoryProvider);
       final shown = _price.amount;
       final session = await repo.createCheckout(_cycle, _method);
-      if (!mounted) return;
+      if (!mounted || !storage.isCurrentSession(generation)) return;
+      final account = await storage.readAccountId();
+      if (!mounted || !storage.isCurrentSession(generation)) return;
+      if (account != null) {
+        await PendingCheckoutStore.save(session, accountId: account,
+          isCurrentSession: () => storage.isCurrentSession(generation));
+      }
+      if (!mounted || !storage.isCurrentSession(generation)) return;
       // Giá chốt ở server lúc tạo đơn — admin vừa bật/tắt ưu đãi thì báo cho user.
       if (session.amount != shown) {
         AppToast.info(

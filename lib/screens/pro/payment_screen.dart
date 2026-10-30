@@ -10,8 +10,10 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/models/billing.dart';
+import '../../data/models/api_response.dart';
 import '../../data/pending_checkout_store.dart';
 import '../../navigation/navigation_types.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/demo_provider.dart';
 import '../../providers/subscription_provider.dart';
 import '../../widgets/app_status/neu_dialog_shell.dart';
@@ -24,44 +26,84 @@ import 'qr_image_export.dart';
 
 /// Route wrapper: lấy session từ `extra`, hoặc khôi phục từ storage khi
 /// `extra` bị mất (vd. app bị kill). Không có gì để khôi phục → về chọn gói.
-class PaymentRoute extends StatefulWidget {
+class PaymentRoute extends ConsumerStatefulWidget {
   final Object? extra;
 
   const PaymentRoute({super.key, this.extra});
 
   @override
-  State<PaymentRoute> createState() => _PaymentRouteState();
+  ConsumerState<PaymentRoute> createState() => _PaymentRouteState();
 }
 
-class _PaymentRouteState extends State<PaymentRoute> {
+class _PaymentRouteState extends ConsumerState<PaymentRoute> {
   CheckoutSession? _session;
   bool _redirected = false;
+  bool _restoreFailed = false;
 
   @override
   void initState() {
     super.initState();
-    final extra = widget.extra;
-    if (extra is CheckoutSession) {
-      _session = extra;
-    } else {
-      _restore();
-    }
+    _restore();
   }
 
   Future<void> _restore() async {
-    final stored = await PendingCheckoutStore.load();
-    if (!mounted) return;
-    if (stored == null) {
+    final storage = ref.read(tokenStorageProvider);
+    final generation = storage.sessionGeneration;
+    bool current() => mounted && storage.isCurrentSession(generation);
+    if (_restoreFailed) setState(() => _restoreFailed = false);
+    try {
+      final owner = await storage.readAccountId();
+      if (!current()) return;
+      final extra = widget.extra;
+      final stored = owner == null ? null : extra is CheckoutSession
+          ? extra : await PendingCheckoutStore.load(accountId: owner);
+      if (!current()) return;
+      if (stored != null) {
+        // Also validates legacy records that have no account identifier. Never
+        // display saved transfer instructions before ownership is confirmed.
+        final status = await ref.read(subscriptionRepositoryProvider)
+            .getCheckoutStatus(stored.id);
+        if (!current()) return;
+        if (status == CheckoutStatus.pending) {
+          await PendingCheckoutStore.save(stored, accountId: owner,
+              isCurrentSession: current);
+          if (current()) setState(() => _session = stored);
+          return;
+        }
+        await PendingCheckoutStore.clear(stored.id);
+        if (!current()) return;
+        if (status == CheckoutStatus.paid) {
+          ref.invalidate(entitlementsProvider);
+          context.go(AppRoutes.proSuccess, extra: stored.cycle);
+          return;
+        }
+      }
       if (_redirected) return;
       _redirected = true;
       context.go(AppRoutes.pro);
-      return;
+    } on ApiException catch (e) {
+      if (!current()) return;
+      if (e.code == 'checkout_not_found') {
+        context.go(AppRoutes.pro);
+      } else {
+        setState(() => _restoreFailed = true);
+      }
+    } catch (_) {
+      if (current()) setState(() => _restoreFailed = true);
     }
-    setState(() => _session = stored);
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_restoreFailed) {
+      return Scaffold(body: SafeArea(child: Center(child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Không kiểm tra được giao dịch. Vui lòng thử lại.'),
+          TextButton(onPressed: _restore, child: const Text('Thử lại')),
+        ],
+      ))));
+    }
     final s = _session;
     if (s == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -106,23 +148,36 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   bool _cancelDialogOpen = false;
   bool _savingQr = false;
   BuildContext? _dialogCtx;
+  late final int _sessionGeneration;
+
+  bool get _currentSession => mounted && ref.read(tokenStorageProvider)
+      .isCurrentSession(_sessionGeneration);
 
   CheckoutSession get _s => widget.session;
 
   @override
   void initState() {
     super.initState();
+    _sessionGeneration = ref.read(tokenStorageProvider).sessionGeneration;
     // Quay lại từ app ngân hàng → hỏi ngay.
     _lifecycle = AppLifecycleListener(onResume: () {
       if (!mounted) return;
       _updateLeft();
       _checkStatus();
     });
-    PendingCheckoutStore.save(_s);
+    _persist();
     _updateLeft();
     _startTimers();
     // Vừa khôi phục: biết ngay đơn còn sống hay đã xong.
     _checkStatus();
+  }
+
+  Future<void> _persist() async {
+    final storage = ref.read(tokenStorageProvider);
+    final account = await storage.readAccountId();
+    if (!_currentSession || account == null) return;
+    await PendingCheckoutStore.save(_s, accountId: account,
+        isCurrentSession: () => _currentSession);
   }
 
   void _startTimers() {
@@ -179,19 +234,19 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   }
 
   Future<void> _checkStatus({bool manual = false}) async {
-    if (_checking || _cancelling || _paid || _status != CheckoutStatus.pending) return;
+    if (!_currentSession || _checking || _cancelling || _paid || _status != CheckoutStatus.pending) return;
     _checking = true;
     if (manual) setState(() {});
     try {
       final status = await ref.read(subscriptionRepositoryProvider).getCheckoutStatus(_s.id);
-      if (!mounted) return;
+      if (!_currentSession) return;
       if (status == CheckoutStatus.paid) {
         _paid = true;
         _stopTimers();
         PendingCheckoutStore.clear(_s.id);
         _closeCancelDialog();
-        await ref.read(entitlementsProvider.notifier).refresh();
-        if (mounted) context.go(AppRoutes.proSuccess, extra: _s.cycle);
+        ref.invalidate(entitlementsProvider);
+        if (_currentSession) context.go(AppRoutes.proSuccess, extra: _s.cycle);
         return;
       }
       if (status != CheckoutStatus.pending) {
@@ -211,7 +266,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   }
 
   Future<void> _cancel() async {
-    if (_cancelling || _cancelDialogOpen || _paid) return;
+    if (!_currentSession || _cancelling || _cancelDialogOpen || _paid) return;
     _cancelDialogOpen = true;
     final ok = await showDialog<bool>(
       context: context,
@@ -243,13 +298,24 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     _dialogCtx = null;
     _cancelDialogOpen = false;
     // Đã thanh toán (hoặc đang chuyển sang màn thành công) trong lúc mở dialog -> không huỷ.
-    if (ok != true || !mounted || _paid) return;
+    if (ok != true || !_currentSession || _paid) return;
     _cancelling = true;
     _stopTimers();
     try {
-      await ref.read(subscriptionRepositoryProvider).cancelCheckout(_s.id);
-      PendingCheckoutStore.clear(_s.id);
-      if (mounted && !_paid) _leave();
+      final status = await ref.read(subscriptionRepositoryProvider).cancelCheckout(_s.id);
+      if (!_currentSession) return;
+      if (status == CheckoutStatus.pending) {
+        throw StateError('Checkout is still pending');
+      }
+      await PendingCheckoutStore.clear(_s.id);
+      if (!_currentSession) return;
+      if (status == CheckoutStatus.paid) {
+        _paid = true;
+        ref.invalidate(entitlementsProvider);
+        context.go(AppRoutes.proSuccess, extra: _s.cycle);
+      } else if (!_paid) {
+        _leave();
+      }
     } catch (_) {
       if (!mounted) return;
       AppToast.error(context, 'Không huỷ được giao dịch, vui lòng thử lại.');

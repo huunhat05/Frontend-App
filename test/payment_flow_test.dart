@@ -14,13 +14,16 @@ class _FakeRepo implements SubscriptionRepository {
   int polls = 0;
 
   @override
+  Future<PlanPricing> getPlans() async => PlanPricing.fallback;
+
+  @override
   Future<CheckoutStatus> getCheckoutStatus(String id) async {
     polls++;
     return status;
   }
 
   @override
-  Future<void> cancelCheckout(String id) async {}
+  Future<CheckoutStatus> cancelCheckout(String id) async => CheckoutStatus.canceled;
 
   @override
   Future<CheckoutSession> createCheckout(BillingCycle cycle, PaymentMethod method) =>

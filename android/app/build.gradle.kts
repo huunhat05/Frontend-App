@@ -24,7 +24,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // Already released: preserve this ID and the existing signing key for updates.
         applicationId = "com.example.snaf"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -47,13 +47,32 @@ android {
 
     buildTypes {
         release {
-            // Máy không có key.properties thì rơi về debug key để `flutter run --release` vẫn chạy.
-            signingConfig = if (keystorePropertiesFile.exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+}
+
+val validateProductionSigning = tasks.register("validateProductionSigning") {
+    doLast {
+        check(keystorePropertiesFile.exists()) {
+            "Release requires android/key.properties and the existing production signing key."
+        }
+        listOf("keyAlias", "keyPassword", "storeFile", "storePassword").forEach { key ->
+            check(!keystoreProperties.getProperty(key).isNullOrBlank()) {
+                "Release signing property is missing: $key"
             }
         }
+        check(file(keystoreProperties.getProperty("storeFile")).exists()) {
+            "The existing release keystore was not found. Do not generate a replacement key."
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name.contains("Release") &&
+        (name.startsWith("assemble") || name.startsWith("bundle") ||
+         name.startsWith("package") || name.startsWith("validateSigning"))) {
+        dependsOn(validateProductionSigning)
     }
 }
 

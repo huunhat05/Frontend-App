@@ -131,7 +131,7 @@ class _RouterNotifier extends ChangeNotifier {
 
 final routerProvider = Provider<GoRouter>((ref) {
   final notifier = _RouterNotifier(ref);
-  return GoRouter(
+  final router = GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: AppRoutes.authWelcome,
     refreshListenable: notifier,
@@ -156,4 +156,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       nutritionRoute,
     ],
   );
+  ref.onDispose(() {
+    router.dispose();
+    notifier.dispose();
+  });
+  return router;
 });

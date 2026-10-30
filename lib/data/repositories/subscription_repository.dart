@@ -24,7 +24,7 @@ abstract interface class SubscriptionRepository {
   Future<CheckoutStatus> getCheckoutStatus(String id);
 
   /// DELETE /billing/checkout/{id} — huỷ đơn đang chờ.
-  Future<void> cancelCheckout(String id);
+  Future<CheckoutStatus> cancelCheckout(String id);
 }
 
 const billingUnavailable = ApiException(
@@ -93,11 +93,9 @@ class DioSubscriptionRepository implements SubscriptionRepository {
       ));
 
   @override
-  Future<void> cancelCheckout(String id) async {
-    try {
-      await _dio.delete('/billing/checkout/$id');
-    } on DioException catch (_) {
-      // Huỷ là best-effort — đơn tự hết hạn ở backend.
-    }
-  }
+  Future<CheckoutStatus> cancelCheckout(String id) => _billing(() => _call(
+        () => _dio.delete('/billing/checkout/$id'),
+        (json) => CheckoutStatus.fromApi(
+            (json as Map<String, dynamic>)['status'] as String?),
+      ));
 }

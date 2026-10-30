@@ -1,90 +1,111 @@
+import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-
 import 'demo/demo_store.dart' show kDemoLoginEnabled;
 
-// ── Token storage (flutter_secure_storage backed) ─────────────────────────────
-// Stores JWT tokens securely on the device keychain / keystore.
-// All methods are safe to call from any isolate context.
-
+/// One app-scoped instance serializes secure storage mutations.
 class TokenStorage {
   static const _kAccessToken = 'snaf_access_token';
   static const _kRefreshToken = 'snaf_refresh_token';
   static const _kEmail = 'snaf_user_email';
-
-  // Re-use a single FlutterSecureStorage instance across calls.
   final FlutterSecureStorage _storage;
-
+  Future<void> _tail = Future<void>.value();
+  int _generation = 0;
   TokenStorage({FlutterSecureStorage? storage})
-      : _storage = storage ??
-            const FlutterSecureStorage(
-              aOptions: AndroidOptions(encryptedSharedPreferences: true),
-            );
-
-  /// Persist both tokens after a successful login or token refresh.
-  Future<void> saveTokens({
-    required String accessToken,
-    required String refreshToken,
-  }) async {
-    // Ghi TUẦN TỰ (không song song) vào secure storage.
-    await _storage.write(key: _kAccessToken, value: accessToken);
-    await _storage.write(key: _kRefreshToken, value: refreshToken);
+      : _storage = storage ?? const FlutterSecureStorage(
+          aOptions: AndroidOptions(encryptedSharedPreferences: true));
+  int get sessionGeneration => _generation;
+  bool isCurrentSession(int generation) => generation == _generation;
+  int beginSession() => ++_generation;
+  Future<T> _serial<T>(Future<T> Function() action) {
+    final result = _tail.then((_) => action());
+    _tail = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return result;
   }
-
-  /// Đọc an toàn: giá trị hỏng/không giải mã được thì xoá và coi như chưa có.
+  Future<void> _writeTokens(String access, String refresh) async {
+    await _storage.write(key: _kAccessToken, value: access);
+    await _storage.write(key: _kRefreshToken, value: refresh);
+  }
+  Future<void> saveTokens({required String accessToken, required String refreshToken}) {
+    final generation = beginSession();
+    return _serial(() async {
+      if (isCurrentSession(generation)) await _writeTokens(accessToken, refreshToken);
+    });
+  }
+  Future<bool> saveTokensForSession({required int expectedGeneration,
+    required String accessToken, required String refreshToken, String? email}) =>
+      _serial(() async {
+        if (!isCurrentSession(expectedGeneration)) return false;
+        await _writeTokens(accessToken, refreshToken);
+        if (email != null) await _storage.write(key: _kEmail, value: email);
+        return isCurrentSession(expectedGeneration);
+      });
   Future<String?> _safeRead(String key) async {
-    try {
-      return await _storage.read(key: key);
-    } catch (_) {
-      try {
-        await _storage.delete(key: key);
-      } catch (_) {}
-      return null;
-    }
+    try { return await _storage.read(key: key); } catch (_) { return null; }
   }
-
-  /// Read the stored access token; returns null if none is saved.
-  Future<String?> readAccessToken() => _safeRead(_kAccessToken);
-
-  /// Read the stored refresh token; returns null if none is saved.
-  Future<String?> readRefreshToken() => _safeRead(_kRefreshToken);
-
-  /// Persist the logged-in user's email (backend only returns tokens, so the
-  /// email is taken from the login form and cached for display on the profile).
-  Future<void> saveEmail(String email) =>
-      _storage.write(key: _kEmail, value: email);
-
-  /// Read the stored user email; returns null if none is saved.
-  Future<String?> readUserEmail() => _safeRead(_kEmail);
-
-  /// Erase tokens + cached email (e.g. on logout or when refresh fails).
-  Future<void> clear() async {
-    await Future.wait([
-      _storage.delete(key: _kAccessToken),
-      _storage.delete(key: _kRefreshToken),
-      _storage.delete(key: _kEmail),
-    ]);
+  Future<String?> readAccessToken() => _serial(() => _safeRead(_kAccessToken));
+  Future<String?> readRefreshToken() => _serial(() => _safeRead(_kRefreshToken));
+  Future<String?> readUserEmail() => _serial(() => _safeRead(_kEmail));
+  Future<void> saveEmail(String email) {
+    final generation = sessionGeneration;
+    return _serial(() async {
+      if (isCurrentSession(generation)) await _storage.write(key: _kEmail, value: email);
+    });
   }
-
-  /// Token giả lưu khi đăng nhập tài khoản demo (xem data/demo/demo_store.dart).
+  Future<void> _deleteAll() async {
+    await _storage.delete(key: _kAccessToken);
+    await _storage.delete(key: _kRefreshToken);
+    await _storage.delete(key: _kEmail);
+  }
+  Future<void> clear() {
+    final generation = beginSession();
+    return _serial(() async {
+      if (isCurrentSession(generation)) await _deleteAll();
+    });
+  }
+  Future<bool> clearForSession(int expectedGeneration) {
+    if (!isCurrentSession(expectedGeneration)) return Future.value(false);
+    final generation = beginSession();
+    return _serial(() async {
+      if (!isCurrentSession(generation)) return false;
+      await _deleteAll();
+      return isCurrentSession(generation);
+    });
+  }
+  /// Invalidate immediately, then snapshot and clear before network revocation.
+  Future<({String? accessToken, String? refreshToken})> snapshotAndClear() {
+    beginSession();
+    return _serial(() async {
+      final access = await _safeRead(_kAccessToken);
+      final refresh = await _safeRead(_kRefreshToken);
+      await _deleteAll();
+      return (accessToken: access, refreshToken: refresh);
+    });
+  }
   static const demoAccessToken = 'snaf-demo-access-token';
-
-  /// Lưu phiên demo: token giả (để isAuthenticated/khởi động lại vẫn giữ đăng
-  /// nhập) + email hiển thị ở profile.
   Future<void> saveDemoSession(String email) async {
-    await saveTokens(
-        accessToken: demoAccessToken, refreshToken: demoAccessToken);
-    await saveEmail(email);
+    final generation = beginSession();
+    await saveTokensForSession(expectedGeneration: generation,
+      accessToken: demoAccessToken, refreshToken: demoAccessToken, email: email);
   }
-
-  /// true khi token đang lưu là của tài khoản demo và build cho phép demo.
-  /// Build tắt demo mà còn token cũ → coi như phiên thường; request đầu tiên
-  /// bị 401 → refresh thất bại → tự đăng xuất.
   Future<bool> isDemoSession() async =>
       kDemoLoginEnabled && await readAccessToken() == demoAccessToken;
-
-  /// Returns true when an access token is present (does not validate expiry).
   Future<bool> hasToken() async {
     final token = await readAccessToken();
     return token != null && token.isNotEmpty;
   }
+  /// Local cache partition only; JWT claims are still authorized by the server.
+  Future<String?> readAccountId() => _serial(() async {
+    final token = await _safeRead(_kAccessToken);
+    if (token == demoAccessToken && kDemoLoginEnabled) {
+      final email = await _safeRead(_kEmail);
+      return email == null ? null : 'demo:$email';
+    }
+    try {
+      final parts = token?.split('.');
+      if (parts == null || parts.length != 3) return null;
+      final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
+      final subject = payload is Map ? payload['sub'] : null;
+      return subject is String && subject.isNotEmpty ? subject : null;
+    } catch (_) { return null; }
+  });
 }

@@ -91,6 +91,7 @@ class DemoNutritionRepository implements NutritionRepository {
     required MealItemInput item,
     String? source,
     String? imageKey,
+    String? idempotencyKey,
   }) {
     return addMealItems(
       date: date,
@@ -100,6 +101,7 @@ class DemoNutritionRepository implements NutritionRepository {
       items: [item],
       source: source,
       imageKey: imageKey,
+      idempotencyKey: idempotencyKey,
     );
   }
 
@@ -114,6 +116,7 @@ class DemoNutritionRepository implements NutritionRepository {
     String? imageKey,
     List<MealFlag> flags = const [],
     int? aiQuality,
+    String? idempotencyKey,
   }) {
     return _fake(() => _store.addItems(
           date: date,
@@ -222,7 +225,12 @@ class DemoSubscriptionRepository implements SubscriptionRepository {
       _fake(() => _store.checkoutStatus(id));
 
   @override
-  Future<void> cancelCheckout(String id) => _fake(() => _store.cancelCheckout(id));
+  Future<CheckoutStatus> cancelCheckout(String id) => _fake(() {
+        final status = _store.checkoutStatus(id);
+        if (status != CheckoutStatus.pending) return status;
+        _store.cancelCheckout(id);
+        return CheckoutStatus.canceled;
+      });
 }
 
 // ── App status ────────────────────────────────────────────────────────────────

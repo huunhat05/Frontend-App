@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../data/api_client.dart';
+import '../data/pending_checkout_store.dart';
 import '../data/demo/demo_store.dart';
 import '../data/models/api_response.dart';
 import '../data/token_storage.dart';
@@ -20,7 +22,9 @@ final tokenStorageProvider = Provider<TokenStorage>(
 
 final apiClientProvider = Provider<ApiClient>((ref) {
   final tokenStorage = ref.read(tokenStorageProvider);
-  return ApiClient(tokenStorage: tokenStorage);
+  final client = ApiClient(tokenStorage: tokenStorage);
+  ref.onDispose(client.dispose);
+  return client;
 });
 
 // ── Repository provider ───────────────────────────────────────────────────────
@@ -47,16 +51,24 @@ final currentUserEmailProvider = FutureProvider<String?>((ref) async {
 /// AsyncLoading khi đang khởi tạo.
 @riverpod
 class AuthNotifier extends _$AuthNotifier {
+  int _authOperation = 0;
   @override
   Future<bool> build() async {
     final repo = ref.read(authRepositoryProvider);
     final apiClient = ref.read(apiClientProvider);
+    final storage = ref.read(tokenStorageProvider);
+    final generation = storage.sessionGeneration;
+    final operation = _authOperation;
+    var disposed = false;
+    ref.onDispose(() { disposed = true; _authOperation++; });
 
     // Bridge: khi ApiClient/interceptor xác định refresh token thất bại
     // (401 → refresh fail), nó phát sự kiện forceLogout. Lắng nghe ở đây để
     // đồng bộ auth state — mà go_router redirect dựa vào — thay vì để state
     // treo ở AsyncData(true) trong khi token đã bị xoá.
     final subscription = apiClient.onForceLogout.listen((_) {
+      _authOperation++;
+      unawaited(PendingCheckoutStore.clear().catchError((Object _) {}));
       resetReviewPrompt();
       _clearAiSessionState();
       state = const AsyncData(false);
@@ -65,10 +77,18 @@ class AuthNotifier extends _$AuthNotifier {
 
     // Khôi phục phiên demo (nếu token đang lưu là token demo) trước khi báo
     // đã đăng nhập, để các repository provider chọn đúng Demo* ngay từ đầu.
-    final isDemo = await ref.read(tokenStorageProvider).isDemoSession();
+    final isDemo = await storage.isDemoSession();
+    if (disposed) return false;
+    if (operation != _authOperation || !storage.isCurrentSession(generation)) {
+      return state.valueOrNull ?? false;
+    }
     ref.read(demoSessionProvider.notifier).set(isDemo);
-
-    return repo.isAuthenticated();
+    final authenticated = await repo.isAuthenticated();
+    if (disposed) return false;
+    if (operation != _authOperation || !storage.isCurrentSession(generation)) {
+      return state.valueOrNull ?? false;
+    }
+    return authenticated;
   }
 
   // ── register ────────────────────────────────────────────────────────────────
@@ -143,26 +163,34 @@ class AuthNotifier extends _$AuthNotifier {
       );
     }
     final repo = ref.read(authRepositoryProvider);
+    final storage = ref.read(tokenStorageProvider);
+    final generation = storage.sessionGeneration;
     await repo.changePassword(currentPassword, newPassword);
-    await repo.logout();
-    resetReviewPrompt();
-    _clearAiSessionState();
-    state = const AsyncData(false);
+    if (!storage.isCurrentSession(generation)) return;
+    await logout();
   }
 
   // ── login ────────────────────────────────────────────────────────────────────
   // Lưu token qua repo, sau đó đổi state sang true để router redirect về home.
 
   Future<void> login(String email, String password) async {
-    // Tài khoản demo: không gọi backend, dùng dữ liệu giả (xem demo_store.dart).
+    final operation = ++_authOperation;
+    await PendingCheckoutStore.clear();
+    if (operation != _authOperation) return;
     if (isDemoCredentials(email, password)) {
-      await ref.read(tokenStorageProvider).saveDemoSession(kDemoEmail);
+      final storage = ref.read(tokenStorageProvider);
+      final saving = storage.saveDemoSession(kDemoEmail);
+      final generation = storage.sessionGeneration;
+      await saving;
+      if (operation != _authOperation || !storage.isCurrentSession(generation)) return;
       ref.read(demoSessionProvider.notifier).set(true);
       state = const AsyncData(true);
       return;
     }
     final repo = ref.read(authRepositoryProvider);
     await repo.login(email, password);
+    if (operation != _authOperation) return;
+    ref.read(demoSessionProvider.notifier).set(false);
     state = const AsyncData(true);
   }
 
@@ -171,8 +199,13 @@ class AuthNotifier extends _$AuthNotifier {
   // Ném ApiException để screen bắt (code google_sign_in_canceled = user huỷ).
 
   Future<void> loginWithGoogle() async {
+    final operation = ++_authOperation;
+    await PendingCheckoutStore.clear();
+    if (operation != _authOperation) return;
     final repo = ref.read(authRepositoryProvider);
     await repo.loginWithGoogle();
+    if (operation != _authOperation) return;
+    ref.read(demoSessionProvider.notifier).set(false);
     state = const AsyncData(true);
   }
 
@@ -188,26 +221,27 @@ class AuthNotifier extends _$AuthNotifier {
   // ── logout ───────────────────────────────────────────────────────────────────
 
   Future<void> logout() async {
-    // try/finally: dọn dẹp lỗi (storage/mạng) cũng không được chặn việc đăng
-    // xuất — state luôn về false để router đưa về màn đăng nhập.
+    final operation = ++_authOperation;
+    unawaited(PendingCheckoutStore.clear().catchError((Object _) {}));
     try {
       if (ref.read(demoSessionProvider)) {
         await ref.read(tokenStorageProvider).clear();
+        if (operation != _authOperation) return;
         ref.read(demoSessionProvider.notifier).set(false);
-        ref.invalidate(demoStoreProvider); // lần demo sau về lại dữ liệu mẫu
+        ref.invalidate(demoStoreProvider);
       } else {
-        final repo = ref.read(authRepositoryProvider);
-        await repo.logout();
+        await ref.read(authRepositoryProvider).logout();
       }
     } catch (_) {
+      if (operation != _authOperation) return;
       ref.read(demoSessionProvider.notifier).set(false);
-      try {
-        await ref.read(tokenStorageProvider).clear();
-      } catch (_) {}
+      try { await ref.read(tokenStorageProvider).clear(); } catch (_) {}
     } finally {
-      resetReviewPrompt();
-      _clearAiSessionState();
-      state = const AsyncData(false);
+      if (operation == _authOperation) {
+        resetReviewPrompt();
+        _clearAiSessionState();
+        state = const AsyncData(false);
+      }
     }
   }
 }

@@ -7,6 +7,8 @@ import 'data/models/app_status.dart';
 import 'navigation/app_router.dart';
 import 'providers/app_status_provider.dart';
 import 'providers/auth_provider.dart';
+import 'providers/home_provider.dart';
+import 'providers/nutrition_provider.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_status/announcement_dialog.dart';
 import 'widgets/app_status/update_dialog.dart';
@@ -121,6 +123,12 @@ class _SnafAppState extends ConsumerState<SnafApp> with WidgetsBindingObserver {
       // Refetch /app/status on every foreground resume so the UI reacts to
       // changes an admin made while the app was in the background.
       ref.invalidate(appStatusNotifierProvider);
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      if (ref.read(currentDayProvider) != today) {
+        ref.read(currentDayProvider.notifier).state = today;
+        ref.invalidate(nutritionMonthProvider);
+      }
     }
   }
 

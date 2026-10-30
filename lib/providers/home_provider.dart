@@ -10,6 +10,12 @@ import 'auth_provider.dart';
 import 'demo_provider.dart';
 import 'nutrition_provider.dart';
 
+/// Updated on foreground resume when the calendar day changes.
+final currentDayProvider = StateProvider<DateTime>((ref) {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day);
+});
+
 final homeRepositoryProvider = Provider<HomeRepository>((ref) {
   if (ref.watch(demoSessionProvider)) {
     return DemoHomeRepository(ref.watch(demoStoreProvider));
@@ -23,18 +29,20 @@ final homeRepositoryProvider = Provider<HomeRepository>((ref) {
 /// provider này sau mỗi lần thêm/sửa/xoá món hoặc ghi cân nặng, nên điểm và
 /// nhiệm vụ luôn khớp nhật ký.
 final homeSummaryProvider = FutureProvider<HomeSummary?>((ref) async {
+  final today = ref.watch(currentDayProvider);
   final isAuth = ref.watch(authNotifierProvider).valueOrNull ?? false;
   if (!isAuth) return null;
-  return ref.watch(homeRepositoryProvider).getSummary(DateTime.now());
+  return ref.watch(homeRepositoryProvider).getSummary(today);
 });
 
 /// Chi tiết hôm nay cho Home (ảnh + kcal từng bữa, điểm bữa, cân nặng hôm nay).
 /// Tải lại theo [homeSummaryProvider] — mọi thay đổi món/cân nặng đều
 /// invalidate nó — nên không cần chỗ nào invalidate riêng.
 final homeTodayDayProvider = FutureProvider<NutritionDayData?>((ref) async {
+  final today = ref.watch(currentDayProvider);
   final summary = await ref.watch(homeSummaryProvider.future);
   if (summary == null) return null;
-  return ref.watch(nutritionRepositoryProvider).getDayData(DateTime.now());
+  return ref.watch(nutritionRepositoryProvider).getDayData(today);
 });
 
 /// Món hay ăn cho thẻ "Ghi nhanh". Cũng tải lại theo [homeSummaryProvider]
@@ -51,10 +59,10 @@ final frequentFoodsProvider = FutureProvider<List<FrequentFood>>((ref) async {
 /// thì invalidate.
 final homeDayMapProvider =
     FutureProvider<Map<String, MonthDaySummary>>((ref) async {
+  final now = ref.watch(currentDayProvider);
   final isAuth = ref.watch(authNotifierProvider).valueOrNull ?? false;
   if (!isAuth) return const {};
   final repo = ref.watch(nutritionRepositoryProvider);
-  final now = DateTime.now();
   final months = await Future.wait([
     repo.getMonthData(DateTime(now.year, now.month - 1)),
     repo.getMonthData(DateTime(now.year, now.month)),

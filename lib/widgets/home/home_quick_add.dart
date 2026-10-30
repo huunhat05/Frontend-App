@@ -5,7 +5,9 @@ import '../../data/models/api_response.dart';
 import '../../data/models/home_summary.dart';
 import '../../data/models/meal_entry.dart';
 import '../../providers/home_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/nutrition_provider.dart';
+import '../../utils/meal_save_operation.dart';
 import '../app_toast.dart';
 import '../neu/neu.dart';
 import 'home_logic.dart';
@@ -39,25 +41,34 @@ class _HomeQuickAddCardState extends ConsumerState<HomeQuickAddCard> {
       nextMeal(widget.today.loggedMealTypes, DateTime.now().hour) ??
           MealType.snack;
   String? _pendingName;
+  MealSaveOperation _operation = MealSaveOperation();
 
   Future<void> _add(FrequentFood food) async {
     if (_pendingName != null) return; // Một món một lúc: tránh chạm đúp.
     final meal = _meal;
     final today = DateTime.now();
+    final storage = ref.read(tokenStorageProvider);
+    final generation = storage.sessionGeneration;
     setState(() => _pendingName = food.name);
     try {
-      await ref.read(nutritionRepositoryProvider).addMealItems(
-            date: today,
-            mealType: meal,
-            source: 'QUICK_ADD',
-            items: [food.toInput()],
-          );
-      if (!mounted) return;
+      final repo = ref.read(nutritionRepositoryProvider);
+      await _operation.save(
+        payload: {'session': generation, 'date': '${today.year}-${today.month}-${today.day}',
+          'meal': meal.apiValue, 'item': food.toInput().toJson()},
+        write: (key) async {
+          await repo.addMealItems(date: today, mealType: meal,
+            source: 'QUICK_ADD', items: [food.toInput()], idempotencyKey: key);
+        },
+      );
+      _operation = MealSaveOperation();
+      if (!mounted || !storage.isCurrentSession(generation)) return;
       AppToast.success(context, 'Đã thêm ${food.name} vào ${_mealName(meal)}');
       // Tab Thống kê đang xem hôm nay thì tải lại; Home (+ chi tiết hôm nay,
       // món quen) tải lại theo homeSummaryProvider.
       ref.read(nutritionDayNotifierProvider.notifier).refreshIfSelected(today).ignore();
       ref.invalidate(homeSummaryProvider);
+      ref.invalidate(homeDayMapProvider);
+      ref.invalidate(nutritionMonthProvider);
     } on ApiException catch (e) {
       if (mounted) AppToast.error(context, e.friendlyMessage);
     } catch (_) {

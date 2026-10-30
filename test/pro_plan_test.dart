@@ -48,6 +48,9 @@ class _PendingRepo implements SubscriptionRepository {
   final calls = <Completer<Entitlements>>[];
 
   @override
+  Future<PlanPricing> getPlans() async => PlanPricing.fallback;
+
+  @override
   Future<Entitlements> getEntitlements() {
     final c = Completer<Entitlements>();
     calls.add(c);
@@ -60,7 +63,7 @@ class _PendingRepo implements SubscriptionRepository {
   @override
   Future<CheckoutStatus> getCheckoutStatus(String id) => throw UnimplementedError();
   @override
-  Future<void> cancelCheckout(String id) async {}
+  Future<CheckoutStatus> cancelCheckout(String id) async => CheckoutStatus.canceled;
 }
 
 class _FakeAuth extends AuthNotifier {

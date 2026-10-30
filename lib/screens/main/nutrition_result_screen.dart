@@ -11,7 +11,10 @@ import '../../data/models/food_analysis.dart';
 import '../../data/models/meal_entry.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/analysis_job_provider.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/home_provider.dart';
 import '../../providers/nutrition_provider.dart';
+import '../../utils/meal_save_operation.dart';
 import '../../widgets/pro/paywall_sheet.dart';
 import '../../utils/debounced_request_runner.dart';
 import '../../utils/picked_image.dart';
@@ -199,6 +202,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
   late DateTime _date = DateTime.now();
 
   bool _saving = false;
+  MealSaveOperation _saveOperation = MealSaveOperation();
 
   /// Đã lưu xong → job nền bị xoá nhưng màn vẫn giữ giao diện kết quả cho tới
   /// khi chuyển trang xong.
@@ -257,6 +261,8 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
   /// Nạp kết quả job thành công vào state chỉnh sửa. Gọi trong build — chỉ gán
   /// field (không setState), build ngay sau đó đọc giá trị mới.
   void _applyJobResult(AnalysisJob job) {
+    _saveOperation = MealSaveOperation();
+    _saved = false;
     final r = job.result!;
     _appliedJob = job.id;
     _scoreRunner.cancel();
@@ -467,24 +473,43 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
   double get _totalCarbs => _items.fold(0, (s, i) => s + i.carbsG);
 
   Future<void> _save() async {
-    if (_saving || _items.isEmpty) return;
+    if (_saving || _saved || _items.isEmpty) return;
+    final storage = ref.read(tokenStorageProvider);
+    final generation = storage.sessionGeneration;
+    final date = _date;
+    final mealType = _mealType;
+    final items = _items.map((e) => e.toInput()).toList();
     setState(() => _saving = true);
     try {
       final repo = ref.read(nutritionRepositoryProvider);
-      await repo.addMealItems(
-        date: _date,
-        mealType: _mealType,
-        items: _items.map((e) => e.toInput()).toList(),
-        source: 'AI',
-        imageKey: _imageKey,
-        flags: _flags,
-        aiQuality: _aiQuality,
+      await _saveOperation.save(
+        payload: {
+          'session': generation,
+          'date': '${date.year}-${date.month}-${date.day}',
+          'mealType': mealType.apiValue,
+          'items': items.map((e) => e.toJson()).toList(),
+          'imageKey': _imageKey,
+          'flags': _flags.map((e) => e.apiValue).toList(),
+          'aiQuality': _aiQuality,
+        },
+        write: (key) async {
+          await repo.addMealItems(
+            date: date, mealType: mealType, items: items, source: 'AI',
+            imageKey: _imageKey, flags: _flags, aiQuality: _aiQuality,
+            idempotencyKey: key,
+          );
+          if (mounted && storage.isCurrentSession(generation)) _saved = true;
+        },
+        refresh: () async {
+          if (!mounted || !storage.isCurrentSession(generation)) return;
+          ref.invalidate(homeSummaryProvider);
+          ref.invalidate(homeDayMapProvider);
+          ref.invalidate(nutritionMonthProvider);
+          await ref.read(nutritionDayNotifierProvider.notifier).refreshIfSelected(date);
+        },
       );
-      await ref
-          .read(nutritionDayNotifierProvider.notifier)
-          .refreshIfSelected(_date);
 
-      if (!mounted) return;
+      if (!mounted || !storage.isCurrentSession(generation)) return;
       // ── Lưu thành công (đường duy nhất) ──
       AppToast.success(context, 'Đã lưu bữa ăn');
       unawaited(recordMealSaved());

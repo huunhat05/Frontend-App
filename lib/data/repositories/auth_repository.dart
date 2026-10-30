@@ -128,6 +128,9 @@ class DioAuthRepository implements AuthRepository {
 
   @override
   Future<void> login(String email, String password) async {
+    final clearing = _tokenStorage.clear();
+    final generation = _tokenStorage.sessionGeneration;
+    await clearing;
     try {
       final resp = await _dio.post(
         '/auth/login',
@@ -137,11 +140,11 @@ class DioAuthRepository implements AuthRepository {
       final tokenResponse = TokenResponse.fromJson(
         data['result'] as Map<String, dynamic>,
       );
-      await _tokenStorage.saveTokens(
+      final saved = await _tokenStorage.saveTokensForSession(
+        expectedGeneration: generation,
         accessToken: tokenResponse.accessToken,
-        refreshToken: tokenResponse.refreshToken,
-      );
-      await _tokenStorage.saveEmail(email);
+        refreshToken: tokenResponse.refreshToken, email: email);
+      if (!saved) throw const ApiException(code: 'session_changed', message: 'Session changed.');
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);
     }
@@ -167,6 +170,9 @@ class DioAuthRepository implements AuthRepository {
 
   @override
   Future<void> loginWithGoogle() async {
+    final clearing = _tokenStorage.clear();
+    final generation = _tokenStorage.sessionGeneration;
+    await clearing;
     if (kGoogleServerClientId.isEmpty) {
       throw const ApiException(
         code: 'google_not_configured',
@@ -193,10 +199,10 @@ class DioAuthRepository implements AuthRepository {
       );
     }
 
-    await _loginWithGoogleAccount(account);
+    await _loginWithGoogleAccount(account, generation);
   }
 
-  Future<void> _loginWithGoogleAccount(GoogleSignInAccount account) async {
+  Future<void> _loginWithGoogleAccount(GoogleSignInAccount account, int generation) async {
     final idToken = account.authentication.idToken;
     if (idToken == null) {
       throw const ApiException(
@@ -214,22 +220,23 @@ class DioAuthRepository implements AuthRepository {
       final tokenResponse = TokenResponse.fromJson(
         data['result'] as Map<String, dynamic>,
       );
-      await _tokenStorage.saveTokens(
+      final saved = await _tokenStorage.saveTokensForSession(
+        expectedGeneration: generation,
         accessToken: tokenResponse.accessToken,
-        refreshToken: tokenResponse.refreshToken,
-      );
-      await _tokenStorage.saveEmail(account.email);
+        refreshToken: tokenResponse.refreshToken, email: account.email);
+      if (!saved) throw const ApiException(code: 'session_changed', message: 'Session changed.');
     } on DioException catch (e) {
       // Backend từ chối → sign out Google để lần sau account chooser hiện lại.
-      await _signOutGoogle();
+      await _signOutGoogle(generation);
       throw ApiException.fromDioException(e);
     }
   }
 
   /// Best-effort: không bao giờ ném lỗi.
-  Future<void> _signOutGoogle() async {
+  Future<void> _signOutGoogle([int? generation]) async {
     try {
       await _ensureGoogleInitialized();
+      if (generation != null && !_tokenStorage.isCurrentSession(generation)) return;
       await GoogleSignIn.instance.signOut();
     } catch (_) {
       // Ignore — sign out Google không được chặn luồng chính.
@@ -286,8 +293,11 @@ class DioAuthRepository implements AuthRepository {
 
   @override
   Future<void> logout() async {
-    final accessToken = await _tokenStorage.readAccessToken();
-    final refreshToken = await _tokenStorage.readRefreshToken();
+    final clearing = _tokenStorage.snapshotAndClear();
+    final generation = _tokenStorage.sessionGeneration;
+    final snapshot = await clearing;
+    final accessToken = snapshot.accessToken;
+    final refreshToken = snapshot.refreshToken;
 
     // Best-effort: don't fail logout if the network call fails.
     if (refreshToken != null) {
@@ -307,8 +317,6 @@ class DioAuthRepository implements AuthRepository {
     }
 
     // Sign out Google (nếu có) để lần đăng nhập sau hiện account chooser.
-    await _signOutGoogle();
-
-    await _tokenStorage.clear();
+    if (_tokenStorage.isCurrentSession(generation)) await _signOutGoogle(generation);
   }
 }

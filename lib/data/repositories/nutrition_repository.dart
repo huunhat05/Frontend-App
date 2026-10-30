@@ -61,6 +61,7 @@ abstract interface class NutritionRepository {
     required MealItemInput item,
     String? source,
     String? imageKey,
+    String? idempotencyKey,
   });
 
   /// POST /meals — thêm nhiều món cùng lúc vào bữa [mealType] của ngày [date]
@@ -79,6 +80,7 @@ abstract interface class NutritionRepository {
     String? imageKey,
     List<MealFlag> flags = const [],
     int? aiQuality,
+    String? idempotencyKey,
   });
 
   /// PATCH /meals/{mealId} — cập nhật giờ ăn/ghi chú của một bữa đã tồn tại.
@@ -259,6 +261,7 @@ class DioNutritionRepository implements NutritionRepository {
     required MealItemInput item,
     String? source,
     String? imageKey,
+    String? idempotencyKey,
   }) {
     return addMealItems(
       date: date,
@@ -268,6 +271,7 @@ class DioNutritionRepository implements NutritionRepository {
       items: [item],
       source: source,
       imageKey: imageKey,
+      idempotencyKey: idempotencyKey,
     );
   }
 
@@ -282,10 +286,14 @@ class DioNutritionRepository implements NutritionRepository {
     String? imageKey,
     List<MealFlag> flags = const [],
     int? aiQuality,
+    String? idempotencyKey,
   }) async {
     try {
       final resp = await _dio.post(
         '/meals',
+        options: Options(headers: {
+          if (idempotencyKey != null) 'Idempotency-Key': idempotencyKey,
+        }),
         data: {
           'date': formatApiDate(date),
           'mealType': mealType.apiValue,
