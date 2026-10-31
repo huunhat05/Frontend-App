@@ -69,5 +69,4 @@ flutter test           # test pass
 - Dùng bộ widget trong `lib/widgets/neu/` (`NeuButton`, `NeuCard`, `NeuTextField`...).
   Thẻ mặc định phẳng; chỉ đặt `raised: true` cho thẻ quan trọng nhất của trang.
 - Logic trạng thái đặt trong `lib/providers/`, không nhét vào widget.
-- Gọi API qua repository trong `lib/data/repositories/`; thêm API mới thì thêm cả bản
-  `Demo*` trong `lib/data/demo/` để chế độ demo không vỡ.
+- Gọi API qua repository trong `lib/data/repositories/`.

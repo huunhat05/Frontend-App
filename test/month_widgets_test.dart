@@ -3,16 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:snaf/providers/auth_provider.dart';
-import 'package:snaf/providers/demo_provider.dart';
+import 'package:snaf/providers/nutrition_provider.dart';
+import 'helpers/fake_repositories.dart';
 import 'package:snaf/widgets/stats/month_calendar.dart';
 import 'package:snaf/widgets/stats/month_overview.dart';
 import 'package:snaf/widgets/stats/month_summary.dart';
-
-// Dùng dữ liệu demo (DemoNutritionRepository) thay cho backend thật.
-class _DemoSession extends DemoSessionNotifier {
-  @override
-  bool build() => true;
-}
 
 class _FakeAuth extends AuthNotifier {
   @override
@@ -30,7 +25,7 @@ void main() {
     DateTime? picked;
     await tester.pumpWidget(ProviderScope(
       overrides: [
-        demoSessionProvider.overrideWith(_DemoSession.new),
+        nutritionRepositoryProvider.overrideWithValue(FakeNutritionRepository()),
         authNotifierProvider.overrideWith(_FakeAuth.new),
       ],
       child: MaterialApp(

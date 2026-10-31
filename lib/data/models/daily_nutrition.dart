@@ -146,7 +146,7 @@ class NutritionMonthData {
     required this.days,
   });
 
-  /// Dựng từ danh sách ngày (dùng cho dữ liệu demo) — tự tính tổng/trung bình.
+  /// Dựng từ danh sách ngày — tự tính tổng/trung bình.
   factory NutritionMonthData.fromDays({
     required DateTime month,
     required NutritionTargets? targets,

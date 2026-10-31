@@ -3,15 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:snaf/providers/auth_provider.dart';
-import 'package:snaf/providers/demo_provider.dart';
+import 'package:snaf/providers/profile_provider.dart';
+import 'package:snaf/providers/home_provider.dart';
+import 'package:snaf/providers/nutrition_provider.dart';
+import 'helpers/fake_repositories.dart';
 import 'package:snaf/screens/main/profile_screen.dart';
 import 'package:snaf/widgets/profile/profile_settings.dart';
-
-// Dùng dữ liệu demo thay cho backend thật.
-class _DemoSession extends DemoSessionNotifier {
-  @override
-  bool build() => true;
-}
 
 class _FakeAuth extends AuthNotifier {
   @override
@@ -27,7 +24,9 @@ void main() {
 
     await tester.pumpWidget(ProviderScope(
       overrides: [
-        demoSessionProvider.overrideWith(_DemoSession.new),
+        profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),
+        homeRepositoryProvider.overrideWithValue(FakeHomeRepository()),
+        nutritionRepositoryProvider.overrideWithValue(FakeNutritionRepository()),
         authNotifierProvider.overrideWith(_FakeAuth.new),
         currentUserEmailProvider.overrideWith((_) async => 'an@snaf.vn'),
       ],

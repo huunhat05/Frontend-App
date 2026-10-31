@@ -7,42 +7,6 @@ import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import '../pro/pro_badge.dart' show ProColors;
 
-/// Chế độ demo: tài khoản/QR là giả, không được chuyển tiền thật.
-class DemoBanner extends StatelessWidget {
-  const DemoBanner({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(
-          color: AppColors.paymentErrorBg,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.paymentErrorBorder),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(color: AppColors.paymentErrorBorder, borderRadius: BorderRadius.circular(8)),
-              child: Text('DEMO',
-                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text('Mã giả lập — KHÔNG chuyển tiền thật. Đơn sẽ tự xác nhận sau vài giây.',
-                  style: GoogleFonts.inter(fontSize: 12, height: 1.35, fontWeight: FontWeight.w600, color: AppColors.paymentErrorText)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Mã QR thật: ưu tiên chuỗi VietQR [CheckoutSession.qrPayload]; không có thì
 /// ảnh [CheckoutSession.qrImageUrl]; không có cả hai thì báo lỗi (không bao giờ
 /// vẽ QR giả từ id đơn).

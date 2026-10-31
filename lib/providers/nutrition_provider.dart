@@ -1,11 +1,9 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../data/demo/demo_repositories.dart';
 import '../data/models/daily_nutrition.dart';
 import '../data/models/meal_entry.dart';
 import '../data/repositories/nutrition_repository.dart';
 import 'auth_provider.dart';
-import 'demo_provider.dart';
 import 'home_provider.dart';
 import '../utils/meal_save_operation.dart';
 
@@ -14,9 +12,6 @@ part 'nutrition_provider.g.dart';
 // ── Repository provider ────────────────────────────────────────────────────────
 
 final nutritionRepositoryProvider = Provider<NutritionRepository>((ref) {
-  if (ref.watch(demoSessionProvider)) {
-    return DemoNutritionRepository(ref.watch(demoStoreProvider));
-  }
   final apiClient = ref.read(apiClientProvider);
   return DioNutritionRepository(apiClient);
 });

@@ -14,7 +14,6 @@ import '../../data/models/api_response.dart';
 import '../../data/pending_checkout_store.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/demo_provider.dart';
 import '../../providers/payment_flow_provider.dart';
 import '../../providers/subscription_provider.dart';
 import '../../theme/app_colors.dart';
@@ -367,10 +366,6 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
       child: Column(
         children: [
-          if (ref.watch(demoSessionProvider)) ...[
-            const DemoBanner(),
-            const SizedBox(height: 14),
-          ],
           Row(
             children: [
               Text('Quét mã để thanh toán',

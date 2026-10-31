@@ -2,14 +2,11 @@ import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../data/api_client.dart';
 import '../data/pending_checkout_store.dart';
-import '../data/demo/demo_store.dart';
-import '../data/models/api_response.dart';
 import '../data/token_storage.dart';
 import '../data/repositories/auth_repository.dart';
 import '../utils/review_prompt.dart';
 import 'analysis_job_provider.dart';
 import 'coach_provider.dart';
-import 'demo_provider.dart';
 
 part 'auth_provider.g.dart';
 
@@ -28,7 +25,6 @@ final apiClientProvider = Provider<ApiClient>((ref) {
 
 // ── Repository provider ───────────────────────────────────────────────────────
 // Trỏ sang DioAuthRepository (real backend).  Thay giá trị này để mock khi test.
-// Tài khoản demo không đi qua repository này — AuthNotifier tự xử lý.
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final apiClient = ref.read(apiClientProvider);
@@ -74,14 +70,6 @@ class AuthNotifier extends _$AuthNotifier {
     });
     ref.onDispose(subscription.cancel);
 
-    // Khôi phục phiên demo (nếu token đang lưu là token demo) trước khi báo
-    // đã đăng nhập, để các repository provider chọn đúng Demo* ngay từ đầu.
-    final isDemo = await storage.isDemoSession();
-    if (disposed) return false;
-    if (operation != _authOperation || !storage.isCurrentSession(generation)) {
-      return state.valueOrNull ?? false;
-    }
-    ref.read(demoSessionProvider.notifier).set(isDemo);
     final authenticated = await repo.isAuthenticated();
     if (disposed) return false;
     if (operation != _authOperation || !storage.isCurrentSession(generation)) {
@@ -155,12 +143,6 @@ class AuthNotifier extends _$AuthNotifier {
 
   Future<void> changePassword(
       String currentPassword, String newPassword) async {
-    if (ref.read(demoSessionProvider)) {
-      throw const ApiException(
-        code: 'demo_mode',
-        message: 'Tài khoản demo không đổi được mật khẩu.',
-      );
-    }
     final repo = ref.read(authRepositoryProvider);
     final storage = ref.read(tokenStorageProvider);
     final generation = storage.sessionGeneration;
@@ -176,20 +158,9 @@ class AuthNotifier extends _$AuthNotifier {
     final operation = ++_authOperation;
     await PendingCheckoutStore.clear();
     if (operation != _authOperation) return;
-    if (isDemoCredentials(email, password)) {
-      final storage = ref.read(tokenStorageProvider);
-      final saving = storage.saveDemoSession(kDemoEmail);
-      final generation = storage.sessionGeneration;
-      await saving;
-      if (operation != _authOperation || !storage.isCurrentSession(generation)) return;
-      ref.read(demoSessionProvider.notifier).set(true);
-      state = const AsyncData(true);
-      return;
-    }
     final repo = ref.read(authRepositoryProvider);
     await repo.login(email, password);
     if (operation != _authOperation) return;
-    ref.read(demoSessionProvider.notifier).set(false);
     state = const AsyncData(true);
   }
 
@@ -204,7 +175,6 @@ class AuthNotifier extends _$AuthNotifier {
     final repo = ref.read(authRepositoryProvider);
     await repo.loginWithGoogle();
     if (operation != _authOperation) return;
-    ref.read(demoSessionProvider.notifier).set(false);
     state = const AsyncData(true);
   }
 
@@ -223,17 +193,9 @@ class AuthNotifier extends _$AuthNotifier {
     final operation = ++_authOperation;
     unawaited(PendingCheckoutStore.clear().catchError((Object _) {}));
     try {
-      if (ref.read(demoSessionProvider)) {
-        await ref.read(tokenStorageProvider).clear();
-        if (operation != _authOperation) return;
-        ref.read(demoSessionProvider.notifier).set(false);
-        ref.invalidate(demoStoreProvider);
-      } else {
-        await ref.read(authRepositoryProvider).logout();
-      }
+      await ref.read(authRepositoryProvider).logout();
     } catch (_) {
       if (operation != _authOperation) return;
-      ref.read(demoSessionProvider.notifier).set(false);
       try { await ref.read(tokenStorageProvider).clear(); } catch (_) {}
     } finally {
       if (operation == _authOperation) {
