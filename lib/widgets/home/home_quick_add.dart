@@ -27,7 +27,7 @@ String _portionText(FrequentFood f) {
   return '$q${fmtInt(f.calories)} kcal';
 }
 
-String _mealName(MealType t) => kMealLabel[t]!.toLowerCase();
+String _mealName(MealType t) => t.label.toLowerCase();
 
 class HomeQuickAddCard extends ConsumerStatefulWidget {
   final HomeToday today;

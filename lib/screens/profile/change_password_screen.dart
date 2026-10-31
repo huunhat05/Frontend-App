@@ -3,15 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../constants/app_messages.dart';
+import '../../utils/validators.dart';
 import '../../data/models/api_response.dart';
 import '../../providers/auth_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
-
-// Regex kiểm tra mật khẩu: ít nhất 1 chữ thường, 1 chữ hoa, 1 chữ số.
-// (giống hệt reset_password_screen.dart)
-final _passwordRegex = RegExp(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$');
 
 class ChangePasswordScreen extends ConsumerStatefulWidget {
   const ChangePasswordScreen({super.key});
@@ -146,10 +143,10 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                     if (v == null || v.isEmpty) {
                       return 'Vui lòng nhập mật khẩu mới';
                     }
-                    if (v.length < 8 || v.length > 64) {
+                    if (!isPasswordLengthValid(v)) {
                       return 'Mật khẩu phải từ 8 đến 64 ký tự';
                     }
-                    if (!_passwordRegex.hasMatch(v)) {
+                    if (!hasPasswordMix(v)) {
                       return 'Mật khẩu cần có chữ hoa, chữ thường và chữ số';
                     }
                     if (v == _currentPasswordCtrl.text) {

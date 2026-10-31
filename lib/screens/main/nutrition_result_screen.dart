@@ -25,13 +25,6 @@ import '../../widgets/nutrition_result/outcome_card.dart';
 import '../../widgets/nutrition_result/photo_review.dart';
 import '../../widgets/nutrition_result/result_style.dart';
 
-const _kMealTypeName = {
-  MealType.breakfast: 'Bữa sáng',
-  MealType.lunch: 'Bữa trưa',
-  MealType.dinner: 'Bữa tối',
-  MealType.snack: 'Bữa phụ',
-};
-
 // ─── Màn hình kết quả phân tích dinh dưỡng ────────────────────────────────────
 
 class NutritionResultScreen extends ConsumerStatefulWidget {
@@ -507,7 +500,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
               _flow.setMealType(type);
             },
             child: Text(
-              _kMealTypeName[type]!,
+              type.label,
               style: selected ? NeuText.chip12Ink : NeuText.chip12Ink,
             ),
           ),
@@ -523,7 +516,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
   Widget _buildScoringHint(NutritionResultState s) {
     final budget = s.score?.mealBudgetCalories;
     if (budget == null) return const SizedBox.shrink();
-    final mealName = _kMealTypeName[s.mealType]!;
+    final mealName = s.mealType.label;
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Text(

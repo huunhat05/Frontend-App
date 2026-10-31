@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../constants/app_messages.dart';
+import '../../utils/validators.dart';
 import '../../data/models/api_response.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
@@ -40,10 +41,6 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
   ConsumerState<ForgotPasswordScreen> createState() =>
       _ForgotPasswordScreenState();
 }
-
-// Regex kiểm tra định dạng email cơ bản.
-final _emailRegex =
-    RegExp(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$');
 
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
@@ -127,7 +124,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   if (v == null || v.trim().isEmpty) {
                     return 'Vui lòng nhập email';
                   }
-                  if (!_emailRegex.hasMatch(v.trim())) {
+                  if (!isValidEmail(v.trim())) {
                     return 'Email không hợp lệ';
                   }
                   return null;

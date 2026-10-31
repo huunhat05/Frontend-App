@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants/app_messages.dart';
+import '../../utils/validators.dart';
 import '../../data/models/api_response.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../navigation/navigation_types.dart';
@@ -48,9 +49,6 @@ class LoginScreen extends ConsumerStatefulWidget {
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
-
-// Simple email format regex (allows common addresses; intentionally not RFC 5321 exhaustive).
-final _emailRegex = RegExp(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$');
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
@@ -158,7 +156,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 if (v == null || v.trim().isEmpty) {
                   return 'Vui lòng nhập email';
                 }
-                if (!_emailRegex.hasMatch(v.trim())) {
+                if (!isValidEmail(v.trim())) {
                   return 'Email không hợp lệ';
                 }
                 return null;

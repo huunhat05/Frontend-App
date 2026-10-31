@@ -68,7 +68,7 @@ class HomeActionsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final meal = nextMeal(today.loggedMealTypes, DateTime.now().hour);
     final color = meal == null ? AppColors.emerald600 : kMealColor[meal]!;
-    final title = meal == null ? 'Đã ghi đủ 3 bữa chính' : kMealLabel[meal]!;
+    final title = meal == null ? 'Đã ghi đủ 3 bữa chính' : meal.label;
     final slots = _buildSlots(today, meals);
 
     return NeuCard(
@@ -178,7 +178,7 @@ class _MealSlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = kMealColor[slot.type]!;
-    final name = kMealLabel[slot.type]!;
+    final name = slot.type.label;
     final kcal = slot.kcal;
     final caption = slot.logged
         ? (kcal != null ? '${fmtInt(kcal)} kcal' : 'Đã ghi')
