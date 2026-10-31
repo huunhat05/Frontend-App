@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import 'providers/auth_provider.dart';
 import 'providers/home_provider.dart';
 import 'providers/nutrition_provider.dart';
 import 'theme/app_theme.dart';
+import 'utils/app_logger.dart';
 import 'widgets/app_status/announcement_dialog.dart';
 import 'widgets/app_status/update_dialog.dart';
 
@@ -53,6 +55,16 @@ import 'widgets/app_status/update_dialog.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Bắt lỗi toàn cục: lỗi framework và lỗi async không được bắt ở nơi khác.
+  FlutterError.onError = (details) {
+    if (kDebugMode) FlutterError.presentError(details);
+    AppLogger.error(details.exception, details.stack,
+        context: details.library ?? 'flutter');
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    AppLogger.error(error, stack, context: 'platform');
+    return true;
+  };
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     systemNavigationBarColor: Colors.white,

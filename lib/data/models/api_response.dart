@@ -71,10 +71,18 @@ class ApiException implements Exception {
             code: 'network_error',
             message: 'Không thể kết nối máy chủ, kiểm tra mạng và thử lại.',
           );
+        case DioExceptionType.cancel:
+          // Request bị huỷ chủ động (vd phiên đổi giữa chừng) — không phải lỗi
+          // người dùng cần quan tâm.
+          return const ApiException(
+            code: 'request_cancelled',
+            message: 'Yêu cầu đã bị huỷ.',
+          );
         default:
-          return ApiException(
+          // Không truyền e.message thô (thường là tiếng Anh) ra UI.
+          return const ApiException(
             code: 'unknown_error',
-            message: e.message ?? 'Có lỗi xảy ra, vui lòng thử lại.',
+            message: 'Có lỗi xảy ra, vui lòng thử lại.',
           );
       }
     }
@@ -120,6 +128,9 @@ class ApiException implements Exception {
     }
     return message;
   }
+
+  /// True khi request bị huỷ chủ động (UI có thể bỏ qua, không cần toast).
+  bool get isCancelled => code == 'request_cancelled';
 
   @override
   String toString() => 'ApiException(code: $code, message: $message)';

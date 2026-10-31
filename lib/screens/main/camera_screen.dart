@@ -10,6 +10,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/subscription_provider.dart';
 import '../../widgets/pro/paywall_sheet.dart';
+import '../../utils/app_logger.dart';
 import '../../utils/picked_image.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
@@ -220,8 +221,8 @@ class _CameraScreenState extends State<CameraScreen>
       controller = newController();
       try {
         await controller.initialize();
-      } catch (e) {
-        debugPrint('Camera init failed: $e');
+      } catch (e, st) {
+        AppLogger.error(e, st, context: 'camera.init');
         await controller.dispose().catchError((_) {});
         if (!mounted) return;
         setState(() => _errorMessage =
@@ -277,8 +278,8 @@ class _CameraScreenState extends State<CameraScreen>
 
       // Chuyển sang chế độ xem lại ảnh vừa chụp.
       setState(() => _reviewImage = file);
-    } catch (e) {
-      debugPrint('takePicture failed: $e');
+    } catch (e, st) {
+      AppLogger.error(e, st, context: 'camera.takePicture');
       if (!mounted) return;
       AppToast.error(context, 'Không chụp được ảnh, vui lòng thử lại.');
     } finally {
@@ -317,8 +318,8 @@ class _CameraScreenState extends State<CameraScreen>
         // Chuyển sang chế độ xem lại ảnh đã chọn từ thư viện.
         setState(() => _reviewImage = file);
       }
-    } catch (e) {
-      debugPrint('pickImage failed: $e');
+    } catch (e, st) {
+      AppLogger.error(e, st, context: 'camera.pickImage');
       if (!mounted) return;
       AppToast.error(context, 'Không mở được thư viện ảnh, vui lòng thử lại.');
     } finally {
