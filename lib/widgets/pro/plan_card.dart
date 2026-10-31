@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../data/models/entitlements.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/subscription_provider.dart';
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'pro_badge.dart';
 import 'quota_meter.dart';
@@ -86,7 +87,7 @@ class _UpgradeButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(26),
           boxShadow: const [
             BoxShadow(
-                color: Color(0x33A855F7), blurRadius: 14, offset: Offset(0, 6))
+                color: AppColors.purple500A20, blurRadius: 14, offset: Offset(0, 6))
           ],
         ),
         child: Material(
@@ -138,9 +139,9 @@ class _ProPlan extends StatelessWidget {
       child: Ink(
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-              colors: [Color(0xFFF3ECFF), Color(0xFFFFF4E6)]),
+              colors: [AppColors.proTintViolet, AppColors.proTintAmber]),
           borderRadius: BorderRadius.circular(NeuRadius.listItem),
-          border: Border.all(color: const Color(0xFFE4D6FA)),
+          border: Border.all(color: AppColors.proBorder),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(NeuRadius.listItem),
@@ -172,7 +173,7 @@ class _ProPlan extends StatelessWidget {
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
                           color: expiringSoon
-                              ? const Color(0xFFB45309)
+                              ? AppColors.amber700
                               : ProColors.muted,
                           fontWeight:
                               expiringSoon ? FontWeight.w600 : FontWeight.w400,

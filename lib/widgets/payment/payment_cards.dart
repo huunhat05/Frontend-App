@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../data/models/billing.dart';
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import '../pro/pro_badge.dart' show ProColors;
 
@@ -18,22 +19,22 @@ class DemoBanner extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFE9E9),
+          color: AppColors.paymentErrorBg,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE5484D)),
+          border: Border.all(color: AppColors.paymentErrorBorder),
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(color: const Color(0xFFE5484D), borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(color: AppColors.paymentErrorBorder, borderRadius: BorderRadius.circular(8)),
               child: Text('DEMO',
                   style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Text('Mã giả lập — KHÔNG chuyển tiền thật. Đơn sẽ tự xác nhận sau vài giây.',
-                  style: GoogleFonts.inter(fontSize: 12, height: 1.35, fontWeight: FontWeight.w600, color: const Color(0xFF9B1C1F))),
+                  style: GoogleFonts.inter(fontSize: 12, height: 1.35, fontWeight: FontWeight.w600, color: AppColors.paymentErrorText)),
             ),
           ],
         ),
@@ -111,14 +112,14 @@ class DiscountPill extends StatelessWidget {
   final CheckoutSession session;
   const DiscountPill({super.key, required this.session});
 
-  static const _fg = Color(0xFF0A6B4B);
+  static const _fg = AppColors.paymentSuccessText;
 
   @override
   Widget build(BuildContext context) {
     final s = session;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(color: const Color(0xFFDCF0E7), borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: AppColors.mintBg, borderRadius: BorderRadius.circular(12)),
       child: Text.rich(
         TextSpan(children: [
           const WidgetSpan(
@@ -170,7 +171,7 @@ class _WaitingPillState extends State<WaitingPill> with SingleTickerProviderStat
       liveRegion: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(color: const Color(0xFFFFF6E5), borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: AppColors.paymentWarningBg, borderRadius: BorderRadius.circular(20)),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -187,7 +188,7 @@ class _WaitingPillState extends State<WaitingPill> with SingleTickerProviderStat
                 style: GoogleFonts.inter(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF92650A),
+                    color: AppColors.warningInk,
                     fontFeatures: const [FontFeature.tabularFigures()])),
           ],
         ),
@@ -217,7 +218,7 @@ class EndedCard extends StatelessWidget {
             width: 64,
             height: 64,
             child: Icon(expired ? Icons.timer_off_rounded : Icons.cancel_outlined,
-                size: 30, color: const Color(0xFF92650A)),
+                size: 30, color: AppColors.warningInk),
           ),
           const SizedBox(height: 16),
           Text(expired ? 'Mã thanh toán đã hết hạn' : 'Giao dịch đã bị huỷ',

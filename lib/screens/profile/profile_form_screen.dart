@@ -9,6 +9,7 @@ import '../../data/models/api_response.dart';
 import '../../data/models/health_profile.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/profile_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
 
@@ -174,7 +175,7 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
           style: GoogleFonts.baloo2(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF1F2937),
+            color: AppColors.ink,
           ),
         ),
       ),
@@ -197,9 +198,9 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
   }
 
   static final _inputStyle =
-      GoogleFonts.inter(fontSize: 14, color: const Color(0xFF1F2937));
+      GoogleFonts.inter(fontSize: 14, color: AppColors.ink);
   static final _inputHint =
-      GoogleFonts.inter(fontSize: 14, color: const Color(0xFFB8BEC8));
+      GoogleFonts.inter(fontSize: 14, color: AppColors.inputHint);
 
   Widget _field(String label, Widget child) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,7 +213,7 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
       'Nhập thông tin sức khỏe để Snaf tính mục tiêu dinh dưỡng phù hợp cho bạn.',
       style: GoogleFonts.inter(
         fontSize: 13,
-        color: const Color(0xFF6B7280),
+        color: AppColors.textSecondary,
         height: 1.5,
       ),
     );
@@ -423,7 +424,7 @@ class _FieldLabel extends StatelessWidget {
       style: GoogleFonts.inter(
         fontSize: 13,
         fontWeight: FontWeight.w600,
-        color: const Color(0xFF4B5563),
+        color: AppColors.textSubtle,
       ),
     );
   }
@@ -457,7 +458,7 @@ class _ChoiceChips<T> extends StatelessWidget {
         style: GoogleFonts.inter(
           fontSize: 13,
           fontWeight: FontWeight.w600,
-          color: isSel ? NeuTones.violet.onColor : const Color(0xFF374151),
+          color: isSel ? NeuTones.violet.onColor : AppColors.inkSoft,
         ),
       ),
     );
@@ -502,13 +503,13 @@ class _ResultView extends StatelessWidget {
             style: GoogleFonts.baloo2(
               fontSize: 22,
               fontWeight: FontWeight.w700,
-              color: const Color(0xFF1F2937),
+              color: AppColors.ink,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             'Đây là mục tiêu dinh dưỡng hàng ngày dành cho bạn.',
-            style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF6B7280)),
+            style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 20),
           NeuCard(
@@ -521,12 +522,12 @@ class _ResultView extends StatelessWidget {
                   style: GoogleFonts.baloo2(
                     fontSize: 36,
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF5826A8),
+                    color: AppColors.violetInk,
                   ),
                 ),
                 Text(
                   'kcal / ngày',
-                  style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF6B7280)),
+                  style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 18),
                 Row(
@@ -571,11 +572,11 @@ class _MacroStat extends StatelessWidget {
           style: GoogleFonts.inter(
             fontSize: 16,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF1F2937),
+            color: AppColors.ink,
           ),
         ),
         const SizedBox(height: 2),
-        Text(label, style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF6B7280))),
+        Text(label, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary)),
       ],
     );
   }

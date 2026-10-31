@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/models/daily_nutrition.dart';
 import '../../data/models/health_profile.dart';
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'stats_common.dart';
 
@@ -35,21 +36,21 @@ class StatsDailySummaryCard extends StatelessWidget {
           label: 'Đạm',
           value: summary.proteinG,
           target: targets?.proteinG,
-          color: const Color(0xFF8B5CF6),
+          color: AppColors.violet500,
         ),
         const SizedBox(height: 12),
         _MacroBar(
           label: 'Tinh bột',
           value: summary.carbsG,
           target: targets?.carbsG,
-          color: const Color(0xFF22C55E),
+          color: AppColors.green500,
         ),
         const SizedBox(height: 12),
         _MacroBar(
           label: 'Chất béo',
           value: summary.fatG,
           target: targets?.fatG,
-          color: const Color(0xFFF59E0B),
+          color: AppColors.warning,
         ),
       ],
     );
@@ -71,7 +72,7 @@ class StatsDailySummaryCard extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF4B5563),
+                  color: AppColors.textSubtle,
                 ),
               ),
               if (target != null)
@@ -80,7 +81,7 @@ class StatsDailySummaryCard extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: const Color(0xFF6B7280),
+                    color: AppColors.textSecondary,
                   ),
                 ),
             ],
@@ -112,7 +113,7 @@ class StatsDailySummaryCard extends StatelessWidget {
             },
           ),
           const SizedBox(height: 16),
-          const Divider(height: 1, color: Color(0xFFE2D9F0)),
+          const Divider(height: 1, color: AppColors.summaryDivider),
           const SizedBox(height: 12),
           _WeightRow(
             controller: weightController,
@@ -145,10 +146,10 @@ class _CalorieRing extends StatelessWidget {
     final onTarget = ratio >= 0.85 && !over;
 
     final List<Color> colors = over
-        ? const [Color(0xFFFB7185), Color(0xFFE11D48)]
+        ? const [AppColors.rose400, AppColors.rose600]
         : onTarget
-            ? const [Color(0xFF34D399), Color(0xFF16A34A)]
-            : const [Color(0xFFA78BFA), Color(0xFF7C3AED)];
+            ? const [AppColors.emerald400, AppColors.green600]
+            : const [AppColors.violet400, AppColors.gradientEnd];
 
     final String caption;
     final double number;
@@ -193,7 +194,7 @@ class _CalorieRing extends StatelessWidget {
                     style: GoogleFonts.inter(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF6B7280),
+                      color: AppColors.textSecondary,
                     ),
                   ),
                   Text(
@@ -203,15 +204,15 @@ class _CalorieRing extends StatelessWidget {
                       height: 1.15,
                       fontWeight: FontWeight.w800,
                       color: over
-                          ? const Color(0xFFBE123C)
-                          : const Color(0xFF1F2937),
+                          ? AppColors.rose700
+                          : AppColors.ink,
                     ),
                   ),
                   Text(
                     'kcal',
                     style: GoogleFonts.inter(
                       fontSize: 11,
-                      color: const Color(0xFF6B7280),
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
@@ -245,7 +246,7 @@ class _RingPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = _stroke
-        ..color = const Color(0xFFE2D9F0),
+        ..color = AppColors.summaryDivider,
     );
     if (progress <= 0) return;
     canvas.drawArc(
@@ -303,7 +304,7 @@ class _MacroBar extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
-                  color: const Color(0xFF4B5563),
+                  color: AppColors.textSubtle,
                 ),
               ),
             ),
@@ -315,7 +316,7 @@ class _MacroBar extends StatelessWidget {
               style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: const Color(0xFF1F2937),
+                color: AppColors.ink,
               ),
             ),
           ],
@@ -326,7 +327,7 @@ class _MacroBar extends StatelessWidget {
           child: LinearProgressIndicator(
             value: hasTarget ? (value / t).clamp(0.0, 1.0) : 0,
             minHeight: 7,
-            backgroundColor: const Color(0xFFE2D9F0),
+            backgroundColor: AppColors.summaryDivider,
             valueColor: AlwaysStoppedAnimation(color),
           ),
         ),
@@ -353,7 +354,7 @@ class _WeightRow extends StatelessWidget {
     return Row(
       children: [
         const Icon(Icons.monitor_weight_outlined,
-            size: 18, color: Color(0xFF6B7280)),
+            size: 18, color: AppColors.textSecondary),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -361,7 +362,7 @@ class _WeightRow extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 13,
               fontWeight: FontWeight.w500,
-              color: const Color(0xFF4B5563),
+              color: AppColors.textSubtle,
             ),
           ),
         ),
@@ -380,11 +381,11 @@ class _WeightRow extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: const Color(0xFF1F2937),
+              color: AppColors.ink,
             ),
             hintStyle: GoogleFonts.inter(
               fontSize: 12,
-              color: const Color(0xFFB8BEC8),
+              color: AppColors.inputHint,
             ),
             suffixIcon: saving
                 ? const SizedBox(
@@ -392,7 +393,7 @@ class _WeightRow extends StatelessWidget {
                     height: 12,
                     child: CircularProgressIndicator(
                       strokeWidth: 1.6,
-                      color: Color(0xFFA78BFA),
+                      color: AppColors.violet400,
                     ),
                   )
                 : null,
@@ -401,7 +402,7 @@ class _WeightRow extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           'kg',
-          style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF6B7280)),
+          style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary),
         ),
       ],
     );

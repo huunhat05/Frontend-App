@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'result_style.dart';
 
@@ -108,7 +109,7 @@ class _AnalyzingCardState extends State<AnalyzingCard> {
                 const Padding(
                   padding: EdgeInsets.only(top: 1),
                   child: Icon(Icons.info_outline_rounded,
-                      size: 17, color: Color(0xFF7C3AED)),
+                      size: 17, color: AppColors.gradientEnd),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -117,7 +118,7 @@ class _AnalyzingCardState extends State<AnalyzingCard> {
                     style: GoogleFonts.inter(
                       fontSize: 12.5,
                       height: 1.45,
-                      color: const Color(0xFF4B4560),
+                      color: AppColors.plumText,
                     ),
                   ),
                 ),
@@ -156,7 +157,7 @@ class _AnalyzingCardState extends State<AnalyzingCard> {
                     : active
                         ? ResultStyle.purpleGradient
                         : null,
-                color: done || active ? null : const Color(0xFFE4DDF0),
+                color: done || active ? null : AppColors.stepTrack,
               ),
               alignment: Alignment.center,
               child: done
@@ -179,7 +180,7 @@ class _AnalyzingCardState extends State<AnalyzingCard> {
                           style: GoogleFonts.inter(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF8B7FA8),
+                            color: AppColors.lavenderMuted,
                           ),
                         ),
             ),

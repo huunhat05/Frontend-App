@@ -8,6 +8,7 @@ import '../../data/models/meal_entry.dart';
 import '../../providers/home_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/nutrition_actions.dart';
+import '../../theme/app_colors.dart';
 import '../../utils/meal_save_operation.dart';
 import '../app_toast.dart';
 import '../neu/neu.dart';
@@ -181,7 +182,7 @@ class _MealPicker extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                     border: t == value
                         ? null
-                        : Border.all(color: const Color(0xFFE5E1EE), width: 1.5),
+                        : Border.all(color: AppColors.quickAddBorder, width: 1.5),
                     boxShadow: t == value
                         ? [
                             BoxShadow(
@@ -229,7 +230,7 @@ class _FoodTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(18),
-      side: const BorderSide(color: Color(0xFFEEEAF5)),
+      side: const BorderSide(color: AppColors.trackLavender),
     );
     return Semantics(
       button: true,

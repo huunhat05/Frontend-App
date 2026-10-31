@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/models/meal_entry.dart';
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'result_style.dart';
 
@@ -114,7 +115,7 @@ class _LocalMealItemSheetState extends State<LocalMealItemSheet> {
                       height: 4,
                       margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE5E7EB),
+                        color: AppColors.border,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -143,7 +144,7 @@ class _LocalMealItemSheetState extends State<LocalMealItemSheet> {
                     },
                     style: GoogleFonts.inter(fontSize: 14, color: ResultStyle.ink),
                     hintStyle: GoogleFonts.inter(
-                        fontSize: 14, color: const Color(0xFFB8BEC8)),
+                        fontSize: 14, color: AppColors.inputHint),
                   ),
                   const SizedBox(height: 14),
                   Row(
@@ -174,7 +175,7 @@ class _LocalMealItemSheetState extends State<LocalMealItemSheet> {
                               style:
                                   GoogleFonts.inter(fontSize: 14, color: ResultStyle.ink),
                               hintStyle: GoogleFonts.inter(
-                                  fontSize: 14, color: const Color(0xFFB8BEC8)),
+                                  fontSize: 14, color: AppColors.inputHint),
                             ),
                           ],
                         ),
@@ -199,7 +200,7 @@ class _LocalMealItemSheetState extends State<LocalMealItemSheet> {
                               style:
                                   GoogleFonts.inter(fontSize: 14, color: ResultStyle.ink),
                               hintStyle: GoogleFonts.inter(
-                                  fontSize: 14, color: const Color(0xFFB8BEC8)),
+                                  fontSize: 14, color: AppColors.inputHint),
                             ),
                           ],
                         ),
@@ -227,7 +228,7 @@ class _LocalMealItemSheetState extends State<LocalMealItemSheet> {
                               style:
                                   GoogleFonts.inter(fontSize: 14, color: ResultStyle.ink),
                               hintStyle: GoogleFonts.inter(
-                                  fontSize: 14, color: const Color(0xFFB8BEC8)),
+                                  fontSize: 14, color: AppColors.inputHint),
                             ),
                           ],
                         ),
@@ -251,7 +252,7 @@ class _LocalMealItemSheetState extends State<LocalMealItemSheet> {
                               style:
                                   GoogleFonts.inter(fontSize: 14, color: ResultStyle.ink),
                               hintStyle: GoogleFonts.inter(
-                                  fontSize: 14, color: const Color(0xFFB8BEC8)),
+                                  fontSize: 14, color: AppColors.inputHint),
                             ),
                           ],
                         ),
@@ -279,7 +280,7 @@ class _LocalMealItemSheetState extends State<LocalMealItemSheet> {
                               style:
                                   GoogleFonts.inter(fontSize: 14, color: ResultStyle.ink),
                               hintStyle: GoogleFonts.inter(
-                                  fontSize: 14, color: const Color(0xFFB8BEC8)),
+                                  fontSize: 14, color: AppColors.inputHint),
                             ),
                           ],
                         ),
@@ -303,7 +304,7 @@ class _LocalMealItemSheetState extends State<LocalMealItemSheet> {
                               style:
                                   GoogleFonts.inter(fontSize: 14, color: ResultStyle.ink),
                               hintStyle: GoogleFonts.inter(
-                                  fontSize: 14, color: const Color(0xFFB8BEC8)),
+                                  fontSize: 14, color: AppColors.inputHint),
                             ),
                           ],
                         ),
@@ -341,7 +342,7 @@ class _Label extends StatelessWidget {
       style: GoogleFonts.inter(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: const Color(0xFF4B5563),
+        color: AppColors.textSubtle,
       ),
     );
   }

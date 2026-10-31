@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../theme/app_colors.dart';
 import '../../utils/picked_image.dart';
 import '../neu/neu.dart';
 import 'result_style.dart';
@@ -97,12 +98,12 @@ class PhotoHero extends StatelessWidget {
           borderRadius: BorderRadius.circular(28),
           boxShadow: const [
             BoxShadow(
-              color: Color(0xE6FFFFFF),
+              color: AppColors.whiteA90,
               offset: Offset(-6, -6),
               blurRadius: 14,
             ),
             BoxShadow(
-              color: Color(0x2E7C3AED),
+              color: AppColors.secondaryA18,
               offset: Offset(8, 10),
               blurRadius: 22,
             ),
@@ -113,7 +114,7 @@ class PhotoHero extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              const ColoredBox(color: Color(0xFFEDE7F6)),
+              const ColoredBox(color: AppColors.lavenderFill),
               Semantics(
                 image: true,
                 label: 'Ảnh món ăn',
@@ -137,7 +138,7 @@ class PhotoHero extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x1F000000),
+            color: AppColors.blackA12,
             offset: Offset(0, 2),
             blurRadius: 8,
           ),
@@ -203,7 +204,7 @@ class _ScanOverlayState extends State<_ScanOverlay>
     return Stack(
       fit: StackFit.expand,
       children: [
-        const ColoredBox(color: Color(0x472B2440)),
+        const ColoredBox(color: AppColors.plumInkA28),
         if (!reduceMotion)
           ExcludeSemantics(
             child: LayoutBuilder(
@@ -228,17 +229,17 @@ class _ScanOverlayState extends State<_ScanOverlay>
                               gradient: LinearGradient(
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
-                                colors: [Color(0x00A78BFA), Color(0x80C4B5FD)],
+                                colors: [AppColors.violet400A00, AppColors.violet300A50],
                               ),
                               border: Border(
                                 bottom: BorderSide(
-                                  color: Color(0xF2FFFFFF),
+                                  color: AppColors.whiteA95,
                                   width: 2,
                                 ),
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Color(0xE6C4B5FD),
+                                  color: AppColors.violet300A90,
                                   offset: Offset(0, 10),
                                   blurRadius: 18,
                                   spreadRadius: -6,
@@ -265,7 +266,7 @@ class _ScanOverlayState extends State<_ScanOverlay>
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                 decoration: BoxDecoration(
-                  color: const Color(0xEBFFFFFF),
+                  color: AppColors.whiteA92,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Row(
@@ -277,7 +278,7 @@ class _ScanOverlayState extends State<_ScanOverlay>
                         height: 14,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Color(0xFF7C3AED),
+                          color: AppColors.gradientEnd,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -315,7 +316,7 @@ class PhotoReviewActionBar extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0x00FFFFFF), Color(0xF0FFFFFF), Colors.white],
+          colors: [AppColors.whiteA0, AppColors.whiteA94, Colors.white],
           stops: [0, 0.3, 1],
         ),
       ),

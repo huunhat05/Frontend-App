@@ -6,11 +6,12 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../constants/app_messages.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/analysis_job_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../utils/picked_image.dart';
 import '../app_toast.dart';
 
-const _kInk = Color(0xFF1F2937);
-const _kMuted = Color(0xFF6B7280);
+const _kInk = AppColors.ink;
+const _kMuted = AppColors.textSecondary;
 
 const _kCopy = <AnalysisStatus, (String, String)>{
   AnalysisStatus.analyzing:
@@ -111,18 +112,18 @@ class _Pill extends ConsumerWidget {
           child: Container(
             padding: const EdgeInsets.fromLTRB(8, 8, 6, 8),
             decoration: BoxDecoration(
-              color: const Color(0xF7FFFFFF),
+              color: AppColors.whiteA97,
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: const Color(0xFFECE5F7)),
+              border: Border.all(color: AppColors.analysisBorder),
               boxShadow: const [
                 BoxShadow(
-                  color: Color(0x2E4C1D95),
+                  color: AppColors.violet900A18,
                   offset: Offset(0, 10),
                   blurRadius: 28,
                   spreadRadius: -4,
                 ),
                 BoxShadow(
-                  color: Color(0x144C1D95),
+                  color: AppColors.violet900A08,
                   offset: Offset(0, 2),
                   blurRadius: 6,
                 ),
@@ -179,7 +180,7 @@ class _Pill extends ConsumerWidget {
                             const Icon(
                               Icons.chevron_right_rounded,
                               size: 22,
-                              color: Color(0xFF7C3AED),
+                              color: AppColors.gradientEnd,
                             ),
                           ],
                         ),
@@ -203,7 +204,7 @@ class _Pill extends ConsumerWidget {
                         child: Icon(
                           Icons.close_rounded,
                           size: 18,
-                          color: Color(0xFF9CA3AF),
+                          color: AppColors.textHint,
                         ),
                       ),
                     ),
@@ -226,9 +227,9 @@ class _Thumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final overlay = switch (job.status) {
-      AnalysisStatus.analyzing => const Color(0x732B2440),
-      AnalysisStatus.success => const Color(0x8C16A34A),
-      _ => const Color(0x80B91C1C),
+      AnalysisStatus.analyzing => AppColors.plumInkA45,
+      AnalysisStatus.success => AppColors.green600A55,
+      _ => AppColors.errorInkA50,
     };
     final Widget mark = switch (job.status) {
       AnalysisStatus.analyzing => staticIcon
@@ -259,7 +260,7 @@ class _Thumb extends StatelessWidget {
               job.imagePath,
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) =>
-                  const ColoredBox(color: Color(0xFFEDE7F6)),
+                  const ColoredBox(color: AppColors.lavenderFill),
             ),
             ColoredBox(color: overlay),
             Center(child: mark),

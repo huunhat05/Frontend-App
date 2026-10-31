@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'nav_bar_painter.dart';
 
@@ -197,10 +198,10 @@ class CurvedNavBar extends StatelessWidget {
                   ? BoxDecoration(
                       color: Colors.white,
                       shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFFE6E0F0)),
+                      border: Border.all(color: AppColors.lavenderLine),
                       boxShadow: const [
                         BoxShadow(
-                          color: Color(0x336233C4),
+                          color: AppColors.violetA20,
                           blurRadius: 12,
                           offset: Offset(0, 4),
                         ),

@@ -7,6 +7,7 @@ import '../../data/models/api_response.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/brand/app_logo.dart';
 import '../../widgets/auth/auth_hero.dart';
 import '../../widgets/auth/google_auth_button.dart';
@@ -21,7 +22,7 @@ import '../../widgets/app_toast.dart';
 class _LS {
   static final forgotPassword = GoogleFonts.balooBhai2(
     fontSize: 13, fontWeight: FontWeight.w500,
-    color: const Color(0xFF5826A8), letterSpacing: -0.13,
+    color: AppColors.violetInk, letterSpacing: -0.13,
   );
   static final accountText = GoogleFonts.balooBhai2(
     fontSize: 15, fontWeight: FontWeight.w500,
@@ -29,7 +30,7 @@ class _LS {
   );
   static final accountLink = GoogleFonts.balooBhai2(
     fontSize: 15, fontWeight: FontWeight.w500,
-    color: const Color(0xFF5826A8), letterSpacing: -0.15,
+    color: AppColors.violetInk, letterSpacing: -0.15,
   );
   static final dividerLabel = GoogleFonts.balooBhai2(
     fontSize: 17, fontWeight: FontWeight.w700,
@@ -37,7 +38,7 @@ class _LS {
   );
   static final submitButton = GoogleFonts.balooBhai2(
     fontSize: 19, fontWeight: FontWeight.w700,
-    color: const Color(0xFF5826A8), letterSpacing: -0.19,
+    color: AppColors.violetInk, letterSpacing: -0.19,
   );
 }
 
@@ -177,7 +178,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   _obscurePassword
                       ? Icons.visibility_outlined
                       : Icons.visibility_off_outlined,
-                  color: const Color(0xFF7A7A7A),
+                  color: AppColors.authHint,
                   size: 22,
                 ),
                 onPressed: () => setState(
@@ -347,7 +348,7 @@ class _PillFieldStyles {
   static final hint = GoogleFonts.balooBhai2(
     fontSize: 18,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF7A7A7A),
+    color: AppColors.authHint,
     letterSpacing: -0.18,
   );
   static final errorText = GoogleFonts.balooBhai2(fontSize: 11);

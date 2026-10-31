@@ -10,6 +10,7 @@ import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/app_review.dart';
 import '../../providers/review_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../utils/review_prompt.dart';
 import '../app_toast.dart';
 import '../neu/neu.dart';
@@ -22,21 +23,21 @@ import 'review_images.dart';
 //   showReviewSheet(context, mode: ReviewSheetMode.profile)  mở từ Hồ sơ (điền sẵn đánh giá cũ)
 //   showReviewSheet(context, mode: ReviewSheetMode.prompt)   tự mời sau khoảnh khắc tích cực (có "Để sau")
 
-const _kInk = Color(0xFF1F2937);
-const _kMuted = Color(0xFF6B7280);
-const _kSubtle = Color(0xFF9A93AB);
-const _kStarOn = Color(0xFFF59E0B);
-const _kStarOff = Color(0xFFD6D0E2);
+const _kInk = AppColors.ink;
+const _kMuted = AppColors.textSecondary;
+const _kSubtle = AppColors.lavenderHint;
+const _kStarOn = AppColors.warning;
+const _kStarOff = AppColors.starOff;
 const _kMaxComment = 1000;
 
 const _kRatingLabel = ['', 'Rất tệ', 'Chưa tốt', 'Tạm ổn', 'Tốt', 'Tuyệt vời!'];
 const _kRatingColor = [
-  Color(0xFF9A93AB),
-  Color(0xFFB91C1C),
-  Color(0xFFC2410C),
-  Color(0xFFA16207),
-  Color(0xFF15803D),
-  Color(0xFF15803D),
+  AppColors.lavenderHint,
+  AppColors.errorInk,
+  AppColors.orange700,
+  AppColors.yellow700,
+  AppColors.green700,
+  AppColors.green700,
 ];
 
 const _kLikes = [
@@ -315,7 +316,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Color(0xFFFFF8EC), Colors.white],
+                      colors: [AppColors.reviewGradientTop, Colors.white],
                     ),
                   ),
                 ),
@@ -335,7 +336,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                             height: 4,
                             margin: const EdgeInsets.only(bottom: 14),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFE7DCC8),
+                              color: AppColors.sandBorder,
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
@@ -379,8 +380,8 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: done
-                  ? const [Color(0xFF34D399), Color(0xFF059669)]
-                  : const [Color(0xFFFBBF24), Color(0xFFF97316)],
+                  ? const [AppColors.emerald400, AppColors.emerald600]
+                  : const [AppColors.amber400, AppColors.orange500],
             ),
           ),
           child: Icon(
@@ -503,7 +504,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                                 hintStyle: GoogleFonts.inter(
                                     fontSize: 14,
                                     height: 1.4,
-                                    color: const Color(0xFFA9A3B8)),
+                                    color: AppColors.lavenderFaint),
                               ),
                             ),
                           ),
@@ -517,7 +518,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                               style: GoogleFonts.inter(
                                 fontSize: 11,
                                 color: commentLen >= commentMax
-                                    ? const Color(0xFFB91C1C)
+                                    ? AppColors.errorInk
                                     : _kSubtle,
                               ),
                             ),
@@ -552,7 +553,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
           Icon(
             on ? Icons.check_rounded : Icons.add_rounded,
             size: 14,
-            color: on ? const Color(0xFF5826A8) : const Color(0xFF8B7FA8),
+            color: on ? AppColors.violetInk : AppColors.lavenderMuted,
           ),
           const SizedBox(width: 4),
           Text(
@@ -560,7 +561,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
             style: GoogleFonts.inter(
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
-              color: on ? const Color(0xFF3B1F73) : const Color(0xFF4B4560),
+              color: on ? AppColors.violetDusk : AppColors.plumText,
             ),
           ),
         ],
@@ -600,7 +601,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                     '${_attach.failed} ảnh chưa tải lên được — bấm “Thử lại” trên ảnh hoặc xoá đi, ảnh lỗi sẽ không được gửi.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
-                        fontSize: 12, color: const Color(0xFFB91C1C)),
+                        fontSize: 12, color: AppColors.errorInk),
                   ),
                 ),
               if (widget.mode == ReviewSheetMode.prompt && !editing)

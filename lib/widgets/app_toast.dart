@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../theme/app_colors.dart';
 import '../theme/neu_tokens.dart';
 
 enum AppToastType { success, error, info }
@@ -187,8 +188,8 @@ class _ToastCard extends StatelessWidget {
 
   const _ToastCard({required this.message, required this.type, this.icon});
 
-  static const _surface = Color(0xFFFBFAFD);
-  static const _ink = Color(0xFF2B2440);
+  static const _surface = AppColors.cardBgSoft;
+  static const _ink = AppColors.plumInk;
 
   (NeuTone, IconData) get _style => switch (type) {
         AppToastType.success => (NeuTones.success, Icons.check_rounded),
@@ -206,13 +207,13 @@ class _ToastCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x2E6B5A8E),
+            color: AppColors.lavenderShadowA18,
             offset: Offset(0, 10),
             blurRadius: 28,
             spreadRadius: -6,
           ),
           BoxShadow(
-            color: Color(0x146B5A8E),
+            color: AppColors.lavenderShadowA08,
             offset: Offset(0, 2),
             blurRadius: 6,
           ),

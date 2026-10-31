@@ -10,6 +10,7 @@ import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/auth/auth_hero.dart';
 import '../../widgets/brand/app_logo.dart' show BrandColors;
 import '../../widgets/neu/neu.dart';
@@ -20,7 +21,7 @@ class _OS {
   static final emailLabel = GoogleFonts.balooBhai2(
     fontSize: 14,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF5826A8),
+    color: AppColors.violetInk,
     letterSpacing: -0.14,
   );
   static final submitButton = GoogleFonts.balooBhai2(
@@ -32,19 +33,19 @@ class _OS {
   static final resendNormal = GoogleFonts.balooBhai2(
     fontSize: 14,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF5826A8),
+    color: AppColors.violetInk,
     letterSpacing: -0.14,
   );
   static final resendDisabled = GoogleFonts.balooBhai2(
     fontSize: 14,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF9A9A9A),
+    color: AppColors.grayLight,
     letterSpacing: -0.14,
   );
   static final backToLogin = GoogleFonts.balooBhai2(
     fontSize: 15,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF5826A8),
+    color: AppColors.violetInk,
     letterSpacing: -0.15,
   );
 }
@@ -290,7 +291,7 @@ class _PillFieldStyles {
   static final hint = GoogleFonts.balooBhai2(
     fontSize: 18,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF7A7A7A),
+    color: AppColors.authHint,
     letterSpacing: -0.18,
   );
   static final errorText = GoogleFonts.balooBhai2(fontSize: 11);

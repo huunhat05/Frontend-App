@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_colors.dart';
+
 // ─── NavBar CustomPainter (neumorphism) ────────────────────────────────────
 // Pill-shaped bar (rounded-rect) with an optional smooth cubic-bezier notch
 // at `notchCenterX`. Fill is now a SINGLE flat base color (no multi-color
@@ -20,9 +22,9 @@ class NavBarPainter extends CustomPainter {
 
   /// Nền phẳng — cùng tông với [NeuTones.mainWhite] để thanh nav "nổi" lên
   /// từ chính mặt phẳng nền, không lệch màu.
-  static const _base = Color(0xFFF4F2F8);
-  static const _light = Color(0xFFFFFFFF);
-  static const _dark = Color(0xFFCFCAD9);
+  static const _base = AppColors.neuBase;
+  static const _light = AppColors.background;
+  static const _dark = AppColors.navShadowDark;
 
   const NavBarPainter({required this.notchCenterX, required this.showNotch});
 

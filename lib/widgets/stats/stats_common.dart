@@ -1,6 +1,7 @@
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/material.dart';
 
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 
 // Static TextStyle cache cho các phần neu (heading/nút/chip = Baloo 2).
@@ -8,7 +9,7 @@ abstract final class StatsText {
   static final header = GoogleFonts.baloo2(
     fontSize: 19,
     fontWeight: FontWeight.w700,
-    color: const Color(0xFF1F2937),
+    color: AppColors.ink,
   );
   // Chữ trên nền neu tím nhạt dùng onColor (tím đậm) — chữ trắng gần như
   // không đọc được trên nền pastel.
@@ -20,7 +21,7 @@ abstract final class StatsText {
   static final toggleOff = GoogleFonts.baloo2(
     fontSize: 13,
     fontWeight: FontWeight.w600,
-    color: const Color(0xFF9CA3AF),
+    color: AppColors.textHint,
   );
   static final button = GoogleFonts.baloo2(
     fontSize: 16,

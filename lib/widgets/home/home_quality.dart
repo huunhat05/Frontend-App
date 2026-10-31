@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'home_logic.dart';
 import 'home_style.dart';
@@ -9,11 +10,11 @@ import 'home_style.dart';
 
 // Bản đậm của màu hạng — đủ tương phản 4.5:1 khi làm chữ trên nền trắng.
 const _gradeColor = {
-  DayGrade.a: Color(0xFF15803D),
-  DayGrade.b: Color(0xFF0F766E),
-  DayGrade.c: Color(0xFFA16207),
-  DayGrade.d: Color(0xFFC2410C),
-  DayGrade.f: Color(0xFFB91C1C),
+  DayGrade.a: AppColors.green700,
+  DayGrade.b: AppColors.teal700,
+  DayGrade.c: AppColors.yellow700,
+  DayGrade.d: AppColors.orange700,
+  DayGrade.f: AppColors.errorInk,
 };
 
 class HomeQualityCard extends StatelessWidget {
@@ -136,7 +137,7 @@ class HomeQualityCard extends StatelessWidget {
               Icon(
                 q.tipIsPositive ? Icons.star_rounded : Icons.lightbulb_rounded,
                 size: 18,
-                color: q.tipIsPositive ? const Color(0xFFB45309) : kViolet,
+                color: q.tipIsPositive ? AppColors.amber700 : kViolet,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -191,7 +192,7 @@ class _ScoreScale extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: value >= _zones[i].$1
                               ? color.withValues(alpha: 0.25 + i * 0.15)
-                              : const Color(0xFFEEEAF5),
+                              : AppColors.trackLavender,
                           borderRadius: BorderRadius.circular(3),
                         ),
                       ),

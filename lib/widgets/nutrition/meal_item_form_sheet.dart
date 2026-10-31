@@ -7,6 +7,7 @@ import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/meal_entry.dart';
 import '../../providers/nutrition_provider.dart';
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import '../app_toast.dart';
 
@@ -193,7 +194,7 @@ class _MealItemFormSheetState extends ConsumerState<MealItemFormSheet> {
                       height: 4,
                       margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE5E7EB),
+                        color: AppColors.border,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -205,7 +206,7 @@ class _MealItemFormSheetState extends ConsumerState<MealItemFormSheet> {
                     style: GoogleFonts.baloo2(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF1F2937),
+                      color: AppColors.ink,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -223,8 +224,8 @@ class _MealItemFormSheetState extends ConsumerState<MealItemFormSheet> {
                       if (t.length > 150) return 'Tối đa 150 ký tự';
                       return null;
                     },
-                    style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF1F2937)),
-                    hintStyle: GoogleFonts.inter(fontSize: 14, color: const Color(0xFFB8BEC8)),
+                    style: GoogleFonts.inter(fontSize: 14, color: AppColors.ink),
+                    hintStyle: GoogleFonts.inter(fontSize: 14, color: AppColors.inputHint),
                   ),
                   const SizedBox(height: 14),
 
@@ -251,8 +252,8 @@ class _MealItemFormSheetState extends ConsumerState<MealItemFormSheet> {
                                 if (n <= 0 || n > 10000) return '0 < x ≤ 10000';
                                 return null;
                               },
-                              style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF1F2937)),
-                              hintStyle: GoogleFonts.inter(fontSize: 14, color: const Color(0xFFB8BEC8)),
+                              style: GoogleFonts.inter(fontSize: 14, color: AppColors.ink),
+                              hintStyle: GoogleFonts.inter(fontSize: 14, color: AppColors.inputHint),
                             ),
                           ],
                         ),
@@ -274,8 +275,8 @@ class _MealItemFormSheetState extends ConsumerState<MealItemFormSheet> {
                                 if (t.length > 20) return 'Tối đa 20 ký tự';
                                 return null;
                               },
-                              style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF1F2937)),
-                              hintStyle: GoogleFonts.inter(fontSize: 14, color: const Color(0xFFB8BEC8)),
+                              style: GoogleFonts.inter(fontSize: 14, color: AppColors.ink),
+                              hintStyle: GoogleFonts.inter(fontSize: 14, color: AppColors.inputHint),
                             ),
                           ],
                         ),
@@ -300,8 +301,8 @@ class _MealItemFormSheetState extends ConsumerState<MealItemFormSheet> {
                                   const TextInputType.numberWithOptions(decimal: true),
                               textInputAction: TextInputAction.next,
                               validator: (v) => _macroValidator(v, 5000),
-                              style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF1F2937)),
-                              hintStyle: GoogleFonts.inter(fontSize: 14, color: const Color(0xFFB8BEC8)),
+                              style: GoogleFonts.inter(fontSize: 14, color: AppColors.ink),
+                              hintStyle: GoogleFonts.inter(fontSize: 14, color: AppColors.inputHint),
                             ),
                           ],
                         ),
@@ -321,8 +322,8 @@ class _MealItemFormSheetState extends ConsumerState<MealItemFormSheet> {
                                   const TextInputType.numberWithOptions(decimal: true),
                               textInputAction: TextInputAction.next,
                               validator: (v) => _macroValidator(v, 1000),
-                              style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF1F2937)),
-                              hintStyle: GoogleFonts.inter(fontSize: 14, color: const Color(0xFFB8BEC8)),
+                              style: GoogleFonts.inter(fontSize: 14, color: AppColors.ink),
+                              hintStyle: GoogleFonts.inter(fontSize: 14, color: AppColors.inputHint),
                             ),
                           ],
                         ),
@@ -347,8 +348,8 @@ class _MealItemFormSheetState extends ConsumerState<MealItemFormSheet> {
                                   const TextInputType.numberWithOptions(decimal: true),
                               textInputAction: TextInputAction.next,
                               validator: (v) => _macroValidator(v, 1000),
-                              style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF1F2937)),
-                              hintStyle: GoogleFonts.inter(fontSize: 14, color: const Color(0xFFB8BEC8)),
+                              style: GoogleFonts.inter(fontSize: 14, color: AppColors.ink),
+                              hintStyle: GoogleFonts.inter(fontSize: 14, color: AppColors.inputHint),
                             ),
                           ],
                         ),
@@ -368,8 +369,8 @@ class _MealItemFormSheetState extends ConsumerState<MealItemFormSheet> {
                                   const TextInputType.numberWithOptions(decimal: true),
                               textInputAction: TextInputAction.done,
                               validator: (v) => _macroValidator(v, 1000),
-                              style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF1F2937)),
-                              hintStyle: GoogleFonts.inter(fontSize: 14, color: const Color(0xFFB8BEC8)),
+                              style: GoogleFonts.inter(fontSize: 14, color: AppColors.ink),
+                              hintStyle: GoogleFonts.inter(fontSize: 14, color: AppColors.inputHint),
                             ),
                           ],
                         ),
@@ -425,7 +426,7 @@ class _Label extends StatelessWidget {
       style: GoogleFonts.inter(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: const Color(0xFF4B5563),
+        color: AppColors.textSubtle,
       ),
     );
   }

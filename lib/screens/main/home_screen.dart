@@ -9,6 +9,7 @@ import '../../data/models/home_summary.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/home_provider.dart';
 import '../../providers/profile_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/brand/app_logo.dart';
 import '../../widgets/home/home_actions.dart';
 import '../../widgets/home/home_hero.dart';
@@ -179,7 +180,7 @@ class _PointsPill extends StatelessWidget {
       excludeSemantics: true,
       child: _Pill(
         icon: Icons.emoji_events_rounded,
-        iconColor: const Color(0xFF7B5EA7),
+        iconColor: AppColors.violetFocus,
         text: '${fmtInt(total)} điểm',
       ),
     );
@@ -413,7 +414,7 @@ class _MissionRow extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: m.completed ? kGreen : Colors.transparent,
                 border: Border.all(
-                  color: m.completed ? kGreen : const Color(0xFFD1D5DB),
+                  color: m.completed ? kGreen : AppColors.gray300,
                   width: 2,
                 ),
               ),
@@ -445,7 +446,7 @@ class _MissionRow extends StatelessWidget {
                     HomeBar(
                         ratio: ratio.toDouble(),
                         height: 5,
-                        color: const Color(0xFFA78BFA)),
+                        color: AppColors.violet400),
                   ],
                 ],
               ),
@@ -456,7 +457,7 @@ class _MissionRow extends StatelessWidget {
               decoration: BoxDecoration(
                 color: m.completed
                     ? kGreen.withValues(alpha: 0.14)
-                    : const Color(0x147C3AED),
+                    : AppColors.secondaryA08,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
@@ -464,7 +465,7 @@ class _MissionRow extends StatelessWidget {
                 style: GoogleFonts.baloo2(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: m.completed ? const Color(0xFF059669) : kViolet,
+                  color: m.completed ? AppColors.emerald600 : kViolet,
                   height: 1.1,
                 ),
               ),
@@ -487,7 +488,7 @@ class _InsightCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final (icon, color) = switch (insight.tone) {
       InsightTone.positive => (Icons.thumb_up_alt_rounded, kGreen),
-      InsightTone.warning => (Icons.lightbulb_rounded, const Color(0xFFF59E0B)),
+      InsightTone.warning => (Icons.lightbulb_rounded, AppColors.warning),
       InsightTone.info => (Icons.auto_awesome_rounded, kViolet),
     };
 
@@ -614,19 +615,19 @@ class _BadgeTile extends StatelessWidget {
   };
 
   static const _gradients = {
-    'STREAK_3': [Color(0xFFFDBA74), Color(0xFFF97316)],
-    'STREAK_7': [Color(0xFFFB923C), Color(0xFFEF4444)],
-    'STREAK_30': [Color(0xFFFBBF24), Color(0xFFD97706)],
-    'TARGET_7': [Color(0xFF6EE7B7), Color(0xFF10B981)],
-    'WEIGHT_5': [Color(0xFF67E8F9), Color(0xFF38BDF8)],
-    'POINTS_1000': [Color(0xFFFDE68A), Color(0xFFF59E0B)],
+    'STREAK_3': [AppColors.orange300, AppColors.orange500],
+    'STREAK_7': [AppColors.orange400, AppColors.error],
+    'STREAK_30': [AppColors.amber400, AppColors.amber600],
+    'TARGET_7': [AppColors.emerald300, AppColors.success],
+    'WEIGHT_5': [AppColors.cyan300, AppColors.sky400],
+    'POINTS_1000': [AppColors.amber200, AppColors.warning],
   };
 
   @override
   Widget build(BuildContext context) {
     final a = item;
     final colors =
-        _gradients[a.code] ?? const [Color(0xFFA78BFA), Color(0xFF818CF8)];
+        _gradients[a.code] ?? const [AppColors.violet400, AppColors.indigo400];
     final ratio = a.target == 0 ? 0.0 : a.progress / a.target;
 
     return Tooltip(
@@ -658,10 +659,10 @@ class _BadgeTile extends StatelessWidget {
                               colors: colors,
                             )
                           : null,
-                      color: a.unlocked ? null : const Color(0xFFECEAF1),
+                      color: a.unlocked ? null : AppColors.lockedFill,
                       border: a.unlocked
                           ? null
-                          : Border.all(color: const Color(0xFFD9D5E3), width: 1.5),
+                          : Border.all(color: AppColors.lockedBorder, width: 1.5),
                       boxShadow: a.unlocked
                           ? [
                               BoxShadow(
@@ -675,7 +676,7 @@ class _BadgeTile extends StatelessWidget {
                     child: Icon(
                       _icons[a.code] ?? Icons.star_rounded,
                       size: 24,
-                      color: a.unlocked ? Colors.white : const Color(0xFF8B8697),
+                      color: a.unlocked ? Colors.white : AppColors.lockedText,
                     ),
                   ),
                   // Ổ khoá nhỏ ở góc: huy hiệu chưa mở trông "đang chờ" thay
@@ -692,7 +693,7 @@ class _BadgeTile extends StatelessWidget {
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: Color(0x2E1F2937),
+                              color: AppColors.inkA18,
                               offset: Offset(0, 1),
                               blurRadius: 4,
                             ),
@@ -720,12 +721,12 @@ class _BadgeTile extends StatelessWidget {
                 Text(
                   'Đã đạt',
                   style: HS.small.copyWith(
-                    color: const Color(0xFF059669),
+                    color: AppColors.emerald600,
                     fontWeight: FontWeight.w700,
                   ),
                 )
               else ...[
-                HomeBar(ratio: ratio, height: 5, color: const Color(0xFFA78BFA)),
+                HomeBar(ratio: ratio, height: 5, color: AppColors.violet400),
                 const SizedBox(height: 4),
                 Text('${a.progress}/${a.target}', style: HS.small),
               ],
@@ -748,7 +749,7 @@ class _SkelCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F2F8),
+        color: AppColors.neuBase,
         borderRadius: BorderRadius.circular(28),
       ),
       child: Column(

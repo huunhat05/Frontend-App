@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'result_style.dart';
 
@@ -55,19 +56,19 @@ class OutcomeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final (fg, gradient) = switch (tone) {
       OutcomeTone.warn => (
-          const Color(0xFFB45309),
+          AppColors.amber700,
           const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFFDE68A), Color(0xFFF59E0B)],
+            colors: [AppColors.amber200, AppColors.warning],
           ),
         ),
       OutcomeTone.error => (
-          const Color(0xFFB91C1C),
+          AppColors.errorInk,
           const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFFCA5A5), Color(0xFFEF4444)],
+            colors: [AppColors.red300, AppColors.error],
           ),
         ),
     };
@@ -153,7 +154,7 @@ class OutcomeCard extends StatelessWidget {
                                 style: GoogleFonts.inter(
                                   fontSize: 13,
                                   height: 1.45,
-                                  color: const Color(0xFF3F3A52),
+                                  color: AppColors.plumBody,
                                 ),
                               ),
                             ],
@@ -187,7 +188,7 @@ class OutcomeCard extends StatelessWidget {
                     const Padding(
                       padding: EdgeInsets.only(top: 1),
                       child: Icon(Icons.check_circle_rounded,
-                          size: 17, color: Color(0xFF8B5CF6)),
+                          size: 17, color: AppColors.violet500),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -196,7 +197,7 @@ class OutcomeCard extends StatelessWidget {
                         style: GoogleFonts.inter(
                           fontSize: 13,
                           height: 1.4,
-                          color: const Color(0xFF3F3A52),
+                          color: AppColors.plumBody,
                         ),
                       ),
                     ),

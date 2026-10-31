@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/models/meal_entry.dart';
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import '../nutrition/meal_score_card.dart';
 import '../nutrition/suggestions_sheet.dart';
@@ -12,22 +13,22 @@ import 'stats_common.dart';
 const _kBreakfastGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFF67E8F9), Color(0xFF38BDF8)],
+  colors: [AppColors.cyan300, AppColors.sky400],
 );
 const _kLunchGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFFFDE68A), Color(0xFFFBBF24)],
+  colors: [AppColors.amber200, AppColors.amber400],
 );
 const _kDinnerGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFFFDA4AF), Color(0xFFF472B6)],
+  colors: [AppColors.rose300, AppColors.pink400],
 );
 const _kSnackGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFF6EE7B7), Color(0xFF34D399)],
+  colors: [AppColors.emerald300, AppColors.emerald400],
 );
 
 // ─── 4. Nút Xem đề xuất ──────────────────────────────────────────────────────
@@ -128,7 +129,7 @@ class _MealCard extends StatelessWidget {
       style: GoogleFonts.inter(
         fontSize: 14,
         fontWeight: FontWeight.w700,
-        color: const Color(0xFF1F2937),
+        color: AppColors.ink,
       ),
     );
     final addButton = _AddItemButton(onTap: () => onAddItem(meal, selectedDate));
@@ -201,7 +202,7 @@ class _MealCard extends StatelessWidget {
                           style: GoogleFonts.inter(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
-                            color: const Color(0xFF1F2937),
+                            color: AppColors.ink,
                           ),
                         ),
                         if (meal.time != null)
@@ -211,7 +212,7 @@ class _MealCard extends StatelessWidget {
                               'lúc ${_fmtTime(meal.time!)}',
                               style: GoogleFonts.inter(
                                 fontSize: 12,
-                                color: const Color(0xFF9CA3AF),
+                                color: AppColors.textHint,
                               ),
                             ),
                           ),
@@ -223,7 +224,7 @@ class _MealCard extends StatelessWidget {
                       ' · Béo ${statsFmtNum(meal.fatG)}g',
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: const Color(0xFF6B7280),
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ],
@@ -232,7 +233,7 @@ class _MealCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          const Divider(height: 1, color: Color(0xFFE7E2F0)),
+          const Divider(height: 1, color: AppColors.timelineDivider),
           const SizedBox(height: 4),
           for (final item in meal.items)
             _MealItemRow(
@@ -281,7 +282,7 @@ class _MealPhoto extends StatelessWidget {
           placeholder: (_, __) => Container(
             height: _size,
             width: _size,
-            color: const Color(0xFFF3F4F6),
+            color: AppColors.divider,
           ),
           errorWidget: (_, __, ___) => const SizedBox.shrink(),
         ),
@@ -347,7 +348,7 @@ class _MealItemRow extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF374151),
+                        color: AppColors.inkSoft,
                       ),
                     ),
                     if (qtyLabel != null)
@@ -355,7 +356,7 @@ class _MealItemRow extends StatelessWidget {
                         qtyLabel,
                         style: GoogleFonts.inter(
                           fontSize: 11.5,
-                          color: const Color(0xFF9CA3AF),
+                          color: AppColors.textHint,
                         ),
                       ),
                   ],
@@ -367,12 +368,12 @@ class _MealItemRow extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF6B7280),
+                  color: AppColors.textSecondary,
                 ),
               ),
               const SizedBox(width: 2),
               const Icon(Icons.chevron_right_rounded,
-                  size: 16, color: Color(0xFFB8BEC8)),
+                  size: 16, color: AppColors.inputHint),
             ],
           ),
         ),
@@ -395,14 +396,14 @@ class _AddItemButton extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.add_rounded, size: 15, color: Color(0xFF5826A8)),
+          const Icon(Icons.add_rounded, size: 15, color: AppColors.violetInk),
           const SizedBox(width: 4),
           Text(
             'Thêm món',
             style: GoogleFonts.inter(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: const Color(0xFF5826A8),
+              color: AppColors.violetInk,
             ),
           ),
         ],

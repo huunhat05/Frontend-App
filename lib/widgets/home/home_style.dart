@@ -2,33 +2,34 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/models/meal_entry.dart';
+import '../../theme/app_colors.dart';
 
 // Token màu, kiểu chữ và widget nhỏ dùng chung cho các thẻ của trang chủ.
 
-const kInk = Color(0xFF1F2937);
-const kMuted = Color(0xFF6B7280);
-const kFaint = Color(0xFF9CA3AF);
-const kViolet = Color(0xFF7C3AED);
-const kGreen = Color(0xFF10B981);
-const kDeepOrange = Color(0xFFFF5722);
+const kInk = AppColors.ink;
+const kMuted = AppColors.textSecondary;
+const kFaint = AppColors.textHint;
+const kViolet = AppColors.gradientEnd;
+const kGreen = AppColors.success;
+const kDeepOrange = AppColors.deepOrange;
 
 /// Chữ phụ trên nền lavender — tương phản ≥ 4.5:1 (kMuted chỉ ~4.3).
-const kSubtle = Color(0xFF4B5563);
+const kSubtle = AppColors.textSubtle;
 
 /// Đỏ hồng đậm cho trạng thái vượt mục tiêu (luôn đi kèm chữ).
-const kOver = Color(0xFFBE123C);
+const kOver = AppColors.rose700;
 
 const kPurpleGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFFA78BFA), Color(0xFF818CF8)],
+  colors: [AppColors.violet400, AppColors.indigo400],
 );
 
 /// Gradient nút chính (chụp bữa ăn, lưu, chấm tuần đã ghi).
 const kBrandGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFF7C3AED), Color(0xFFDB2777)],
+  colors: [AppColors.gradientEnd, AppColors.pink600],
 );
 
 // Cached text styles — GoogleFonts chỉ resolve một lần cho cả process.
@@ -135,10 +136,10 @@ const kMealShort = {
 
 /// Màu theo bữa — chỉ dùng cho chip icon nền nhạt.
 const kMealColor = {
-  MealType.breakfast: Color(0xFF0284C7),
-  MealType.lunch: Color(0xFFD97706),
-  MealType.dinner: Color(0xFF9333EA),
-  MealType.snack: Color(0xFF059669),
+  MealType.breakfast: AppColors.sky600,
+  MealType.lunch: AppColors.amber600,
+  MealType.dinner: AppColors.purple600,
+  MealType.snack: AppColors.emerald600,
 };
 
 const kMealIcon = {
@@ -173,7 +174,7 @@ class HomeBar extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            const ColoredBox(color: Color(0x1F7C3AED)),
+            const ColoredBox(color: AppColors.secondaryA12),
             TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: ratio.clamp(0.0, 1.0).toDouble()),
               duration: const Duration(milliseconds: 500),
@@ -304,7 +305,7 @@ class _HomeSkelState extends State<HomeSkel>
           width: widget.width,
           height: widget.height,
           decoration: BoxDecoration(
-            color: const Color(0xFFEAE6F2),
+            color: AppColors.skeleton,
             borderRadius: BorderRadius.circular(widget.radius),
           ),
         ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../theme/app_colors.dart';
 import 'coach_header.dart';
 import 'coach_style.dart';
 
@@ -73,7 +74,7 @@ class CoachEmptyState extends StatelessWidget {
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         letterSpacing: .8,
-                        color: const Color(0xFF8B83A0)),
+                        color: AppColors.coachHint),
                   ),
                 ),
               ),
@@ -82,13 +83,13 @@ class CoachEmptyState extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.info_outline_rounded, size: 14, color: Color(0xFF9CA3AF)),
+                  const Icon(Icons.info_outline_rounded, size: 14, color: AppColors.textHint),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       'AI có thể sai sót và không thay thế tư vấn y tế.',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF8B8F99)),
+                      style: GoogleFonts.inter(fontSize: 12, color: AppColors.coachCaption),
                     ),
                   ),
                 ],
@@ -118,8 +119,8 @@ class _PromptCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        splashColor: const Color(0x1A6233C4),
-        highlightColor: const Color(0x0D6233C4),
+        splashColor: AppColors.violetA10,
+        highlightColor: AppColors.violetA05,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 60),
           child: Padding(
@@ -130,7 +131,7 @@ class _PromptCard extends StatelessWidget {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF0EAFB),
+                    color: AppColors.coachChipBg,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(icon, size: 20, color: CoachStyle.violet),
@@ -146,7 +147,7 @@ class _PromptCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Icon(Icons.arrow_forward_rounded, size: 18, color: Color(0xFFA79FBA)),
+                const Icon(Icons.arrow_forward_rounded, size: 18, color: AppColors.coachArrow),
               ],
             ),
           ),

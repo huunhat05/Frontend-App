@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/models/entitlements.dart';
+import '../../theme/app_colors.dart';
 import 'pro_badge.dart';
 
 /// Thanh "đã dùng x/y lượt hôm nay" (trang Pro, hồ sơ).
@@ -16,7 +17,7 @@ class QuotaMeter extends StatelessWidget {
   Widget build(BuildContext context) {
     final ratio = quota.limit == 0 ? 0.0 : quota.used / quota.limit;
     final full = quota.exhausted;
-    final barColor = full ? const Color(0xFFDC2626) : ProColors.violet;
+    final barColor = full ? AppColors.red600 : ProColors.violet;
     return Semantics(
       label: '$label: đã dùng ${quota.used} trên ${quota.limit} lượt hôm nay',
       child: Row(
@@ -39,7 +40,7 @@ class QuotaMeter extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: full ? const Color(0xFFB91C1C) : ProColors.muted,
+                        color: full ? AppColors.errorInk : ProColors.muted,
                       ),
                     ),
                   ],
@@ -54,7 +55,7 @@ class QuotaMeter extends StatelessWidget {
                     builder: (_, v, __) => LinearProgressIndicator(
                       value: v,
                       minHeight: 6,
-                      backgroundColor: const Color(0xFFE9E4F2),
+                      backgroundColor: AppColors.softDivider,
                       valueColor: AlwaysStoppedAnimation(barColor),
                     ),
                   ),

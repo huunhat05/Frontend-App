@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/models/coach_message.dart';
+import '../../theme/app_colors.dart';
 import 'coach_header.dart';
 import 'coach_style.dart';
 
@@ -27,13 +28,13 @@ class CoachDateSeparator extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
-            color: const Color(0xFFEDE8F5),
+            color: AppColors.coachBubbleBorder,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
             _label(),
             style: GoogleFonts.inter(
-                fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF6B6480)),
+                fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.plumMuted),
           ),
         ),
       ),
@@ -76,7 +77,7 @@ class _RichReply extends StatelessWidget {
               child: Container(
                 width: 6,
                 height: 6,
-                decoration: const BoxDecoration(color: Color(0xFF8257E0), shape: BoxShape.circle),
+                decoration: const BoxDecoration(color: AppColors.violetBright, shape: BoxShape.circle),
               ),
             ),
             Expanded(child: Text(line.substring(m.end), style: style)),
@@ -118,8 +119,8 @@ class CoachMessageBubble extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
             decoration: BoxDecoration(
               gradient: failed ? null : CoachStyle.violetGradient,
-              color: failed ? const Color(0xFFFDECEC) : null,
-              border: failed ? Border.all(color: const Color(0xFFF5B5B5)) : null,
+              color: failed ? AppColors.coachErrorBg : null,
+              border: failed ? Border.all(color: AppColors.coachErrorBorder) : null,
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(20),
                 topRight: Radius.circular(20),
@@ -130,7 +131,7 @@ class CoachMessageBubble extends StatelessWidget {
                   ? null
                   : [
                       BoxShadow(
-                        color: const Color(0xFF6233C4).withValues(alpha: .22),
+                        color: AppColors.violet.withValues(alpha: .22),
                         blurRadius: 12,
                         offset: const Offset(0, 4),
                       ),
@@ -196,7 +197,7 @@ class CoachMessageBubble extends StatelessWidget {
                       ),
                       boxShadow: const [
                         BoxShadow(
-                          color: Color(0x0F2A1B4D),
+                          color: AppColors.shadowPlumA06,
                           blurRadius: 14,
                           offset: Offset(0, 4),
                         ),
@@ -220,7 +221,7 @@ class CoachMessageBubble extends StatelessWidget {
                       onPressed: onCopy,
                       tooltip: 'Sao chép',
                       icon: const Icon(Icons.content_copy_rounded, size: 15),
-                      color: const Color(0xFF8B83A0),
+                      color: AppColors.coachHint,
                       constraints: const BoxConstraints(minWidth: 40, minHeight: 36),
                       padding: EdgeInsets.zero,
                       visualDensity: VisualDensity.compact,
@@ -311,7 +312,7 @@ class _TypingDotsState extends State<_TypingDots> with SingleTickerProviderState
               child: Container(
                 width: 7,
                 height: 7,
-                decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF8257E0)),
+                decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.violetBright),
               ),
             );
           }),

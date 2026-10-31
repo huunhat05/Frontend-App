@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../data/models/billing.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/pro/pro_badge.dart';
 
 /// Vẽ ảnh PNG "phiếu chuyển khoản" để lưu vào thư viện: mã QR + số tiền + thông
@@ -91,7 +92,7 @@ abstract final class QrImageExport {
 
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..scale(_pixelRatio);
-    canvas.drawRect(Rect.fromLTWH(0, 0, _width, height), Paint()..color = const Color(0xFFFFFFFF));
+    canvas.drawRect(Rect.fromLTWH(0, 0, _width, height), Paint()..color = AppColors.background);
 
     var y = _pad;
     title.paint(canvas, Offset(_pad, y));
@@ -122,7 +123,7 @@ abstract final class QrImageExport {
     if (rowPainters.isNotEmpty) {
       y += 18;
       final divider = Paint()
-        ..color = const Color(0xFFEDE8F4)
+        ..color = AppColors.proDivider
         ..strokeWidth = 1;
       for (var i = 0; i < rowPainters.length; i++) {
         final (label, value) = rowPainters[i];

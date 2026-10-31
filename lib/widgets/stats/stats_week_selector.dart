@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 
 const _kChipWeekday = {
@@ -223,10 +224,10 @@ class _DayChip extends StatelessWidget {
                   style: GoogleFonts.inter(
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFFB8B0C8))),
+                      color: AppColors.lavenderIcon)),
               const SizedBox(height: 4),
               const Icon(Icons.lock_rounded,
-                  size: 16, color: Color(0xFFB8A3DB)),
+                  size: 16, color: AppColors.weekChevron),
             ],
           ),
         ),
@@ -251,7 +252,7 @@ class _DayChip extends StatelessWidget {
               fontWeight: FontWeight.w600,
               color: isSelected
                   ? NeuTones.violet.onColor
-                  : const Color(0xFF6B7280),
+                  : AppColors.textSecondary,
             ),
           ),
           const SizedBox(height: 4),
@@ -263,8 +264,8 @@ class _DayChip extends StatelessWidget {
               color: isSelected
                   ? NeuTones.violet.onColor
                   : (isToday
-                      ? const Color(0xFF7C3AED)
-                      : const Color(0xFF1F2937)),
+                      ? AppColors.gradientEnd
+                      : AppColors.ink),
             ),
           ),
         ],

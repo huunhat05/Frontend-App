@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/models/billing.dart';
 import '../../screens/pro/pro_widgets.dart';
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import '../pro/pro_badge.dart' show ProColors;
 
@@ -119,7 +120,7 @@ class InfoRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        border: last ? null : const Border(bottom: BorderSide(color: Color(0xFFEDE8F4))),
+        border: last ? null : const Border(bottom: BorderSide(color: AppColors.proDivider)),
       ),
       child: Row(
         children: [

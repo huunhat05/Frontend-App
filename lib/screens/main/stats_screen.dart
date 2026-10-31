@@ -8,6 +8,7 @@ import '../../data/models/meal_entry.dart';
 import '../../providers/nutrition_actions.dart';
 import '../../providers/nutrition_provider.dart';
 import '../../providers/subscription_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/pro/paywall_sheet.dart';
 import '../../widgets/stats/month_overview.dart';
 import '../../widgets/neu/neu.dart';
@@ -144,7 +145,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       body: SafeArea(
         child: asyncState.when(
           loading: () => const Center(
-            child: CircularProgressIndicator(color: Color(0xFFA78BFA)),
+            child: CircularProgressIndicator(color: AppColors.violet400),
           ),
           error: (e, _) => _ErrorView(
             message: e is ApiException
@@ -261,13 +262,13 @@ class _ErrorView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.cloud_off_rounded,
-                size: 40, color: Color(0xFF9CA3AF)),
+                size: 40, color: AppColors.textHint),
             const SizedBox(height: 12),
             Text(
               message,
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
-                  color: const Color(0xFF6B7280), fontSize: 14),
+                  color: AppColors.textSecondary, fontSize: 14),
             ),
             const SizedBox(height: 16),
             NeuButton(

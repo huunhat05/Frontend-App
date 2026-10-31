@@ -17,6 +17,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/demo_provider.dart';
 import '../../providers/payment_flow_provider.dart';
 import '../../providers/subscription_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/app_status/neu_dialog_shell.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/neu/neu.dart';
@@ -206,7 +207,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         return NeuDialogShell(
         icon: Icons.close_rounded,
         iconTone: NeuTones.warningSoft,
-        iconColor: const Color(0xFF92650A),
+        iconColor: AppColors.warningInk,
         title: 'Huỷ giao dịch?',
         message: 'Nếu bạn ĐÃ chuyển khoản, đừng huỷ — Snaf sẽ tự kích hoạt Pro khi nhận được tiền.',
         actions: [
@@ -384,7 +385,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: const Color(0xFFE4D6FA), width: 1.5),
+              border: Border.all(color: AppColors.proBorder, width: 1.5),
             ),
             child: Semantics(
               label: 'Mã QR chuyển khoản ${formatVnd(_s.amount)}',

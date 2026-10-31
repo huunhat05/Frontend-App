@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'result_style.dart';
 
@@ -86,7 +87,7 @@ class NoteInputCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE9E1F7),
+                  color: AppColors.noteBorder,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -94,7 +95,7 @@ class NoteInputCard extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF7C6F99),
+                    color: AppColors.noteLabel,
                   ),
                 ),
               ),
@@ -151,7 +152,7 @@ class NoteInputCard extends StatelessWidget {
                           required isFocused,
                           maxLength}) =>
                       null,
-                  cursorColor: const Color(0xFF7B5EA7),
+                  cursorColor: AppColors.violetFocus,
                   decoration: neuBareInputDecoration(
                     hintMaxLines: noteLines,
                     hintText:
@@ -159,7 +160,7 @@ class NoteInputCard extends StatelessWidget {
                     hintStyle: GoogleFonts.inter(
                       fontSize: 14,
                       height: 1.35,
-                      color: const Color(0xFFA9A3B8),
+                      color: AppColors.lavenderFaint,
                     ),
                   ),
                 ),
@@ -177,8 +178,8 @@ class NoteInputCard extends StatelessWidget {
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           color: length >= _kMaxNoteLength
-                              ? const Color(0xFFB91C1C)
-                              : const Color(0xFF9A93AB),
+                              ? AppColors.errorInk
+                              : AppColors.lavenderHint,
                         ),
                       );
                     },
@@ -209,7 +210,7 @@ class NoteInputCard extends StatelessWidget {
           Icon(
             on ? Icons.check_rounded : Icons.add_rounded,
             size: 14,
-            color: on ? ResultStyle.accentPurple : const Color(0xFF8B7FA8),
+            color: on ? ResultStyle.accentPurple : AppColors.lavenderMuted,
           ),
           const SizedBox(width: 4),
           Text(
@@ -217,7 +218,7 @@ class NoteInputCard extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
-              color: on ? const Color(0xFF3B1F73) : const Color(0xFF4B4560),
+              color: on ? AppColors.violetDusk : AppColors.plumText,
             ),
           ),
         ],

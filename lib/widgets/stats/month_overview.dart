@@ -8,17 +8,18 @@ import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/daily_nutrition.dart';
 import '../../providers/nutrition_provider.dart';
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 
 // ─── Mức calo của 1 ngày so với mục tiêu ──────────────────────────────────────
 
 enum _DayLevel {
-  under('Thiếu', Color(0xFFF59E0B)),
-  onTarget('Đạt', Color(0xFF10B981)),
-  over('Vượt', Color(0xFFF43F5E)),
+  under('Thiếu', AppColors.warning),
+  onTarget('Đạt', AppColors.success),
+  over('Vượt', AppColors.rose500),
 
   /// Có ghi nhưng hồ sơ chưa có mục tiêu để so.
-  logged('Đã ghi', Color(0xFFA78BFA));
+  logged('Đã ghi', AppColors.violet400);
 
   final String label;
   final Color color;
@@ -34,10 +35,10 @@ enum _DayLevel {
   }
 }
 
-const _kInk = Color(0xFF1F2937);
-const _kMuted = Color(0xFF6B7280);
-const _kFaint = Color(0xFF9CA3AF);
-const _kViolet = Color(0xFF7C3AED);
+const _kInk = AppColors.ink;
+const _kMuted = AppColors.textSecondary;
+const _kFaint = AppColors.textHint;
+const _kViolet = AppColors.gradientEnd;
 const _kMinMonth = (2020, 1);
 
 String _fmt0(double v) => v.round().toString();
@@ -58,7 +59,7 @@ class _T {
   static final cardTitle = GoogleFonts.inter(
     fontSize: 13,
     fontWeight: FontWeight.w600,
-    color: const Color(0xFF4B5563),
+    color: AppColors.textSubtle,
   );
   static final statValue = GoogleFonts.baloo2(
     fontSize: 22,
@@ -384,7 +385,7 @@ class _DayCell extends StatelessWidget {
             : (calories / target).clamp(0.06, 1.0);
 
     final numberColor = locked || isFuture
-        ? const Color(0xFFC4C4CF)
+        ? AppColors.grayDot
         : isSelected
             ? Colors.white
             : isToday
@@ -418,7 +419,7 @@ class _DayCell extends StatelessWidget {
           child: Center(
             child: locked
                 ? const Icon(Icons.lock_rounded,
-                    size: 13, color: Color(0xFFC4C4CF))
+                    size: 13, color: AppColors.grayDot)
                 : Text(
                     '${date.day}',
                     style: GoogleFonts.baloo2(
@@ -463,7 +464,7 @@ class _RingPainter extends CustomPainter {
       canvas.drawCircle(
         center,
         radius - stroke,
-        Paint()..color = const Color(0x1F7C3AED),
+        Paint()..color = AppColors.secondaryA12,
       );
     }
 
@@ -606,21 +607,21 @@ class _MonthSummaryCard extends StatelessWidget {
             label: 'Chất béo',
             value: avg.fatG,
             target: targets?.fatG,
-            color: const Color(0xFFFBBF24),
+            color: AppColors.amber400,
           ),
           const SizedBox(height: 10),
           _MacroBar(
             label: 'Tinh bột',
             value: avg.carbsG,
             target: targets?.carbsG,
-            color: const Color(0xFF34D399),
+            color: AppColors.emerald400,
           ),
           const SizedBox(height: 10),
           _MacroBar(
             label: 'Protein',
             value: avg.proteinG,
             target: targets?.proteinG,
-            color: const Color(0xFFA78BFA),
+            color: AppColors.violet400,
           ),
           const SizedBox(height: 16),
           _InfoRow(
@@ -776,7 +777,7 @@ class _InfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: const Color(0xFFA78BFA)),
+        Icon(icon, size: 18, color: AppColors.violet400),
         const SizedBox(width: 8),
         Expanded(child: Text(label, style: _T.body)),
         const SizedBox(width: 8),
@@ -812,7 +813,7 @@ class _MessageCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 26),
       child: Column(
         children: [
-          Icon(icon, size: 34, color: const Color(0xFFA78BFA)),
+          Icon(icon, size: 34, color: AppColors.violet400),
           const SizedBox(height: 10),
           Text(message, textAlign: TextAlign.center, style: _T.body),
           if (actionLabel != null) ...[
@@ -852,7 +853,7 @@ class _SummarySkeleton extends StatelessWidget {
           height: 26,
           child: CircularProgressIndicator(
             strokeWidth: 3,
-            color: Color(0xFFA78BFA),
+            color: AppColors.violet400,
           ),
         ),
       ),

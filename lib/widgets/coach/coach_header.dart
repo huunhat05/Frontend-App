@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'coach_style.dart';
 
@@ -19,7 +20,7 @@ class CoachAvatar extends StatelessWidget {
         border: Border.all(color: Colors.white, width: size >= 64 ? 4 : 2),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6233C4).withValues(alpha: .28),
+            color: AppColors.violet.withValues(alpha: .28),
             blurRadius: size * .4,
             offset: Offset(0, size * .12),
           ),
@@ -72,10 +73,10 @@ class CoachQuotaPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final out = remaining <= 0;
     final low = remaining <= 2;
-    final fg = out ? CoachStyle.error : (low ? const Color(0xFF92650A) : CoachStyle.violetInk);
+    final fg = out ? CoachStyle.error : (low ? AppColors.warningInk : CoachStyle.violetInk);
     final bg = out
-        ? const Color(0xFFFDECEC)
-        : (low ? const Color(0xFFFBF2DC) : const Color(0xFFF0EAFB));
+        ? AppColors.coachErrorBg
+        : (low ? AppColors.coachWarningBg : AppColors.coachChipBg);
     return Semantics(
       button: onTap != null,
       label: 'Còn $remaining trên $limit lượt hỏi hôm nay',

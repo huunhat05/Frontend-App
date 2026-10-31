@@ -14,6 +14,7 @@ import '../../navigation/navigation_types.dart';
 import '../../providers/analysis_job_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/nutrition_actions.dart';
+import '../../theme/app_colors.dart';
 import '../../utils/meal_save_operation.dart';
 import '../../widgets/pro/paywall_sheet.dart';
 import '../../utils/debounced_request_runner.dart';
@@ -524,14 +525,14 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
       _Status.noFood => const PhotoHeroBadge(
           text: 'Không thấy món ăn',
           icon: Icons.no_food_rounded,
-          color: Color(0xFF92400E),
-          bg: Color(0xFFFEF3C7),
+          color: AppColors.amber800,
+          bg: AppColors.warningLight,
         ),
       _Status.error => const PhotoHeroBadge(
           text: 'Chưa phân tích được',
           icon: Icons.error_outline_rounded,
-          color: Color(0xFF991B1B),
-          bg: Color(0xFFFEE2E2),
+          color: AppColors.red800,
+          bg: AppColors.errorLight,
         ),
       _ => null,
     };
@@ -545,7 +546,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFFF6F1FD), Colors.white],
+            colors: [AppColors.resultGradientTop, Colors.white],
             stops: [0, 0.46],
           ),
         ),
@@ -878,7 +879,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
             icon: Icons.delete_outline_rounded,
             size: 38,
             iconSize: 18,
-            iconColor: const Color(0xFFB91C1C),
+            iconColor: AppColors.errorInk,
             tone: NeuTones.errorSoft,
             onPressed: () => _removeItem(item),
           ),

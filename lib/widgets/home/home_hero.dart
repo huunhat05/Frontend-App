@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../data/models/home_summary.dart';
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'home_logic.dart';
 import 'home_style.dart';
@@ -23,8 +24,8 @@ class _MacroInfo {
 
 const _macros = {
   MacroKey.protein: _MacroInfo('Đạm', 'Đạm (protein)', kViolet),
-  MacroKey.carbs: _MacroInfo('Carb', 'Carb', Color(0xFFDB2777)),
-  MacroKey.fat: _MacroInfo('Béo', 'Chất béo', Color(0xFFB45309)),
+  MacroKey.carbs: _MacroInfo('Carb', 'Carb', AppColors.pink600),
+  MacroKey.fat: _MacroInfo('Béo', 'Chất béo', AppColors.amber700),
 };
 
 class HomeHeroCard extends StatefulWidget {
@@ -236,7 +237,7 @@ class _CalorieRing extends StatelessWidget {
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: Color(0x247C3AED),
+                    color: AppColors.secondaryA14,
                     offset: Offset(0, 4),
                     blurRadius: 12,
                   ),
@@ -331,18 +332,18 @@ class _RingPainter extends CustomPainter {
         ? const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFFB7185), kOver],
+            colors: [AppColors.rose400, kOver],
           )
         : const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFA78BFA), kViolet, Color(0xFFEC4899)],
+            colors: [AppColors.violet400, kViolet, AppColors.pink500],
             stops: [0, 0.55, 1],
           );
     _arc(canvas, size, 0, _ringStroke, outer,
-        Paint()..shader = gradient.createShader(rect), const Color(0x1F7C3AED));
+        Paint()..shader = gradient.createShader(rect), AppColors.secondaryA12);
     _arc(canvas, size, _ringStroke + _ringGap, _innerStroke, inner,
-        Paint()..color = innerColor, const Color(0x141F2937));
+        Paint()..color = innerColor, AppColors.inkA08);
   }
 
   @override

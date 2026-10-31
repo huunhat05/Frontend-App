@@ -10,14 +10,15 @@ import '../../data/models/suggestion.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/nutrition_actions.dart';
 import '../../providers/auth_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../utils/meal_save_operation.dart';
 import '../../providers/subscription_provider.dart';
 import '../pro/paywall_sheet.dart';
 import '../neu/neu.dart';
 import '../app_toast.dart';
 
-const _kInk = Color(0xFF1F2937);
-const _kMuted = Color(0xFF6B7280);
+const _kInk = AppColors.ink;
+const _kMuted = AppColors.textSecondary;
 
 const _kMealTypeName = {
   MealType.breakfast: 'Bữa sáng',
@@ -163,7 +164,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFF7F3FD), Colors.white],
+          colors: [AppColors.suggestionsGradientTop, Colors.white],
           stops: [0, 0.2],
         ),
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -186,7 +187,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
                       height: 4,
                       margin: const EdgeInsets.only(bottom: 14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFDDD6EA),
+                        color: AppColors.sheetBorder,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -201,7 +202,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
                           gradient: LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                            colors: [Color(0xFFA78BFA), Color(0xFF818CF8)],
+                            colors: [AppColors.violet400, AppColors.indigo400],
                           ),
                         ),
                         child: const Icon(Icons.restaurant_menu_rounded,
@@ -239,7 +240,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
                 ],
               ),
             ),
-            const Divider(height: 1, thickness: 1, color: Color(0xFFEFEAF6)),
+            const Divider(height: 1, thickness: 1, color: AppColors.sheetDivider),
             Flexible(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
@@ -304,7 +305,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF5F0FD),
+                color: AppColors.sheetTint,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
@@ -312,14 +313,14 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
                 children: [
                   const Padding(
                     padding: EdgeInsets.only(top: 1),
-                    child: Icon(Icons.lightbulb_rounded, size: 18, color: Color(0xFF8B5CF6)),
+                    child: Icon(Icons.lightbulb_rounded, size: 18, color: AppColors.violet500),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       result.summary,
                       style: GoogleFonts.inter(
-                          fontSize: 13, color: const Color(0xFF3F3A52), height: 1.45),
+                          fontSize: 13, color: AppColors.plumBody, height: 1.45),
                     ),
                   ),
                 ],
@@ -345,7 +346,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
               child: Center(
                 child: Column(
                   children: [
-                    const Icon(Icons.check_circle_outline_rounded, size: 36, color: Color(0xFF16A34A)),
+                    const Icon(Icons.check_circle_outline_rounded, size: 36, color: AppColors.green600),
                     const SizedBox(height: 8),
                     Text(
                       'Không cần ăn thêm cho bữa này',
@@ -374,7 +375,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.refresh_rounded, size: 19, color: Color(0xFF5826A8)),
+                const Icon(Icons.refresh_rounded, size: 19, color: AppColors.violetInk),
                 const SizedBox(width: 6),
                 Text('Gợi ý khác', style: NeuText.button16Ink.copyWith(fontSize: 15)),
               ],
@@ -401,32 +402,32 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
                 label: 'Calo',
                 value: f0(r.calories),
                 unit: 'kcal',
-                color: const Color(0xFF7C3AED),
-                bg: const Color(0xFFF1EAFE))),
+                color: AppColors.gradientEnd,
+                bg: AppColors.tipVioletBg)),
         const SizedBox(width: 8),
         Expanded(
             child: _MacroTile(
                 label: 'Đạm',
                 value: f0(r.proteinG),
                 unit: 'g',
-                color: const Color(0xFFD97706),
-                bg: const Color(0xFFFEF3E2))),
+                color: AppColors.amber600,
+                bg: AppColors.tipOrangeBg)),
         const SizedBox(width: 8),
         Expanded(
             child: _MacroTile(
                 label: 'Béo',
                 value: f0(r.fatG),
                 unit: 'g',
-                color: const Color(0xFFCA8A04),
-                bg: const Color(0xFFFEF9DC))),
+                color: AppColors.yellow600,
+                bg: AppColors.tipYellowBg)),
         const SizedBox(width: 8),
         Expanded(
             child: _MacroTile(
                 label: 'Bột',
                 value: f0(r.carbsG),
                 unit: 'g',
-                color: const Color(0xFF16A34A),
-                bg: const Color(0xFFE8F8EE))),
+                color: AppColors.green600,
+                bg: AppColors.tipGreenBg)),
       ],
     );
   }
@@ -485,11 +486,11 @@ class _MealPicker extends StatelessWidget {
                           gradient: const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
+                            colors: [AppColors.violet500, AppColors.violet700],
                           ),
                           boxShadow: const [
                             BoxShadow(
-                              color: Color(0x596D28D9),
+                              color: AppColors.violet700A35,
                               blurRadius: 10,
                               offset: Offset(0, 4),
                             ),
@@ -533,7 +534,7 @@ class _MealPicker extends StatelessWidget {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     height: 1,
-                    color: on ? Colors.white : const Color(0xFF4B4560),
+                    color: on ? Colors.white : AppColors.plumText,
                   ),
                 ),
               ),
@@ -544,7 +545,7 @@ class _MealPicker extends StatelessWidget {
                   height: 6,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: on ? const Color(0xFFA7F3D0) : const Color(0xFF16A34A),
+                    color: on ? AppColors.emerald200 : AppColors.green600,
                   ),
                 ),
               ],
@@ -603,7 +604,7 @@ class _LoadingSkeletonState extends State<_LoadingSkeleton>
                     child: Container(
                       height: h,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1ECF8),
+                        color: AppColors.neuLavenderCard,
                         borderRadius: BorderRadius.circular(18),
                       ),
                     ),
@@ -679,7 +680,7 @@ class _MacroPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F1F8),
+        color: AppColors.sheetSurface,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -694,7 +695,7 @@ class _MacroPill extends StatelessWidget {
           Text(
             '$label ${value.toStringAsFixed(0)}g',
             style: GoogleFonts.inter(
-                fontSize: 11.5, fontWeight: FontWeight.w600, color: const Color(0xFF4B4560)),
+                fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.plumText),
           ),
         ],
       ),
@@ -751,13 +752,13 @@ class _SuggestionCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1EAFE),
+                  color: AppColors.tipVioletBg,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   '${s.calories.toStringAsFixed(0)} kcal',
                   style: GoogleFonts.inter(
-                      fontSize: 12.5, fontWeight: FontWeight.w800, color: const Color(0xFF6D28D9)),
+                      fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.violet700),
                 ),
               ),
             ],
@@ -767,9 +768,9 @@ class _SuggestionCard extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
-              _MacroPill(label: 'Đạm', value: s.proteinG, color: const Color(0xFFD97706)),
-              _MacroPill(label: 'Béo', value: s.fatG, color: const Color(0xFFEAB308)),
-              _MacroPill(label: 'Bột', value: s.carbsG, color: const Color(0xFF16A34A)),
+              _MacroPill(label: 'Đạm', value: s.proteinG, color: AppColors.amber600),
+              _MacroPill(label: 'Béo', value: s.fatG, color: AppColors.yellow500),
+              _MacroPill(label: 'Bột', value: s.carbsG, color: AppColors.green600),
             ],
           ),
           if (s.reason.isNotEmpty) ...[
@@ -777,7 +778,7 @@ class _SuggestionCard extends StatelessWidget {
             Text(
               s.reason,
               style: GoogleFonts.inter(
-                  fontSize: 12.5, height: 1.45, color: const Color(0xFF57506A)),
+                  fontSize: 12.5, height: 1.45, color: AppColors.plumTextSoft),
             ),
           ],
           const SizedBox(height: 12),
@@ -821,7 +822,7 @@ class _MessageBlock extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 40, color: const Color(0xFF9CA3AF)),
+          Icon(icon, size: 40, color: AppColors.textHint),
           const SizedBox(height: 14),
           Text(
             message,

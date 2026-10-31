@@ -317,12 +317,12 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(28),
               border: Border.all(
-                color: focused ? const Color(0xFFA78BFA) : CoachStyle.line,
+                color: focused ? AppColors.violet400 : CoachStyle.line,
                 width: focused ? 1.6 : 1.2,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF6233C4).withValues(alpha: focused ? .14 : .08),
+                  color: AppColors.violet.withValues(alpha: focused ? .14 : .08),
                   blurRadius: 18,
                   offset: const Offset(0, 6),
                 ),
@@ -349,7 +349,7 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
                       style: GoogleFonts.inter(fontSize: 15, height: 1.45, color: CoachStyle.ink),
                       decoration: neuBareInputDecoration(
                         hintText: state.sending ? 'AI Coach đang trả lời...' : 'Hỏi AI Coach về bữa ăn...',
-                        hintStyle: GoogleFonts.inter(fontSize: 15, height: 1.45, color: const Color(0xFF9CA3AF)),
+                        hintStyle: GoogleFonts.inter(fontSize: 15, height: 1.45, color: AppColors.textHint),
                       ),
                     ),
                   ),

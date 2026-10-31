@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 
 /// Màu dùng chung cho màn kết quả phân tích dinh dưỡng.
@@ -7,25 +8,25 @@ abstract final class ResultStyle {
   static const cardGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFE9D5FF), Color(0xFFFBCFE8)],
+    colors: [AppColors.purple200, AppColors.pink200],
   );
 
   static const purpleGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFA78BFA), Color(0xFF818CF8)],
+    colors: [AppColors.violet400, AppColors.indigo400],
   );
 
   static const yellowGradient = LinearGradient(
-    colors: [Color(0xFFFCD34D), Color(0xFFFBBF24)],
+    colors: [AppColors.amber300, AppColors.amber400],
   );
   static const greenGradient = LinearGradient(
-    colors: [Color(0xFF34D399), Color(0xFF22C55E)],
+    colors: [AppColors.emerald400, AppColors.green500],
   );
 
-  static const ink = Color(0xFF1F2937);
-  static const muted = Color(0xFF6B7280);
-  static const accentPurple = Color(0xFF5826A8);
+  static const ink = AppColors.ink;
+  static const muted = AppColors.textSecondary;
+  static const accentPurple = AppColors.violetInk;
 }
 
 /// Nhãn nút 1 dòng: tự thu nhỏ thay vì xuống dòng khi text scale lớn. [icon]

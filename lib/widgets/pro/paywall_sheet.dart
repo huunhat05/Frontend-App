@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/models/billing.dart';
 import '../../navigation/navigation_types.dart';
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'pro_badge.dart';
 import 'pro_features.dart';
@@ -76,7 +77,7 @@ class _PaywallBody extends StatelessWidget {
       decoration: BoxDecoration(
         color: NeuTones.mainWhite.base,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: const [BoxShadow(color: Color(0x332B2440), blurRadius: 30, offset: Offset(0, 10))],
+        boxShadow: const [BoxShadow(color: AppColors.plumInkA20, blurRadius: 30, offset: Offset(0, 10))],
       ),
       padding: EdgeInsets.fromLTRB(24, 12, 24, 20 + bottom),
       child: SingleChildScrollView(
@@ -90,7 +91,7 @@ class _PaywallBody extends StatelessWidget {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 20),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFD9D3E6),
+                  color: AppColors.sheetGrabber,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),

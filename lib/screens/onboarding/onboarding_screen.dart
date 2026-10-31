@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../providers/onboarding_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/brand/app_logo.dart';
 import '../../widgets/neu/neu.dart';
 
@@ -30,7 +31,7 @@ class _OS {
   );
   static final navPillPlain = GoogleFonts.balooBhai2(
     fontSize: 15, fontWeight: FontWeight.w600,
-    color: const Color(0xFF5A5A5A), letterSpacing: -0.15,
+    color: AppColors.grayDark, letterSpacing: -0.15,
   );
 }
 
@@ -71,7 +72,7 @@ const _slides = [
         'Chụp ảnh khẩu phần ăn để AI nhận diện thức ăn, tính toán calories, protein, carbs, fat tự động. Không cần nhập thủ công.',
     bigCircleUrl: _kBigCircle1,
     smallCircleUrl: _kSmallCircle1,
-    accentColor: Color(0xFFE6D3F4),
+    accentColor: AppColors.onboardingLilac,
   ),
   _Slide(
     title: 'Trợ lý sức khỏe AI',
@@ -79,7 +80,7 @@ const _slides = [
         'Phân tích thói quen ăn uống. Đưa lời khuyên cá nhân hóa. Cảnh báo khi dinh dưỡng không cân bằng.',
     bigCircleUrl: _kBigCircle1,
     smallCircleUrl: _kSmallCircle1,
-    accentColor: Color(0xFFCEE5FA),
+    accentColor: AppColors.onboardingBlue,
   ),
   _Slide(
     title: '"Hôm nay ăn gì?"',
@@ -87,7 +88,7 @@ const _slides = [
         'AI gợi ý thực đơn phù hợp dựa trên mục tiêu dinh dưỡng, sở thích, và xu hướng ăn của bạn.',
     bigCircleUrl: _kBigCircle1,
     smallCircleUrl: _kSmallCircle1,
-    accentColor: Color(0xFFD4F4E6),
+    accentColor: AppColors.onboardingMint,
   ),
 ];
 
@@ -207,7 +208,7 @@ class _SplashView extends StatelessWidget {
                   width: 180,
                   height: 180,
                   decoration: const BoxDecoration(
-                    color: Color(0xFFEEEEEE),
+                    color: AppColors.grayPale,
                     shape: BoxShape.circle,
                   ),
                   child: Center(
@@ -247,7 +248,7 @@ class _FoodCircle extends StatelessWidget {
           errorWidget: (_, __, ___) => Container(
             width: diameter,
             height: diameter,
-            color: const Color(0xFFEEEEEE),
+            color: AppColors.grayPale,
           ),
         ),
       ),
@@ -496,7 +497,7 @@ class _NavPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textStyle = isGradient ? _OS.navPillGradient : _OS.navPillPlain;
-    final fg = isGradient ? Colors.black : const Color(0xFF5A5A5A);
+    final fg = isGradient ? Colors.black : AppColors.grayDark;
 
     final content = Row(
       mainAxisSize: MainAxisSize.min,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'coach_style.dart';
 
@@ -27,7 +28,7 @@ class CoachLimitCard extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFFFDECEC),
+                color: AppColors.coachErrorBg,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(Icons.hourglass_bottom_rounded, size: 20, color: CoachStyle.error),
@@ -81,7 +82,7 @@ class CoachErrorBody extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_rounded, size: 40, color: Color(0xFF9CA3AF)),
+            const Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.textHint),
             const SizedBox(height: 12),
             Text(message, textAlign: TextAlign.center, style: GoogleFonts.inter(color: CoachStyle.muted, fontSize: 14)),
             const SizedBox(height: 16),
@@ -111,7 +112,7 @@ class CoachHistoryLockedBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: Center(
         child: Material(
-          color: const Color(0xFFF0EAFB),
+          color: AppColors.coachChipBg,
           borderRadius: BorderRadius.circular(16),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),

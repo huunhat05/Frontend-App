@@ -10,6 +10,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../constants/app_messages.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/subscription_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/pro/paywall_sheet.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/picked_image.dart';
@@ -18,9 +19,9 @@ import '../../widgets/app_toast.dart';
 
 // ─── Màu pastel cục bộ cho mockup sáng ───────────────────────────────────────
 
-const _kPastelStart = Color(0xFFA78BFA); // tím nhạt
-const _kPastelMid   = Color(0xFF818CF8); // tím-xanh
-const _kPastelEnd   = Color(0xFFF0ABFC); // hồng nhạt
+const _kPastelStart = AppColors.violet400; // tím nhạt
+const _kPastelMid   = AppColors.indigo400; // tím-xanh
+const _kPastelEnd   = AppColors.fuchsia300; // hồng nhạt
 
 const _kPastelGradient = LinearGradient(
   begin: Alignment.topLeft,
@@ -32,16 +33,16 @@ const _kPastelGradient = LinearGradient(
 
 class _CS {
   static final title = GoogleFonts.inter(
-    color: const Color(0xFF1F2937),
+    color: AppColors.ink,
     fontSize: 18,
     fontWeight: FontWeight.w700,
   );
   static final placeholder = GoogleFonts.inter(
-    color: const Color(0xFF6B7280),
+    color: AppColors.textSecondary,
     fontSize: 14,
   );
   static final placeholderDenied = GoogleFonts.inter(
-    color: const Color(0xFF6B7280),
+    color: AppColors.textSecondary,
     fontSize: 13,
     height: 1.5,
   );
@@ -364,7 +365,7 @@ class _CameraScreenState extends State<CameraScreen>
       },
       child: Scaffold(
         // Nền sáng theo mockup mới
-        backgroundColor: const Color(0xFFF7F7F8),
+        backgroundColor: AppColors.cameraBackground,
         body: SafeArea(
           child: Column(
             children: [
@@ -394,7 +395,7 @@ class _CameraScreenState extends State<CameraScreen>
                           icon: Icons.close_rounded,
                           size: 44,
                           iconSize: 24,
-                          iconColor: const Color(0xFF1F2937),
+                          iconColor: AppColors.ink,
                           onPressed: close,
                         ),
                       ),
@@ -414,7 +415,7 @@ class _CameraScreenState extends State<CameraScreen>
                       children: [
                         // Nền sáng cho vùng preview khi chưa có camera
                         Container(
-                          color: const Color(0xFFEDEDF0),
+                          color: AppColors.cameraPlaceholder,
                         ),
                         // Nội dung: ảnh review (nếu có) hoặc live camera preview
                         _reviewImage != null
@@ -594,7 +595,7 @@ class _LoadingPlaceholder extends StatelessWidget {
                 height: 36,
                 child: CircularProgressIndicator(
                   // Dùng tím pastel khớp tông sáng
-                  color: Color(0xFF818CF8),
+                  color: AppColors.indigo400,
                   strokeWidth: 2.5,
                   backgroundColor: Colors.white38,
                 ),
@@ -811,7 +812,7 @@ class _ReviewActionButton extends StatelessWidget {
       size: 64,
       depth: NeuDepth.l,
       iconSize: 28,
-      iconColor: primary ? Colors.white : const Color(0xFF1F2937),
+      iconColor: primary ? Colors.white : AppColors.ink,
       tone: primary ? NeuTones.violet : NeuTones.mainWhite,
       onPressed: onTap,
     );
@@ -945,14 +946,14 @@ class _PhotoQuotaChip extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(out ? Icons.lock_rounded : Icons.auto_awesome_rounded,
-                size: 15, color: out ? const Color(0xFFB91C1C) : const Color(0xFF7C3AED)),
+                size: 15, color: out ? AppColors.errorInk : AppColors.gradientEnd),
             const SizedBox(width: 6),
             Text(
               '${q.remaining}/${q.limit} lượt AI',
               style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: out ? const Color(0xFFB91C1C) : const Color(0xFF1F2937),
+                color: out ? AppColors.errorInk : AppColors.ink,
               ),
             ),
           ],

@@ -245,7 +245,7 @@ class _ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
         boxShadow: t >= 1
             ? const [
                 BoxShadow(
-                  color: Color(0x384C1D95),
+                  color: AppColors.violet900A22,
                   blurRadius: 18,
                   offset: Offset(0, 6),
                 ),
@@ -343,7 +343,7 @@ class _ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
                   spreadRadius: 4,
                 ),
                 const BoxShadow(
-                  color: Color(0x40310A65),
+                  color: AppColors.violetNightA25,
                   blurRadius: 20,
                   offset: Offset(0, 8),
                 ),
@@ -831,7 +831,7 @@ class _SettingItem extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFFB45309),
+                  color: AppColors.amber700,
                 ),
               ),
             ),

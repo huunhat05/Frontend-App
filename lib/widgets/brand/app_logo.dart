@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../theme/app_colors.dart';
+
 /// Màu nền gradient của logo (đầu/cuối), dùng lại cho các mảng thương hiệu.
 abstract final class BrandColors {
-  static const top = Color(0xFFA957D7);
-  static const bottom = Color(0xFFABC1FD);
-  static const deep = Color(0xFF7C3AED);
+  static const top = AppColors.logoTop;
+  static const bottom = AppColors.logoBottom;
+  static const deep = AppColors.gradientEnd;
 
   static const gradient = LinearGradient(
     begin: Alignment.topCenter,
@@ -69,7 +71,7 @@ class BrandWordmark extends StatelessWidget {
   static const _gradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF8E3FD0), Color(0xFF6C5CE7), Color(0xFF6F8BF2)],
+    colors: [AppColors.logoGradientStart, AppColors.logoGradientMid, AppColors.logoGradientEnd],
   );
 
   @override
