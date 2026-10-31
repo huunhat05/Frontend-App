@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/home_summary.dart';
 import '../../navigation/navigation_types.dart';
@@ -48,7 +49,7 @@ class HomeScreen extends ConsumerWidget {
       content = _HomeError(
         message: e is ApiException
             ? e.friendlyMessage
-            : 'Không tải được dữ liệu, vui lòng thử lại.',
+            : AppMessages.loadDataFailed,
         onRetry: () => ref.invalidate(homeSummaryProvider),
       );
     } else if (summary == null) {

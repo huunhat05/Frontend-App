@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
@@ -68,7 +69,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           .forgotPassword(email);
 
       if (!mounted) return;
-      AppToast.info(context, 'Nếu email tồn tại, mã OTP đã được gửi. Vui lòng kiểm tra hộp thư.', icon: Icons.mark_email_unread_outlined);
+      AppToast.info(context, AppMessages.otpSentIfEmailExists, icon: Icons.mark_email_unread_outlined);
       // Chuyển sang màn đặt lại mật khẩu, truyền email qua query param.
       context.go(
         '${AppRoutes.authResetPassword}?email=${Uri.encodeComponent(email)}',
@@ -78,7 +79,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       AppToast.error(context, e.friendlyMessage);
     } catch (e) {
       if (!mounted) return;
-      AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
+      AppToast.error(context, AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

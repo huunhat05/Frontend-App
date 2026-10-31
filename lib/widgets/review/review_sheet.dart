@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/app_review.dart';
 import '../../providers/review_provider.dart';
@@ -256,14 +257,14 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
         setState(() => _done = rating);
       } else {
         // ignore: use_build_context_synchronously -- root navigator context, còn sống sau khi sheet đóng
-        AppToast.success(_toastContext, 'Cảm ơn bạn đã đánh giá Snaf!');
+        AppToast.success(_toastContext, AppMessages.reviewThanks);
       }
     } on ApiException catch (e) {
       // ignore: use_build_context_synchronously
       AppToast.error(_toastContext, e.friendlyMessage);
     } catch (_) {
       // ignore: use_build_context_synchronously
-      AppToast.error(_toastContext, 'Có lỗi xảy ra, vui lòng thử lại.');
+      AppToast.error(_toastContext, AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _sending = false);
     }

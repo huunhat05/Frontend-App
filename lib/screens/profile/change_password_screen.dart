@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/neu/neu.dart';
@@ -49,7 +50,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
           );
 
       if (!mounted) return;
-      AppToast.success(context, 'Đổi mật khẩu thành công. Vui lòng đăng nhập lại.');
+      AppToast.success(context, AppMessages.passwordChanged);
       // Không điều hướng thủ công — state auth vừa đổi sang false sẽ khiến
       // go_router redirect tự đưa người dùng về màn đăng nhập, giống hệt
       // luồng "Đăng xuất" trong profile_screen.dart.
@@ -58,7 +59,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
       AppToast.error(context, e.friendlyMessage);
     } catch (_) {
       if (!mounted) return;
-      AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
+      AppToast.error(context, AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }

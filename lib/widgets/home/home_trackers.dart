@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/home_summary.dart';
 import '../../providers/nutrition_actions.dart';
@@ -359,7 +360,7 @@ class _WeightInputState extends ConsumerState<_WeightInput> {
     if (_saving) return;
     final value = double.tryParse(_controller.text.trim().replaceAll(',', '.'));
     if (value == null || value < 30 || value > 300) {
-      AppToast.error(context, 'Cân nặng phải từ 30 đến 300 kg.');
+      AppToast.error(context, AppMessages.weightOutOfRange);
       return;
     }
     setState(() => _saving = true);
@@ -368,13 +369,13 @@ class _WeightInputState extends ConsumerState<_WeightInput> {
       await ref.read(nutritionActionsProvider).updateWeight(today, value);
       if (!mounted) return;
       FocusScope.of(context).unfocus();
-      AppToast.success(context, 'Đã lưu cân nặng.');
+      AppToast.success(context, AppMessages.weightSaved);
       _controller.clear();
       widget.onDone();
     } on ApiException catch (e) {
       if (mounted) AppToast.error(context, e.friendlyMessage);
     } catch (_) {
-      if (mounted) AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
+      if (mounted) AppToast.error(context, AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _saving = false);
     }

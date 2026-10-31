@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/app_review.dart';
 import '../../data/repositories/review_repository.dart';
@@ -104,7 +105,7 @@ class ReviewAttachments extends ChangeNotifier {
   void add(List<String> paths) {
     final room = kMaxReviewImages - _items.length;
     if (paths.length > room) {
-      onInfo('Chỉ đính kèm tối đa $kMaxReviewImages ảnh');
+      onInfo(AppMessages.maxReviewImages(kMaxReviewImages));
     }
     final fresh = [
       for (final p in paths.take(room < 0 ? 0 : room))
@@ -172,7 +173,7 @@ class ReviewAttachments extends ChangeNotifier {
       if (_disposed) return;
       onError(e is ApiException
           ? e.friendlyMessage
-          : 'Không tải được ảnh lên, vui lòng thử lại.');
+          : AppMessages.imageUploadFailed);
     } finally {
       if (tempPath != null && tempPath != a.sourcePath) {
         try {
@@ -235,7 +236,7 @@ class AttachmentGrid extends StatelessWidget {
       onTouched();
       controller.add([for (final f in files) f.path]);
     } catch (_) {
-      controller.onError('Không mở được thư viện ảnh, vui lòng thử lại.');
+      controller.onError(AppMessages.galleryOpenFailed);
     }
   }
 

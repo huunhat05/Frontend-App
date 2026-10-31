@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../constants/app_messages.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/subscription_provider.dart';
 import '../../widgets/pro/paywall_sheet.dart';
@@ -321,7 +322,7 @@ class _CameraScreenState extends State<CameraScreen>
     } catch (e, st) {
       AppLogger.error(e, st, context: 'camera.pickImage');
       if (!mounted) return;
-      AppToast.error(context, 'Không mở được thư viện ảnh, vui lòng thử lại.');
+      AppToast.error(context, AppMessages.galleryOpenFailed);
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }

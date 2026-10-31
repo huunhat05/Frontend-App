@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/meal_entry.dart';
 import '../../data/models/suggestion.dart';
@@ -94,7 +95,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
       setState(() {
         _error = const ApiException(
           code: 'unknown_error',
-          message: 'Có lỗi xảy ra, vui lòng thử lại.',
+          message: AppMessages.genericError,
         );
         _status = _LoadStatus.error;
       });
@@ -130,11 +131,11 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
       _addOperation = MealSaveOperation();
       if (!mounted || !storage.isCurrentSession(generation)) return;
       setState(() => _addedNames.add(s.name));
-      AppToast.success(context, 'Đã thêm "${s.name}" vào nhật ký');
+      AppToast.success(context, AppMessages.addedSuggestionToDiary(s.name));
     } on ApiException catch (e) {
       _showSnack(e.friendlyMessage);
     } catch (_) {
-      _showSnack('Có lỗi xảy ra, vui lòng thử lại.');
+      _showSnack(AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _addingAny = false);
     }
@@ -285,7 +286,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
     }
     return _MessageBlock(
       icon: Icons.cloud_off_rounded,
-      message: _error?.friendlyMessage ?? 'Có lỗi xảy ra, vui lòng thử lại.',
+      message: _error?.friendlyMessage ?? AppMessages.genericError,
       actionLabel: 'Thử lại',
       onAction: () => _load(),
     );

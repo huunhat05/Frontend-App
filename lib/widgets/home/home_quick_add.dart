@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/home_summary.dart';
 import '../../data/models/meal_entry.dart';
@@ -62,14 +63,14 @@ class _HomeQuickAddCardState extends ConsumerState<HomeQuickAddCard> {
       );
       _operation = MealSaveOperation();
       if (!mounted || !storage.isCurrentSession(generation)) return;
-      AppToast.success(context, 'Đã thêm ${food.name} vào ${_mealName(meal)}');
+      AppToast.success(context, AppMessages.addedFoodToMeal(food.name, _mealName(meal)));
       // Tab Thống kê đang xem hôm nay thì tải lại; Home (+ chi tiết hôm nay,
       // món quen) tải lại theo homeSummaryProvider.
       actions.refreshAfterChange(today).ignore();
     } on ApiException catch (e) {
       if (mounted) AppToast.error(context, e.friendlyMessage);
     } catch (_) {
-      if (mounted) AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
+      if (mounted) AppToast.error(context, AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _pendingName = null);
     }

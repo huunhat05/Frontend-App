@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/daily_nutrition.dart';
 import '../../providers/nutrition_provider.dart';
@@ -162,7 +163,7 @@ class MonthOverview extends ConsumerWidget {
         icon: Icons.cloud_off_rounded,
         message: e is ApiException
             ? e.friendlyMessage
-            : 'Không tải được dữ liệu tháng này.',
+            : AppMessages.loadMonthDataFailed,
         actionLabel: 'Thử lại',
         onAction: () => ref.invalidate(nutritionMonthProvider(key)),
       );

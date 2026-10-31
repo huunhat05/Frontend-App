@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/health_profile.dart';
 import '../../navigation/navigation_types.dart';
@@ -153,7 +154,7 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
       AppToast.error(context, e.friendlyMessage);
     } catch (_) {
       if (!mounted) return;
-      AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
+      AppToast.error(context, AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _saving = false);
     }

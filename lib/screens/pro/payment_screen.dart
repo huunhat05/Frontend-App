@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/billing.dart';
 import '../../data/models/api_response.dart';
 import '../../data/pending_checkout_store.dart';
@@ -186,11 +187,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       case PaymentFlowEvent.leave:
         _leave();
       case PaymentFlowEvent.stillPending:
-        AppToast.info(context, 'Chưa nhận được thanh toán. Nếu đã chuyển, vui lòng đợi thêm ít phút.');
+        AppToast.info(context, AppMessages.paymentNotReceived);
       case PaymentFlowEvent.checkFailed:
-        AppToast.error(context, 'Không kiểm tra được, vui lòng thử lại.');
+        AppToast.error(context, AppMessages.checkPaymentFailed);
       case PaymentFlowEvent.cancelFailed:
-        AppToast.error(context, 'Không huỷ được giao dịch, vui lòng thử lại.');
+        AppToast.error(context, AppMessages.cancelFailed);
     }
   }
 
@@ -239,7 +240,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       text = value.replaceAll(' ', '');
     }
     await Clipboard.setData(ClipboardData(text: text));
-    if (mounted) AppToast.success(context, 'Đã sao chép $label');
+    if (mounted) AppToast.success(context, AppMessages.copied(label));
   }
 
   /// Lưu ảnh QR + thông tin chuyển khoản vào thư viện ảnh (album "Snaf") để
@@ -249,24 +250,24 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     setState(() => _savingQr = true);
     try {
       if (!await Gal.hasAccess(toAlbum: true) && !await Gal.requestAccess(toAlbum: true)) {
-        if (mounted) AppToast.error(context, 'Cần cấp quyền lưu ảnh để tải mã QR.');
+        if (mounted) AppToast.error(context, AppMessages.qrPermissionRequired);
         return;
       }
       final bytes = await QrImageExport.render(_s);
       await Gal.putImageBytes(bytes, album: 'Snaf', name: 'snaf-qr-${_s.id}');
       HapticFeedback.lightImpact();
-      if (mounted) AppToast.success(context, 'Đã lưu mã QR vào thư viện ảnh');
+      if (mounted) AppToast.success(context, AppMessages.qrSaved);
     } on GalException catch (e) {
       if (!mounted) return;
       AppToast.error(
           context,
           switch (e.type) {
-            GalExceptionType.accessDenied => 'Cần cấp quyền lưu ảnh để tải mã QR.',
-            GalExceptionType.notEnoughSpace => 'Máy không đủ dung lượng để lưu ảnh.',
-            _ => 'Không lưu được mã QR, vui lòng chụp màn hình.',
+            GalExceptionType.accessDenied => AppMessages.qrPermissionRequired,
+            GalExceptionType.notEnoughSpace => AppMessages.qrNoSpace,
+            _ => AppMessages.qrSaveFailed,
           });
     } catch (_) {
-      if (mounted) AppToast.error(context, 'Không lưu được mã QR, vui lòng chụp màn hình.');
+      if (mounted) AppToast.error(context, AppMessages.qrSaveFailed);
     } finally {
       if (mounted) setState(() => _savingQr = false);
     }
@@ -277,7 +278,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     if (url == null) return;
     final ok = await launchUrl(Uri.parse(url),
         mode: LaunchMode.externalApplication);
-    if (!ok && mounted) AppToast.error(context, 'Không mở được trang thanh toán.');
+    if (!ok && mounted) AppToast.error(context, AppMessages.paymentPageOpenFailed);
   }
 
   @override

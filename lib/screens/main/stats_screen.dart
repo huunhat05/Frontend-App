@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/meal_entry.dart';
 import '../../providers/nutrition_actions.dart';
@@ -65,7 +66,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     if (trimmed.isEmpty || _savingWeight) return;
     final value = double.tryParse(trimmed);
     if (value == null || value < 30 || value > 300) {
-      _showError('Cân nặng phải từ 30 đến 300 kg.');
+      _showError(AppMessages.weightOutOfRange);
       return;
     }
     setState(() => _savingWeight = true);
@@ -74,7 +75,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     } on ApiException catch (e) {
       _showError(e.friendlyMessage);
     } catch (_) {
-      _showError('Có lỗi xảy ra, vui lòng thử lại.');
+      _showError(AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _savingWeight = false);
     }
@@ -96,7 +97,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       }
       _showError(e.friendlyMessage);
     } catch (_) {
-      _showError('Không tải được dữ liệu ngày này, vui lòng thử lại.');
+      _showError(AppMessages.loadDayDataFailed);
     }
   }
 
@@ -148,7 +149,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           error: (e, _) => _ErrorView(
             message: e is ApiException
                 ? e.friendlyMessage
-                : 'Không tải được dữ liệu, vui lòng thử lại.',
+                : AppMessages.loadDataFailed,
             onRetry: () => ref.invalidate(nutritionDayNotifierProvider),
           ),
           data: (state) {

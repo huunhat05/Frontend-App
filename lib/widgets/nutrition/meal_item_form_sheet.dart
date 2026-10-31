@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/meal_entry.dart';
 import '../../providers/nutrition_provider.dart';
@@ -141,7 +142,7 @@ class _MealItemFormSheetState extends ConsumerState<MealItemFormSheet> {
     } on ApiException catch (e) {
       _showError(e.friendlyMessage);
     } catch (_) {
-      _showError('Có lỗi xảy ra, vui lòng thử lại.');
+      _showError(AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -160,7 +161,7 @@ class _MealItemFormSheetState extends ConsumerState<MealItemFormSheet> {
     } on ApiException catch (e) {
       _showError(e.friendlyMessage);
     } catch (_) {
-      _showError('Có lỗi xảy ra, vui lòng thử lại.');
+      _showError(AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _deleting = false);
     }

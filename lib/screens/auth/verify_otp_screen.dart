@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
@@ -90,14 +91,14 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
           .verifyOtp(widget.email, _otpCtrl.text.trim());
 
       if (!mounted) return;
-      AppToast.success(context, 'Xác thực thành công, hãy đăng nhập');
+      AppToast.success(context, AppMessages.otpVerified);
       context.go(AppRoutes.authLogin);
     } on ApiException catch (e) {
       if (!mounted) return;
       AppToast.error(context, e.friendlyMessage);
     } catch (e) {
       if (!mounted) return;
-      AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
+      AppToast.error(context, AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _isVerifying = false);
     }
@@ -115,14 +116,14 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
           .resendOtp(widget.email);
 
       if (!mounted) return;
-      AppToast.info(context, 'Đã gửi lại mã OTP, kiểm tra email của bạn.', icon: Icons.mark_email_unread_outlined);
+      AppToast.info(context, AppMessages.otpResent, icon: Icons.mark_email_unread_outlined);
       _startCooldown();
     } on ApiException catch (e) {
       if (!mounted) return;
       AppToast.error(context, e.friendlyMessage);
     } catch (e) {
       if (!mounted) return;
-      AppToast.error(context, 'Không gửi được mã, vui lòng thử lại.');
+      AppToast.error(context, AppMessages.otpResendFailed);
     } finally {
       if (mounted) setState(() => _isResending = false);
     }

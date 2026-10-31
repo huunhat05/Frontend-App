@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../constants/app_messages.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/analysis_job_provider.dart';
 import '../../utils/picked_image.dart';
@@ -41,9 +42,9 @@ class AnalysisIndicator extends ConsumerWidget {
     if (!justFinished) return;
     if (ref.read(analysisJobProvider.notifier).resultScreenOpen) return;
     if (next.status == AnalysisStatus.success) {
-      AppToast.success(context, 'AI đã phân tích xong món ăn');
+      AppToast.success(context, AppMessages.analysisDone);
     } else if (next.status == AnalysisStatus.error) {
-      AppToast.error(context, 'Phân tích ảnh chưa thành công');
+      AppToast.error(context, AppMessages.analysisFailed);
     }
   }
 

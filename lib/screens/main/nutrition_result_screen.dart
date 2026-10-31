@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/food_analysis.dart';
 import '../../data/models/meal_entry.dart';
@@ -304,7 +305,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
       case 'network_timeout':
         return 'Kết nối quá hạn — việc phân tích có thể mất một chút thời gian.\nVui lòng thử lại.';
       case 'network_error':
-        return 'Không thể kết nối máy chủ, kiểm tra mạng và thử lại.';
+        return AppMessages.networkError;
       default:
         return e.friendlyMessage;
     }
@@ -418,7 +419,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     } on ApiException catch (e) {
       _showSnack(e.friendlyMessage);
     } catch (_) {
-      _showSnack('Có lỗi xảy ra, vui lòng thử lại.');
+      _showSnack(AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -658,7 +659,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
               : 'Phân tích chưa thành công',
       message: error != null
           ? _friendlyErrorMessage(error)
-          : 'Có lỗi xảy ra, vui lòng thử lại.',
+          : AppMessages.genericError,
       primary: limit
           ? OutcomeAction(
               label: 'Nâng cấp Pro',

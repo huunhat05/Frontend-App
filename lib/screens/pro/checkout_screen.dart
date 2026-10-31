@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/billing.dart';
 import '../../data/pending_checkout_store.dart';
@@ -56,8 +57,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         AppToast.info(
           context,
           session.amount > shown
-              ? 'Ưu đãi đã kết thúc, giá hiện tại là ${formatVnd(session.amount)}.'
-              : 'Giá đã cập nhật: ${formatVnd(session.amount)}.',
+              ? AppMessages.promoEnded(formatVnd(session.amount))
+              : AppMessages.priceUpdated(formatVnd(session.amount)),
         );
       }
       ref.invalidate(planPricingProvider);
@@ -70,7 +71,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         AppToast.error(context, e.friendlyMessage);
       }
     } catch (_) {
-      if (mounted) AppToast.error(context, 'Không tạo được giao dịch, vui lòng thử lại.');
+      if (mounted) AppToast.error(context, AppMessages.createTransactionFailed);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

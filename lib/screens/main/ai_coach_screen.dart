@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/coach_message.dart';
 import '../../providers/home_provider.dart';
@@ -91,7 +92,7 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
   Future<void> _copy(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
-    AppToast.success(context, 'Đã sao chép câu trả lời');
+    AppToast.success(context, AppMessages.coachAnswerCopied);
   }
 
   Future<void> _confirmClear() async {
@@ -128,7 +129,7 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     } on ApiException catch (e) {
       _showSnack(e.friendlyMessage);
     } catch (_) {
-      _showSnack('Có lỗi xảy ra, vui lòng thử lại.');
+      _showSnack(AppMessages.genericError);
     }
   }
 
@@ -206,7 +207,7 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
         child: asyncState.when(
           loading: () => const Center(child: CircularProgressIndicator(color: CoachStyle.violet)),
           error: (e, _) => CoachErrorBody(
-            message: e is ApiException ? e.friendlyMessage : 'Không tải được lịch sử trò chuyện.',
+            message: e is ApiException ? e.friendlyMessage : AppMessages.loadChatHistoryFailed,
             onRetry: () => ref.invalidate(coachChatNotifierProvider),
           ),
           data: (state) => _buildChat(state, isPro: isPro),
