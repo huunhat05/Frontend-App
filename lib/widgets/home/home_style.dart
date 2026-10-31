@@ -19,6 +19,9 @@ const kSubtle = AppColors.textSubtle;
 /// Đỏ hồng đậm cho trạng thái vượt mục tiêu (luôn đi kèm chữ).
 const kOver = AppColors.rose700;
 
+/// Khoảng cách dọc giữa các thẻ của trang chủ.
+const kHomeGap = SizedBox(height: 24);
+
 const kPurpleGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
