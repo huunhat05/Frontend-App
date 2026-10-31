@@ -7,9 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../constants/app_messages.dart';
-import '../../data/models/api_response.dart';
 import '../../data/models/app_review.dart';
 import '../../providers/review_provider.dart';
+import '../../providers/review_sheet_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/review_prompt.dart';
 import '../app_toast.dart';
@@ -72,6 +72,7 @@ class ReviewSheet extends ConsumerStatefulWidget {
 class _ReviewSheetState extends ConsumerState<ReviewSheet> {
   late final TextEditingController _commentCtrl;
   late final ReviewAttachments _attach;
+  late final ReviewSheetNotifier _notifier;
 
   /// Context của root Navigator — còn sống sau khi sheet đóng, dùng để hiện
   /// toast nếu gửi xong khi user đã vuốt đóng sheet.
@@ -82,7 +83,6 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
   AppReview? _existing;
   int _rating = 0;
   List<String> _tags = [];
-  bool _sending = false;
   int? _done;
 
   /// Người dùng đã chạm sao/chip/gõ/đổi ảnh trước khi đánh giá cũ tải xong →
@@ -93,6 +93,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
   void initState() {
     super.initState();
     _toastContext = widget.toastContext;
+    _notifier = ref.read(reviewSheetProvider.notifier);
     // Đánh giá cũ: lấy từ cache nếu Hồ sơ đã tải, không thì gọi API.
     final cached = ref.read(myReviewProvider);
     final review = cached.valueOrNull;
@@ -103,7 +104,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
     _commentCtrl = TextEditingController(text: prev.text)
       ..addListener(() => setState(() {}));
     _attach = ReviewAttachments(
-      repository: ref.read(reviewRepositoryProvider),
+      upload: _notifier.uploadImage,
       onError: (m) => AppToast.error(_toastContext, m),
       onInfo: (m) =>
           AppToast.info(_toastContext, m, icon: Icons.photo_library_rounded),
@@ -123,31 +124,26 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
   }
 
   Future<void> _loadExisting(bool retry) async {
-    if (retry) ref.invalidate(myReviewProvider);
-    final email = await reviewPromptEmail();
-    try {
-      final r = await ref.read(myReviewProvider.future);
-      if (!mounted) return;
-      final prefill = r != null && !_touched;
-      final prev = splitReviewComment(r?.comment);
-      // Gán text ngoài setState: controller có listener gọi setState.
-      if (prefill) _commentCtrl.text = prev.text;
-      setState(() {
-        _existing = r;
-        _loadingExisting = false;
-        if (prefill) {
-          _rating = r.rating;
-          _tags = [...prev.tags];
-        }
-      });
-      if (r != null) {
-        unawaited(markReviewed(email));
-        if (!_touched) _attach.reset(r.images);
-      }
-    } catch (_) {
-      if (!mounted) return;
+    final result = await _notifier.loadExisting(retry: retry);
+    if (!mounted || result == null) return;
+    if (!result.ok) {
       setState(() => _loadingExisting = false);
+      return;
     }
+    final r = result.review;
+    final prefill = r != null && !_touched;
+    final prev = splitReviewComment(r?.comment);
+    // Gán text ngoài setState: controller có listener gọi setState.
+    if (prefill) _commentCtrl.text = prev.text;
+    setState(() {
+      _existing = r;
+      _loadingExisting = false;
+      if (prefill) {
+        _rating = r.rating;
+        _tags = [...prev.tags];
+      }
+    });
+    if (r != null && !_touched) _attach.reset(r.images);
   }
 
   bool get _positive => _rating >= 4;
@@ -173,52 +169,38 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
   }
 
   Future<void> _submit() async {
-    if (_rating == 0 || _sending || _loadingExisting || _attach.uploading) {
+    if (_rating == 0 ||
+        ref.read(reviewSheetProvider).sending ||
+        _loadingExisting ||
+        _attach.uploading) {
       return;
     }
-    setState(() => _sending = true);
     final rating = _rating;
-    final text = joinReviewComment(_tags, _commentCtrl.text);
-    final keys = _attach.keys;
-    // Chốt trước await: sheet có thể bị đóng giữa chừng (ref không dùng được nữa).
-    final repo = ref.read(reviewRepositoryProvider);
-    final cache = ref.read(myReviewProvider.notifier);
-    final email = await reviewPromptEmail();
-    try {
-      final r = await repo.submit(
-        rating: rating,
-        comment: text,
-        imageKeys: keys,
-      );
-      // Đã đăng xuất / đổi tài khoản trong lúc gửi → không ghi cache, cờ của người khác.
-      if (await reviewPromptEmail() != email) return;
-      cache.set(r ??
-          AppReview(
-            rating: rating,
-            comment: text.isEmpty ? null : text,
-            images: [for (final k in keys) ReviewImage(key: k)],
-          ));
-      unawaited(markReviewed(email));
-      if (mounted) {
-        setState(() => _done = rating);
-      } else {
-        // ignore: use_build_context_synchronously -- root navigator context, còn sống sau khi sheet đóng
-        AppToast.success(_toastContext, AppMessages.reviewThanks);
-      }
-    } on ApiException catch (e) {
-      // ignore: use_build_context_synchronously
-      AppToast.error(_toastContext, e.friendlyMessage);
-    } catch (_) {
-      // ignore: use_build_context_synchronously
-      AppToast.error(_toastContext, AppMessages.genericError);
-    } finally {
-      if (mounted) setState(() => _sending = false);
+    final result = await _notifier.submit(
+      rating: rating,
+      comment: joinReviewComment(_tags, _commentCtrl.text),
+      imageKeys: _attach.keys,
+    );
+    switch (result.status) {
+      case ReviewSubmitStatus.ignored:
+        break;
+      case ReviewSubmitStatus.sent:
+        if (mounted) {
+          setState(() => _done = rating);
+        } else {
+          // ignore: use_build_context_synchronously -- root navigator context, còn sống sau khi sheet đóng
+          AppToast.success(_toastContext, AppMessages.reviewThanks);
+        }
+      case ReviewSubmitStatus.failed:
+        // ignore: use_build_context_synchronously
+        AppToast.error(_toastContext, result.message!);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
+    final sending = ref.watch(reviewSheetProvider.select((s) => s.sending));
     final done = _done;
     final editing = _existing != null;
     final title = done != null
@@ -306,7 +288,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                             : _buildForm(commentMax),
                       ),
                     ),
-                    if (done == null) _buildFooter(editing),
+                    if (done == null) _buildFooter(editing, sending),
                   ],
                 ),
               ),
@@ -447,7 +429,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
     );
   }
 
-  Widget _buildFooter(bool editing) {
+  Widget _buildFooter(bool editing, bool sending) {
     return ListenableBuilder(
       listenable: _attach,
       builder: (context, _) {
@@ -459,7 +441,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
             children: [
               NeuButton(
                 onPressed: canSubmit ? _submit : null,
-                loading: _sending,
+                loading: sending,
                 tone: NeuTones.violetPink,
                 height: 52,
                 child: Text(

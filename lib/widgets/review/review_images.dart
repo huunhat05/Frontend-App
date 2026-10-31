@@ -9,7 +9,6 @@ import 'package:path_provider/path_provider.dart';
 import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/app_review.dart';
-import '../../data/repositories/review_repository.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/picked_image.dart';
 
@@ -56,13 +55,14 @@ class Attachment {
 /// controller không giữ BuildContext.
 class ReviewAttachments extends ChangeNotifier {
   ReviewAttachments({
-    required this.repository,
+    required this.upload,
     required this.onError,
     required this.onInfo,
     List<ReviewImage> initial = const [],
   }) : _items = _fromReview(initial);
 
-  final ReviewRepository repository;
+  /// Upload 1 ảnh (đường dẫn file đã nén) → key tmp/... của server.
+  final Future<ReviewImage> Function(String path) upload;
   final void Function(String message) onError;
   final void Function(String message) onInfo;
 
@@ -155,7 +155,7 @@ class ReviewAttachments extends ChangeNotifier {
     String? tempPath;
     try {
       tempPath = await _compress(a.sourcePath!);
-      final image = await repository.uploadImage(tempPath);
+      final image = await upload(tempPath);
       if (_find(a.id) == null) return; // đã bị xoá trong lúc upload
       a.key = image.key;
       a.status = AttachmentStatus.ready;
