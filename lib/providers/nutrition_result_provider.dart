@@ -368,6 +368,8 @@ class NutritionResultNotifier
   /// đã có thay đổi mới hơn xen vào.
   void _scheduleRescore() {
     if (_items.isEmpty) {
+      // Huỷ lần chấm đang chờ/đang bay, không thì điểm cũ hiện lại khi đã hết món.
+      _scoreRunner.cancel();
       _score = null;
       _scoring = false;
       _publish();

@@ -285,13 +285,17 @@ void main() {
       expect(s().score!.value, 72);
     });
 
-    test('xoa het mon -> diem null ngay lap tuc', () {
+    test('xoa het mon -> diem null ngay lap tuc, khong cham lai', () async {
       start(initialJob: _job(1, status: AnalysisStatus.success, result: _okResult));
-      flow().removeItem('ai_0');
+      flow().removeItem('ai_0'); // con 1 mon -> len lich cham lai
       flow().removeItem('ai_1');
       expect(s().items, isEmpty);
       expect(s().score, isNull);
       expect(s().scoring, isFalse);
+
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(repo.scores, isEmpty);
+      expect(s().score, isNull);
     });
 
     test('doi loai bua cham lai theo loai bua moi; doi ngay chi doi ngay', () async {
