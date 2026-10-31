@@ -1,18 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/demo/demo_repositories.dart';
 import '../data/models/billing.dart';
 import '../data/models/entitlements.dart';
 import '../data/repositories/subscription_repository.dart';
 import 'auth_provider.dart';
-import 'demo_provider.dart';
 
 // ── Repository provider ────────────────────────────────────────────────────────
 
 final subscriptionRepositoryProvider = Provider<SubscriptionRepository>((ref) {
-  if (ref.watch(demoSessionProvider)) {
-    return DemoSubscriptionRepository(ref.watch(demoStoreProvider));
-  }
   return DioSubscriptionRepository(ref.read(apiClientProvider));
 });
 

@@ -10,8 +10,7 @@ Tài liệu này mô tả kiến trúc code để nắm nhanh trước khi phát
   món và AI Coach.
 - **Phạm vi repo:** frontend Flutter, chỉ chạy trên điện thoại (**Android**, khoá màn
   hình dọc). Chưa có target iOS. Bản web được phát triển riêng (Next.js).
-- **Backend:** repo `Backend-App` (Spring Boot). Mọi dữ liệu đi qua REST API; app còn có
-  **chế độ demo** thay toàn bộ lớp dữ liệu bằng bản giả trong bộ nhớ.
+- **Backend:** repo `Backend-App` (Spring Boot). Mọi dữ liệu đi qua REST API.
 
 ## 2. Stack công nghệ
 
@@ -36,15 +35,13 @@ screens/ + widgets/        Giao diện. Đọc state qua ref.watch, gọi hành 
 providers/                 Riverpod: state theo màn / theo tính năng.
         │
 data/repositories/         Interface + bản thật (Dio*) gọi API.
-data/demo/                 Bản giả (Demo*) dùng chung DemoStore — cho chế độ demo.
         │
 data/api_client.dart       Dio: gắn access token, tự refresh khi gặp 401.
 data/token_storage.dart    Access / refresh token trong secure storage.
 ```
 
-Mỗi tính năng có một `*RepositoryProvider` quyết định dùng bản thật hay bản demo dựa
-trên `demoSessionProvider`. Màn hình và notifier không biết mình đang chạy với dữ liệu
-nào.
+Mỗi tính năng có một `*RepositoryProvider` trả bản `Dio*`; test thay bằng bản giả qua
+`overrideWithValue` (xem `test/helpers/fake_repositories.dart`).
 
 ## 4. Điều hướng
 
@@ -81,7 +78,7 @@ có thể chọn không hiện lại.
   profile, nutrition, coach, app status). Sửa các provider này xong phải chạy
   `dart run build_runner build --delete-conflicting-outputs`. Không sửa tay `*.g.dart`.
 - Một số provider viết tay (`home_provider.dart`, `subscription_provider.dart`,
-  `demo_provider.dart`, và `nutritionMonthProvider`).
+  và `nutritionMonthProvider`).
 - Dữ liệu phụ thuộc nhau được làm mới bằng `ref.invalidate`: ví dụ thêm / sửa món hoặc
   ghi cân nặng sẽ làm mới cả `homeSummaryProvider` để điểm và nhiệm vụ ở Home cập nhật.
 - Quyền theo gói (lượt AI còn lại, số ngày lịch sử xem được) nằm ở
@@ -99,25 +96,16 @@ có thể chọn không hiện lại.
   để trang không chói.
 - **`app_colors.dart` / `app_theme.dart`** — màu thương hiệu và `ThemeData` Material 3.
 
-## 7. Chế độ demo
-
-- Bật bằng `kDemoLoginEnabled` (`SNAF_DEMO_LOGIN`; mặc định bật ở debug, tắt ở release).
-- Đăng nhập tài khoản demo → `demoSessionProvider` = `true` → mọi repository provider
-  trả bản `Demo*`, tất cả dùng chung một `DemoStore` trong bộ nhớ.
-- Các quy tắc tính toán phía backend (điểm bữa ăn, điểm và nhiệm vụ ở Home, gợi ý món)
-  được **viết lại bằng Dart** trong `lib/data/demo/`. Khi đổi quy tắc ở backend cần cập
-  nhật cả bản demo, nếu không số liệu demo sẽ lệch với bản thật.
-
-## 8. Test
+## 7. Test
 
 `test/` có unit test và widget test (model, điểm bữa ăn, luồng thanh toán, màn Pro, màn Thống kê...). Chạy bằng `flutter test`.
 
 Chưa có test cho: trang Home, chế độ Tháng, camera, hộp thoại thông báo.
 
-## 9. Lưu ý khi phát triển
+## 8. Lưu ý khi phát triển
 
 - Thêm API mới: model trong `data/models/`, interface + bản `Dio*` trong
-  `data/repositories/`, bản `Demo*` trong `data/demo/`, rồi provider.
+  `data/repositories/`, rồi provider.
 - Ảnh món ăn dùng URL ký tạm (query đổi mỗi lần tải) — khi hiển thị bằng
   `CachedNetworkImage` phải đặt `cacheKey` bỏ phần query, nếu không ảnh sẽ tải lại liên tục.
 

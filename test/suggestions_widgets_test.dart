@@ -4,16 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:snaf/data/models/meal_entry.dart';
 import 'package:snaf/providers/auth_provider.dart';
-import 'package:snaf/providers/demo_provider.dart';
+import 'package:snaf/providers/nutrition_provider.dart';
+import 'helpers/fake_repositories.dart';
 import 'package:snaf/widgets/nutrition/suggestions/suggestions_meal_picker.dart';
 import 'package:snaf/widgets/nutrition/suggestions/suggestions_states.dart';
 import 'package:snaf/widgets/nutrition/suggestions_sheet.dart';
-
-// Dùng dữ liệu demo thay cho backend thật.
-class _DemoSession extends DemoSessionNotifier {
-  @override
-  bool build() => true;
-}
 
 class _FakeAuth extends AuthNotifier {
   @override
@@ -21,7 +16,7 @@ class _FakeAuth extends AuthNotifier {
 }
 
 void main() {
-  testWidgets('SuggestionsSheet shows header, skeleton, then demo result',
+  testWidgets('SuggestionsSheet shows header, skeleton, then result',
       (tester) async {
     tester.view.physicalSize = const Size(900, 2400);
     tester.view.devicePixelRatio = 2.0;
@@ -29,7 +24,7 @@ void main() {
 
     await tester.pumpWidget(ProviderScope(
       overrides: [
-        demoSessionProvider.overrideWith(_DemoSession.new),
+        nutritionRepositoryProvider.overrideWithValue(FakeNutritionRepository()),
         authNotifierProvider.overrideWith(_FakeAuth.new),
       ],
       child: MaterialApp(

@@ -1,15 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/demo/demo_review_repository.dart';
 import '../data/models/app_review.dart';
 import '../data/repositories/review_repository.dart';
 import 'auth_provider.dart';
-import 'demo_provider.dart';
 
 // ── Repository provider ────────────────────────────────────────────────────────
 
 final reviewRepositoryProvider = Provider<ReviewRepository>((ref) {
-  if (ref.watch(demoSessionProvider)) return DemoReviewRepository();
   return DioReviewRepository(ref.read(apiClientProvider));
 });
 

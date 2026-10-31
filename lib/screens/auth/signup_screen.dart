@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants/app_messages.dart';
+import '../../utils/validators.dart';
 import '../../data/models/api_response.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../navigation/navigation_types.dart';
@@ -48,13 +49,6 @@ class SignupScreen extends ConsumerStatefulWidget {
   @override
   ConsumerState<SignupScreen> createState() => _SignupScreenState();
 }
-
-// Simple email format regex (mirrors login_screen.dart).
-final _emailRegexSS = RegExp(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$');
-
-// Regex mật khẩu (mirrors reset_password_screen.dart + backend RegisterRequest):
-// ít nhất 1 chữ thường, 1 chữ hoa, 1 chữ số.
-final _passwordRegexSS = RegExp(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$');
 
 class _SignupScreenState extends ConsumerState<SignupScreen> {
   final _formKey = GlobalKey<FormState>();
@@ -241,7 +235,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 if (v == null || v.trim().isEmpty) {
                   return 'Vui lòng nhập email';
                 }
-                if (!_emailRegexSS.hasMatch(v.trim())) {
+                if (!isValidEmail(v.trim())) {
                   return 'Email không hợp lệ';
                 }
                 return null;
@@ -272,9 +266,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 if (v == null || v.isEmpty) {
                   return 'Vui lòng nhập mật khẩu';
                 }
-                if (v.length < 8) return 'Tối thiểu 8 ký tự';
-                if (v.length > 64) return 'Tối đa 64 ký tự';
-                if (!_passwordRegexSS.hasMatch(v)) {
+                if (v.length < kPasswordMinLength) return 'Tối thiểu 8 ký tự';
+                if (v.length > kPasswordMaxLength) return 'Tối đa 64 ký tự';
+                if (!hasPasswordMix(v)) {
                   return 'Mật khẩu cần có chữ hoa, chữ thường và chữ số';
                 }
                 return null;

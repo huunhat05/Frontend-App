@@ -2,8 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import 'demo/demo_store.dart' show kDemoLoginEnabled;
-
 // ── Token storage (flutter_secure_storage backed) ─────────────────────────────
 // Lưu JWT trong keychain / keystore. Dùng MỘT instance cho cả app (provider).
 //
@@ -17,9 +15,6 @@ class TokenStorage {
   static const _kAccessToken = 'snaf_access_token';
   static const _kRefreshToken = 'snaf_refresh_token';
   static const _kEmail = 'snaf_user_email';
-
-  /// Token giả lưu khi đăng nhập tài khoản demo (xem data/demo/demo_store.dart).
-  static const demoAccessToken = 'snaf-demo-access-token';
 
   // Không truyền AndroidOptions: bản 10 bỏ encryptedSharedPreferences và tự
   // chuyển dữ liệu cũ sang cipher mới ở lần đọc đầu (migrateOnAlgorithmChange
@@ -90,17 +85,6 @@ class TokenStorage {
     });
   }
 
-  /// Lưu phiên demo: token giả + email hiển thị ở profile.
-  Future<void> saveDemoSession(String email) async {
-    final generation = beginSession();
-    await saveTokensForSession(
-      expectedGeneration: generation,
-      accessToken: demoAccessToken,
-      refreshToken: demoAccessToken,
-      email: email,
-    );
-  }
-
   // ── Đọc ─────────────────────────────────────────────────────────────────────
 
   Future<String?> readAccessToken() => _serial(() => _safeRead(_kAccessToken));
@@ -108,10 +92,6 @@ class TokenStorage {
   Future<String?> readRefreshToken() => _serial(() => _safeRead(_kRefreshToken));
 
   Future<String?> readUserEmail() => _serial(() => _safeRead(_kEmail));
-
-  /// true khi token đang lưu là của tài khoản demo và build cho phép demo.
-  Future<bool> isDemoSession() async =>
-      kDemoLoginEnabled && await readAccessToken() == demoAccessToken;
 
   /// Có access token hay không (không kiểm tra hạn).
   Future<bool> hasToken() async {
@@ -123,10 +103,6 @@ class TokenStorage {
   /// (vd đơn thanh toán đang chờ), quyền vẫn do server kiểm.
   Future<String?> readAccountId() => _serial(() async {
         final token = await _safeRead(_kAccessToken);
-        if (token == demoAccessToken && kDemoLoginEnabled) {
-          final email = await _safeRead(_kEmail);
-          return email == null ? null : 'demo:$email';
-        }
         return _jwtSubject(token);
       });
 

@@ -123,13 +123,6 @@ String fmtInt(num v) {
   return buf.toString();
 }
 
-const kMealLabel = {
-  MealType.breakfast: 'Bữa sáng',
-  MealType.lunch: 'Bữa trưa',
-  MealType.dinner: 'Bữa tối',
-  MealType.snack: 'Bữa phụ',
-};
-
 const kMealShort = {
   MealType.breakfast: 'Sáng',
   MealType.lunch: 'Trưa',

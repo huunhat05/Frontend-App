@@ -3,17 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 
-import 'package:snaf/providers/demo_provider.dart';
+import 'package:snaf/providers/nutrition_provider.dart';
+import 'package:snaf/providers/home_provider.dart';
+import 'helpers/fake_repositories.dart';
 import 'package:snaf/screens/main/stats_screen.dart';
 
-// Dùng dữ liệu demo (DemoNutritionRepository) thay cho backend thật.
-class _DemoSession extends DemoSessionNotifier {
-  @override
-  bool build() => true;
-}
-
 Widget _app() => ProviderScope(
-      overrides: [demoSessionProvider.overrideWith(_DemoSession.new)],
+      overrides: [nutritionRepositoryProvider.overrideWithValue(FakeNutritionRepository()), homeRepositoryProvider.overrideWithValue(FakeHomeRepository())],
       child: const MaterialApp(home: StatsScreen()),
     );
 
@@ -23,10 +19,10 @@ void main() {
   testWidgets('StatsScreen renders without layout exceptions', (tester) async {
     await tester.pumpWidget(_app());
 
-    // Pump once — shows loading indicator (before demo 250ms delay resolves)
+    // Pump once — shows loading indicator (before data resolves)
     expect(tester.takeException(), isNull);
 
-    // Resolve the 250ms demo delay + any post-frame microtasks
+    // Resolve the fake repository futures + any post-frame microtasks
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.takeException(), isNull);
 

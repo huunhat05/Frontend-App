@@ -3,13 +3,16 @@ import 'food_analysis.dart';
 /// Loại bữa ăn — xác định màu label trong timeline và thứ tự hiển thị.
 /// Thứ tự cố định theo contract: BREAKFAST, LUNCH, DINNER, SNACK.
 enum MealType {
-  breakfast('BREAKFAST'),
-  lunch('LUNCH'),
-  dinner('DINNER'),
-  snack('SNACK');
+  breakfast('BREAKFAST', 'Bữa sáng'),
+  lunch('LUNCH', 'Bữa trưa'),
+  dinner('DINNER', 'Bữa tối'),
+  snack('SNACK', 'Bữa phụ');
 
   final String apiValue;
-  const MealType(this.apiValue);
+
+  /// Tên hiển thị tiếng Việt: 'Bữa sáng', 'Bữa trưa', ...
+  final String label;
+  const MealType(this.apiValue, this.label);
 
   static MealType fromApi(String value) {
     for (final t in MealType.values) {
@@ -190,13 +193,6 @@ class MealEntry {
     this.score,
   });
 
-  static const _nameByType = {
-    MealType.breakfast: 'Bữa sáng',
-    MealType.lunch: 'Bữa trưa',
-    MealType.dinner: 'Bữa tối',
-    MealType.snack: 'Bữa phụ',
-  };
-
   factory MealEntry.fromJson(Map<String, dynamic> json) {
     final type = MealType.fromApi(json['mealType'] as String);
     final totals = json['totals'] as Map<String, dynamic>?;
@@ -207,7 +203,7 @@ class MealEntry {
     return MealEntry(
       id: json['id'] as String?,
       type: type,
-      name: _nameByType[type]!,
+      name: type.label,
       time: json['eatenTime'] as String?,
       calories: (totals?['calories'] as num?)?.toDouble() ?? 0,
       fatG: (totals?['fatG'] as num?)?.toDouble() ?? 0,

@@ -2,17 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:snaf/providers/demo_provider.dart';
+import 'package:snaf/providers/coach_provider.dart';
+import 'helpers/fake_repositories.dart';
 import 'package:snaf/screens/main/ai_coach_screen.dart';
 
-// Dùng dữ liệu demo (DemoCoachRepository) thay cho backend thật.
-class _DemoSession extends DemoSessionNotifier {
-  @override
-  bool build() => true;
-}
-
 Widget _app() => ProviderScope(
-      overrides: [demoSessionProvider.overrideWith(_DemoSession.new)],
+      overrides: [coachRepositoryProvider.overrideWithValue(FakeCoachRepository())],
       child: const MaterialApp(home: AiCoachScreen()),
     );
 

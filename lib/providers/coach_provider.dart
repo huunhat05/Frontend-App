@@ -1,11 +1,9 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../data/demo/demo_repositories.dart';
 import '../data/models/api_response.dart';
 import '../data/models/coach_message.dart';
 import '../data/repositories/coach_repository.dart';
 import 'auth_provider.dart';
-import 'demo_provider.dart';
 import 'subscription_provider.dart';
 
 part 'coach_provider.g.dart';
@@ -13,9 +11,6 @@ part 'coach_provider.g.dart';
 // ── Repository provider ────────────────────────────────────────────────────────
 
 final coachRepositoryProvider = Provider<CoachRepository>((ref) {
-  if (ref.watch(demoSessionProvider)) {
-    return DemoCoachRepository(ref.watch(demoStoreProvider));
-  }
   final apiClient = ref.read(apiClientProvider);
   return DioCoachRepository(apiClient);
 });

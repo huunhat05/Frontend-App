@@ -1,17 +1,14 @@
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import '../data/demo/demo_repositories.dart';
 import '../data/models/app_status.dart';
 import '../data/repositories/app_status_repository.dart';
 import 'auth_provider.dart';
-import 'demo_provider.dart';
 
 part 'app_status_provider.g.dart';
 
 // ── Repository provider ───────────────────────────────────────────────────────
 
 final appStatusRepositoryProvider = Provider<AppStatusRepository>((ref) {
-  if (ref.watch(demoSessionProvider)) return const DemoAppStatusRepository();
   final apiClient = ref.read(apiClientProvider);
   return DioAppStatusRepository(apiClient);
 });

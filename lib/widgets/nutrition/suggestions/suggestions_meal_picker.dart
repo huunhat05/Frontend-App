@@ -5,13 +5,6 @@ import '../../../data/models/meal_entry.dart';
 import '../../../theme/app_colors.dart';
 import '../../neu/neu.dart';
 
-const _kMealTypeName = {
-  MealType.breakfast: 'Bữa sáng',
-  MealType.lunch: 'Bữa trưa',
-  MealType.dinner: 'Bữa tối',
-  MealType.snack: 'Bữa phụ',
-};
-
 /// Chọn bữa: rãnh lõm 4 ô bằng nhau + thumb tím trượt; bữa đã ghi có chấm xanh.
 class SuggestionsMealPicker extends StatelessWidget {
   final MealType? selected;
@@ -84,7 +77,7 @@ class SuggestionsMealPicker extends StatelessWidget {
     return Semantics(
       button: true,
       selected: on,
-      label: '${_kMealTypeName[t]!}${isLogged ? ', đã ghi' : ''}',
+      label: '${t.label}${isLogged ? ', đã ghi' : ''}',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => onSelect(t),
@@ -94,7 +87,7 @@ class SuggestionsMealPicker extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  _kMealTypeName[t]!,
+                  t.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.baloo2(

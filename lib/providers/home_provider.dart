@@ -1,13 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/demo/demo_repositories.dart';
 import '../data/models/daily_nutrition.dart';
 import '../data/models/home_summary.dart';
 import '../data/models/meal_entry.dart';
 import '../data/repositories/home_repository.dart';
 import '../data/repositories/nutrition_repository.dart' show formatApiDate;
 import 'auth_provider.dart';
-import 'demo_provider.dart';
 import 'nutrition_provider.dart';
 
 /// Updated on foreground resume when the calendar day changes.
@@ -17,9 +15,6 @@ final currentDayProvider = StateProvider<DateTime>((ref) {
 });
 
 final homeRepositoryProvider = Provider<HomeRepository>((ref) {
-  if (ref.watch(demoSessionProvider)) {
-    return DemoHomeRepository(ref.watch(demoStoreProvider));
-  }
   return DioHomeRepository(ref.read(apiClientProvider));
 });
 

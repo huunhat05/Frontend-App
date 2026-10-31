@@ -3,18 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:snaf/data/demo/demo_store.dart';
-import 'package:snaf/data/models/api_response.dart';
 import 'package:snaf/data/models/billing.dart';
 import 'package:snaf/data/models/entitlements.dart';
-import 'package:snaf/data/models/meal_entry.dart';
-import 'package:snaf/data/demo/demo_repositories.dart';
 import 'package:snaf/data/repositories/subscription_repository.dart';
 import 'package:snaf/providers/auth_provider.dart';
 import 'package:snaf/providers/coach_provider.dart';
 import 'package:snaf/providers/subscription_provider.dart';
 import 'package:snaf/screens/pro/checkout_screen.dart';
 import 'package:snaf/screens/pro/pro_screen.dart';
+
+import 'helpers/fake_repositories.dart';
 
 Entitlements _free() => const Entitlements(
       plan: PlanType.free,
@@ -119,54 +117,6 @@ void main() {
     expect(BillingCycle.yearly.savePercent, 32);
   });
 
-  group('DemoStore gói Free/Pro', () {
-    test('Free: hết 3 lượt chụp thì báo ai_daily_limit_exceeded', () {
-      final store = DemoStore();
-      for (var i = 0; i < 3; i++) {
-        store.analyzeImage(mealType: MealType.lunch);
-      }
-      expect(
-        () => store.analyzeImage(mealType: MealType.lunch),
-        throwsA(isA<ApiException>().having((e) => e.code, 'code', 'ai_daily_limit_exceeded')),
-      );
-      expect(store.entitlements().photoAnalysis.remaining, 0);
-    });
-
-    test('Free: ngày quá 30 ngày → pro_required; lên Pro thì xem được', () {
-      final store = DemoStore()..qrConfirmDelay = Duration.zero;
-      final old = DateTime.now().subtract(const Duration(days: 45));
-      expect(
-        () => store.dayData(old),
-        throwsA(isA<ApiException>().having((e) => e.code, 'code', 'pro_required')),
-      );
-      final s = store.createCheckout(BillingCycle.monthly, PaymentMethod.bankQr);
-      expect(store.checkoutStatus(s.id), CheckoutStatus.paid);
-      expect(() => store.dayData(old), returnsNormally);
-    });
-
-    test('Thanh toán QR xác nhận xong thì lên Pro, hỏi lại không cộng thêm', () {
-      final store = DemoStore()..qrConfirmDelay = Duration.zero;
-      final s = store.createCheckout(BillingCycle.monthly, PaymentMethod.bankQr);
-      expect(store.checkoutStatus(s.id), CheckoutStatus.paid);
-      expect(store.entitlements().isPro, isTrue);
-      expect(store.entitlements().source, PlanSource.payment);
-      // Hỏi lại vẫn là đã thanh toán, không cộng thêm tháng.
-      final until = store.entitlements().expiresAt;
-      expect(store.checkoutStatus(s.id), CheckoutStatus.paid);
-      expect(store.entitlements().expiresAt, until);
-    });
-
-    test('QR: còn chờ ngay sau khi tạo, huỷ thì thành canceled', () {
-      final store = DemoStore();
-      final s = store.createCheckout(BillingCycle.yearly, PaymentMethod.bankQr);
-      expect(s.qrPayload, isNotNull);
-      expect(s.amount, 559000);
-      expect(store.checkoutStatus(s.id), CheckoutStatus.pending);
-      store.cancelCheckout(s.id);
-      expect(store.checkoutStatus(s.id), CheckoutStatus.canceled);
-    });
-  });
-
   group('EntitlementsNotifier', () {
     late _PendingRepo repo;
     late ProviderContainer container;
@@ -256,23 +206,15 @@ void main() {
       expect(s.qrImageUrl, 'https://img/qr.png');
       expect(s.qrPayload, isNull);
     });
-
-    test('demo: tài khoản giả rõ ràng', () {
-      final s = DemoStore().createCheckout(BillingCycle.monthly, PaymentMethod.bankQr);
-      expect(s.accountNumber, '0000000000');
-      expect(s.accountName, 'SNAF DEMO');
-    });
   });
 
   group('AI Coach phản ứng khi đổi gói', () {
     test('Free hết lượt -> lên Pro thì quota/historyLocked được tải lại', () async {
-      final store = DemoStore()..qrConfirmDelay = Duration.zero;
-      for (var i = 0; i < 5; i++) {
-        store.sendCoachMessage('hi $i');
-      }
+      final coachRepo = FakeCoachRepository(dailyLimit: 5, used: 5)
+        ..historyLocked = true;
       final container = ProviderContainer(overrides: [
-        entitlementsProvider.overrideWith(() => _FixedEntitlements(store.entitlements())),
-        coachRepositoryProvider.overrideWithValue(DemoCoachRepository(store)),
+        entitlementsProvider.overrideWith(() => _FixedEntitlements(_free())),
+        coachRepositoryProvider.overrideWithValue(coachRepo),
       ]);
       addTearDown(container.dispose);
       final sub = container.listen(coachChatNotifierProvider, (_, __) {});
@@ -280,11 +222,15 @@ void main() {
       await container.read(entitlementsProvider.future);
       var coach = await container.read(coachChatNotifierProvider.future);
       expect(coach.limitReached, isTrue);
+      expect(coach.historyLocked, isTrue);
 
-      final s = store.createCheckout(BillingCycle.monthly, PaymentMethod.bankQr);
-      expect(store.checkoutStatus(s.id), CheckoutStatus.paid);
-      container.read(entitlementsProvider.notifier).state = AsyncData(store.entitlements());
-      await Future<void>.delayed(const Duration(seconds: 2));
+      // Backend sau thanh toán: hạn mức 20/ngày, không còn khoá lịch sử.
+      coachRepo
+        ..dailyLimit = 20
+        ..used = 0
+        ..historyLocked = false;
+      container.read(entitlementsProvider.notifier).state = AsyncData(_pro());
+      await Future<void>.delayed(const Duration(milliseconds: 200));
 
       coach = container.read(coachChatNotifierProvider).requireValue;
       expect(coach.limitReached, isFalse);

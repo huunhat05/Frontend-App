@@ -4,8 +4,7 @@
 
 Snaf là ứng dụng **Flutter** dành cho điện thoại (**Android**, khoá màn hình dọc). Bản web
 được phát triển riêng (Next.js, repo `Frontend-Webapp`). Repo này chứa toàn bộ frontend: giao diện, điều hướng, state management và
-lớp gọi API. App kết nối **backend thật** (repo `Backend-App`); ngoài ra có **chế độ
-demo** chạy hoàn toàn bằng dữ liệu giả trong máy để xem giao diện mà không cần server.
+lớp gọi API. App kết nối **backend thật** (repo `Backend-App`).
 
 Các chức năng chính:
 
@@ -50,14 +49,6 @@ flutter run                    # thiết bị / máy ảo Android đang kết n�
 Mặc định app gọi backend ở `https://snaf.xemtruyen.live/api/v1`. Đổi sang server khác
 bằng `--dart-define` (xem mục 3).
 
-### Chế độ demo (không cần backend)
-
-Ở màn đăng nhập, dùng tài khoản demo `khoi@gmail.com` / `12345`. Khi đó mọi dữ liệu
-(nhật ký, gợi ý, Coach, thanh toán...) do `lib/data/demo/` sinh ra trong bộ nhớ.
-
-- Bản debug (`flutter run`): tài khoản demo **bật sẵn**.
-- Bản release: **tắt** theo mặc định, phải bật bằng `--dart-define=SNAF_DEMO_LOGIN=true`.
-
 ---
 
 ## 3. Cấu hình lúc build (`--dart-define`)
@@ -66,7 +57,6 @@ bằng `--dart-define` (xem mục 3).
 | -------------------------- | ----------------------------------------- | -------------------------------------------------------------- |
 | `SNAF_API_BASE_URL`        | `https://snaf.xemtruyen.live/api/v1`      | Địa chỉ backend                                                |
 | `GOOGLE_SERVER_CLIENT_ID`  | client ID trong `lib/data/api_client.dart` | OAuth client loại "Web" để đăng nhập Google                    |
-| `SNAF_DEMO_LOGIN`          | `true` ở debug, `false` ở release         | Cho phép đăng nhập tài khoản demo                              |
 
 Ví dụ:
 
@@ -113,8 +103,7 @@ Frontend-App/
 │   │   ├── api_client.dart       # Dio + gắn token + tự refresh khi 401
 │   │   ├── token_storage.dart    # Lưu access/refresh token
 │   │   ├── models/               # Model dữ liệu từ API
-│   │   ├── repositories/         # Interface + bản gọi API thật (Dio*)
-│   │   └── demo/                 # Bản giả cho chế độ demo (Demo* + DemoStore)
+│   │   └── repositories/         # Interface + bản gọi API thật (Dio*)
 │   ├── navigation/               # go_router: route, redirect, shell có thanh nav
 │   ├── providers/                # State management (Riverpod)
 │   ├── screens/

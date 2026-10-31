@@ -4,12 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../constants/app_messages.dart';
-import '../../data/models/api_response.dart';
 import '../../data/models/billing.dart';
-import '../../data/pending_checkout_store.dart';
 import '../../navigation/navigation_types.dart';
-import '../../providers/auth_provider.dart';
+import '../../providers/checkout_provider.dart';
 import '../../providers/subscription_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_toast.dart';
@@ -34,47 +31,21 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   late BillingCycle _cycle = widget.initialCycle;
   late final List<PaymentMethod> _methods = PaymentMethod.available();
   late PaymentMethod _method = _methods.first;
-  bool _submitting = false;
 
-  Future<void> _pay() async {
-    if (_submitting) return;
-    final storage = ref.read(tokenStorageProvider);
-    final generation = storage.sessionGeneration;
-    setState(() => _submitting = true);
-    try {
-      final repo = ref.read(subscriptionRepositoryProvider);
-      final shown = _price.amount;
-      final session = await repo.createCheckout(_cycle, _method);
-      if (!mounted || !storage.isCurrentSession(generation)) return;
-      final account = await storage.readAccountId();
-      if (!mounted || !storage.isCurrentSession(generation)) return;
-      if (account != null) {
-        await PendingCheckoutStore.save(session, accountId: account,
-          isCurrentSession: () => storage.isCurrentSession(generation));
-      }
-      if (!mounted || !storage.isCurrentSession(generation)) return;
-      // Giá chốt ở server lúc tạo đơn — admin vừa bật/tắt ưu đãi thì báo cho user.
-      if (session.amount != shown) {
-        AppToast.info(
-          context,
-          session.amount > shown
-              ? AppMessages.promoEnded(formatVnd(session.amount))
-              : AppMessages.priceUpdated(formatVnd(session.amount)),
-        );
-      }
-      ref.invalidate(planPricingProvider);
-      context.push(AppRoutes.proPayment, extra: session);
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      if (e.code == 'billing_unavailable') {
-        AppToast.info(context, e.message, icon: Icons.schedule_rounded);
-      } else {
-        AppToast.error(context, e.friendlyMessage);
-      }
-    } catch (_) {
-      if (mounted) AppToast.error(context, AppMessages.createTransactionFailed);
-    } finally {
-      if (mounted) setState(() => _submitting = false);
+  void _pay() {
+    ref.read(checkoutProvider.notifier).pay(_cycle, _method, shownAmount: _price.amount);
+  }
+
+  void _onCheckoutChanged(CheckoutState? prev, CheckoutState next) {
+    if (next.event == null || next.eventSeq == prev?.eventSeq) return;
+    switch (next.event!) {
+      case CheckoutEvent.created:
+        if (next.message != null) AppToast.info(context, next.message!);
+        context.push(AppRoutes.proPayment, extra: next.session);
+      case CheckoutEvent.billingUnavailable:
+        AppToast.info(context, next.message!, icon: Icons.schedule_rounded);
+      case CheckoutEvent.failed:
+        AppToast.error(context, next.message!);
     }
   }
 
@@ -83,6 +54,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final submitting = ref.watch(checkoutProvider.select((s) => s.submitting));
+    ref.listen(checkoutProvider, _onCheckoutChanged);
     final pricing = ref.watch(planPricingProvider).valueOrNull ?? PlanPricing.fallback;
     final price = pricing[_cycle];
     final payLabel = 'Thanh toán ${formatVnd(price.amount)}';
@@ -123,7 +96,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
     final payButton = NeuButton(
       onPressed: _pay,
-      loading: _submitting,
+      loading: submitting,
       tone: NeuTones.violet,
       height: 54,
       child: Row(

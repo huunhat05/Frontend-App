@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../constants/app_messages.dart';
+import '../../utils/validators.dart';
 import '../../data/models/api_response.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
@@ -69,9 +70,6 @@ class ResetPasswordScreen extends ConsumerStatefulWidget {
   ConsumerState<ResetPasswordScreen> createState() =>
       _ResetPasswordScreenState();
 }
-
-// Regex kiểm tra mật khẩu: ít nhất 1 chữ thường, 1 chữ hoa, 1 chữ số.
-final _passwordRegex = RegExp(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$');
 
 class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
@@ -252,10 +250,10 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                   if (v == null || v.isEmpty) {
                     return 'Vui lòng nhập mật khẩu mới';
                   }
-                  if (v.length < 8 || v.length > 64) {
+                  if (!isPasswordLengthValid(v)) {
                     return 'Mật khẩu phải từ 8 đến 64 ký tự';
                   }
-                  if (!_passwordRegex.hasMatch(v)) {
+                  if (!hasPasswordMix(v)) {
                     return 'Mật khẩu cần có chữ hoa, chữ thường và chữ số';
                   }
                   return null;

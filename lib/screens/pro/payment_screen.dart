@@ -10,13 +10,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../constants/app_messages.dart';
 import '../../data/models/billing.dart';
-import '../../data/models/api_response.dart';
-import '../../data/pending_checkout_store.dart';
 import '../../navigation/navigation_types.dart';
-import '../../providers/auth_provider.dart';
-import '../../providers/demo_provider.dart';
 import '../../providers/payment_flow_provider.dart';
-import '../../providers/subscription_provider.dart';
+import '../../providers/pending_checkout_restore_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_status/neu_dialog_shell.dart';
 import '../../widgets/app_toast.dart';
@@ -40,75 +36,35 @@ class PaymentRoute extends ConsumerStatefulWidget {
 }
 
 class _PaymentRouteState extends ConsumerState<PaymentRoute> {
-  CheckoutSession? _session;
-  bool _redirected = false;
-  bool _restoreFailed = false;
+  CheckoutSession? get _extra => widget.extra is CheckoutSession ? widget.extra as CheckoutSession : null;
 
-  @override
-  void initState() {
-    super.initState();
-    _restore();
-  }
-
-  Future<void> _restore() async {
-    final storage = ref.read(tokenStorageProvider);
-    final generation = storage.sessionGeneration;
-    bool current() => mounted && storage.isCurrentSession(generation);
-    if (_restoreFailed) setState(() => _restoreFailed = false);
-    try {
-      final owner = await storage.readAccountId();
-      if (!current()) return;
-      final extra = widget.extra;
-      final stored = owner == null ? null : extra is CheckoutSession
-          ? extra : await PendingCheckoutStore.load(accountId: owner);
-      if (!current()) return;
-      if (stored != null) {
-        // Also validates legacy records that have no account identifier. Never
-        // display saved transfer instructions before ownership is confirmed.
-        final status = await ref.read(subscriptionRepositoryProvider)
-            .getCheckoutStatus(stored.id);
-        if (!current()) return;
-        if (status == CheckoutStatus.pending) {
-          await PendingCheckoutStore.save(stored, accountId: owner,
-              isCurrentSession: current);
-          if (current()) setState(() => _session = stored);
-          return;
-        }
-        await PendingCheckoutStore.clear(stored.id);
-        if (!mounted || !current()) return;
-        if (status == CheckoutStatus.paid) {
-          ref.invalidate(entitlementsProvider);
-          context.go(AppRoutes.proSuccess, extra: stored.cycle);
-          return;
-        }
-      }
-      if (_redirected || !mounted) return;
-      _redirected = true;
-      context.go(AppRoutes.pro);
-    } on ApiException catch (e) {
-      if (!mounted || !current()) return;
-      if (e.code == 'checkout_not_found') {
+  void _onRestoreChanged(PaymentRestoreState? prev, PaymentRestoreState next) {
+    if (next.event == null || next.eventSeq == prev?.eventSeq) return;
+    switch (next.event!) {
+      case PaymentRestoreEvent.goPro:
         context.go(AppRoutes.pro);
-      } else {
-        setState(() => _restoreFailed = true);
-      }
-    } catch (_) {
-      if (current()) setState(() => _restoreFailed = true);
+      case PaymentRestoreEvent.goSuccess:
+        context.go(AppRoutes.proSuccess, extra: next.paidCycle);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_restoreFailed) {
+    final provider = pendingCheckoutRestoreProvider(_extra);
+    final restore = ref.watch(provider);
+    ref.listen(provider, _onRestoreChanged);
+    if (restore.failed) {
       return Scaffold(body: SafeArea(child: Center(child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Text('Không kiểm tra được giao dịch. Vui lòng thử lại.'),
-          TextButton(onPressed: _restore, child: const Text('Thử lại')),
+          TextButton(
+              onPressed: () => ref.read(provider.notifier).restore(),
+              child: const Text('Thử lại')),
         ],
       ))));
     }
-    final s = _session;
+    final s = restore.session;
     if (s == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -367,10 +323,6 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
       child: Column(
         children: [
-          if (ref.watch(demoSessionProvider)) ...[
-            const DemoBanner(),
-            const SizedBox(height: 14),
-          ],
           Row(
             children: [
               Text('Quét mã để thanh toán',
