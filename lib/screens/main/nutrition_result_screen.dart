@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,18 +6,13 @@ import 'package:intl/intl.dart';
 
 import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
-import '../../data/models/food_analysis.dart';
 import '../../data/models/meal_entry.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/analysis_job_provider.dart';
-import '../../providers/auth_provider.dart';
-import '../../providers/nutrition_actions.dart';
+import '../../providers/nutrition_result_provider.dart';
 import '../../theme/app_colors.dart';
-import '../../utils/meal_save_operation.dart';
 import '../../widgets/pro/paywall_sheet.dart';
-import '../../utils/debounced_request_runner.dart';
 import '../../utils/picked_image.dart';
-import '../../utils/review_prompt.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/nutrition/meal_score_card.dart';
 import '../../widgets/app_toast.dart';
@@ -38,19 +31,6 @@ const _kMealTypeName = {
   MealType.dinner: 'Bữa tối',
   MealType.snack: 'Bữa phụ',
 };
-
-/// Suy ra loại bữa mặc định theo giờ local hiện tại.
-MealType _defaultMealType(DateTime now) {
-  final hour = now.hour;
-  if (hour < 10) return MealType.breakfast;
-  if (hour < 14) return MealType.lunch;
-  if (hour < 17) return MealType.snack;
-  return MealType.dinner;
-}
-
-// ─── Trạng thái màn hình ──────────────────────────────────────────────────────
-
-enum _Status { input, analyzing, error, noFood, success }
 
 // ─── Màn hình kết quả phân tích dinh dưỡng ────────────────────────────────────
 
@@ -71,55 +51,25 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
   final _noteCtrl = TextEditingController();
   final _noteFocus = FocusNode();
   late final AnalysisJobNotifier _jobNotifier;
-
-  /// Ảnh trả từ job về bước nhập ghi chú ("Thêm ghi chú & thử lại").
-  String? _localPath;
+  late final NutritionResultNotifier _flow;
 
   /// Ảnh cuối cùng đã hiển thị — giữ cho màn khi job bị xoá lúc lưu xong.
   String? _lastPath;
-
-  /// Job đã nạp vào state chỉnh sửa (một lần cho mỗi job).
-  int? _appliedJob;
-  int? _paywallShownFor;
   bool _leaving = false;
 
-  String? _description;
-  String? _imageKey;
-  final List<EditableMealItem> _items = [];
-  int _nextManualId = 0;
-
-  // ── Chấm điểm bữa ăn (AI feature #1) ──────────────────────────────────────
-  List<MealFlag> _flags = [];
-  String? _comment;
-  MealScore? _score;
-  bool _scoring = false;
-  final _scoreRunner = DebouncedRequestRunner<MealScore?>();
-
-  // ── Chấm lai công thức + AI (contract hybrid-score) ───────────────────────
-  // Điểm QUALITY (0-15) AI chấm lúc phân tích ảnh — giữ nguyên, gửi lại khi
-  // chấm lại (POST /meals/score) và khi lưu (POST /meals) để QUALITY dùng
-  // điểm AI thay vì suy từ flags. null nếu backend cũ/không có.
-  int? _aiQuality;
-
-  late MealType _mealType = _defaultMealType(DateTime.now());
-  late DateTime _date = DateTime.now();
-
-  bool _saving = false;
-  MealSaveOperation _saveOperation = MealSaveOperation();
-
-  /// Đã lưu xong → job nền bị xoá nhưng màn vẫn giữ giao diện kết quả cho tới
-  /// khi chuyển trang xong.
-  bool _saved = false;
+  NutritionResultState get _s =>
+      ref.read(nutritionResultProvider(widget.imagePath));
 
   @override
   void initState() {
     super.initState();
     _jobNotifier = ref.read(analysisJobProvider.notifier);
+    _flow = ref.read(nutritionResultProvider(widget.imagePath).notifier);
     // Đang xem màn này → pill nền không cần toast "đã xong".
     _jobNotifier.resultScreenOpen = true;
     // Mở lại khi job đã xong → đánh dấu đã xem / mở paywall nếu hết lượt.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _onJobSettled(ref.read(analysisJobProvider));
+      if (mounted) _flow.onJobSettled();
     });
   }
 
@@ -127,129 +77,39 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
   void dispose() {
     _jobNotifier.resultScreenOpen = false;
     // Không sửa provider ngay trong lúc unmount cây widget → đẩy sang microtask.
-    if (!_saved) {
+    if (!_flow.saved) {
       final notifier = _jobNotifier;
       Future.microtask(notifier.markUnseen);
     }
     _noteCtrl.dispose();
     _noteFocus.dispose();
-    _scoreRunner.dispose();
     super.dispose();
+  }
+
+  void _onFlowChanged(NutritionResultState? prev, NutritionResultState next) {
+    if (next.event == null || next.eventSeq == prev?.eventSeq) return;
+    switch (next.event!) {
+      case NutritionResultEvent.paywall:
+        showPaywall(context, PaywallReason.photoLimit);
+      case NutritionResultEvent.saved:
+        AppToast.success(context, 'Đã lưu bữa ăn');
+        context.go(AppRoutes.mainHome);
+      case NutritionResultEvent.saveFailed:
+        AppToast.error(context, next.eventMessage!);
+    }
   }
 
   // ── Job phân tích nền ────────────────────────────────────────────────────
 
-  /// Ảnh đang chờ phân tích (mới chụp, hoặc trả về từ job để thử lại).
-  String? get _capturePath => _localPath ?? widget.imagePath;
-
-  /// Job nền chi phối màn này: ảnh mới chụp khác ảnh của job → job cũ bị bỏ
-  /// qua (sẽ bị thay khi bấm Phân tích).
-  bool _usingJob(AnalysisJob? job) =>
-      job != null && (_capturePath == null || job.imagePath == _capturePath);
-
-  /// Job vừa xong trên màn này → pill thôi nhắc; hết lượt → mở paywall (một
-  /// lần cho mỗi job).
-  void _onJobSettled(AnalysisJob? job) {
-    if (!mounted || !_usingJob(job) || job!.status == AnalysisStatus.analyzing) {
-      return;
-    }
-    _jobNotifier.markSeen();
-    if (job.error?.code == 'ai_daily_limit_exceeded' &&
-        _paywallShownFor != job.id) {
-      _paywallShownFor = job.id;
-      showPaywall(context, PaywallReason.photoLimit);
-    }
-  }
-
-  /// Nạp kết quả job thành công vào state chỉnh sửa. Gọi trong build — chỉ gán
-  /// field (không setState), build ngay sau đó đọc giá trị mới.
-  void _applyJobResult(AnalysisJob job) {
-    _saveOperation = MealSaveOperation();
-    _saved = false;
-    final r = job.result!;
-    _appliedJob = job.id;
-    _scoreRunner.cancel();
-    _scoring = false;
-    _description = r.description;
-    _imageKey = r.imageKey;
-    _items
-      ..clear()
-      ..addAll(
-        r.items
-            .asMap()
-            .entries
-            .map((e) => EditableMealItem.fromAnalysis(e.value, e.key)),
-      );
-    _flags = r.flags;
-    _comment = r.comment;
-    _score = r.score;
-    _aiQuality = r.quality;
-    _mealType = r.mealType ?? job.mealType;
-  }
-
-  /// Gọi lại POST /meals/score (debounce ~400ms) mỗi khi user sửa/xoá/thêm
-  /// món hoặc đổi loại bữa — giữ điểm cũ trong lúc chờ, bỏ qua kết quả cũ nếu
-  /// đã có thay đổi mới hơn xen vào.
-  void _scheduleRescore() {
-    if (_items.isEmpty) {
-      setState(() {
-        _score = null;
-        _scoring = false;
-      });
-      return;
-    }
-    setState(() => _scoring = true);
-    _scoreRunner.schedule(
-      request: () {
-        return ref.read(nutritionActionsProvider).scoreMeal(
-          mealType: _mealType,
-          items: _items.map((e) => e.toInput()).toList(),
-          flags: _flags,
-          aiQuality: _aiQuality,
-        );
-      },
-      onResult: (result) {
-        if (!mounted) return;
-        setState(() {
-          _score = result;
-          _scoring = false;
-        });
-      },
-      onError: (_, __) {
-        if (!mounted) return;
-        // Giữ điểm cũ khi rescore lỗi — chỉ tắt chỉ báo loading.
-        setState(() => _scoring = false);
-      },
-    );
-  }
-
-  // ── Phân tích ảnh ────────────────────────────────────────────────────────
-
   /// Bắt đầu phân tích nền (hoặc chạy lại job lỗi với cùng ảnh + ghi chú).
   void _analyze() {
     FocusScope.of(context).unfocus();
-    final job = ref.read(analysisJobProvider);
-    final notifier = ref.read(analysisJobProvider.notifier);
-    if (_usingJob(job)) {
-      notifier.start(
-        imagePath: job!.imagePath,
-        note: job.note,
-        mealType: job.mealType,
-      );
-    } else if (_capturePath != null) {
-      notifier.start(
-        imagePath: _capturePath!,
-        note: _noteCtrl.text,
-        mealType: _mealType,
-      );
-    }
+    _flow.analyze(_noteCtrl.text);
   }
 
   /// Chụp lại: bỏ job (nếu đang chi phối màn) rồi về camera.
   void _retake() {
-    if (_usingJob(ref.read(analysisJobProvider))) {
-      ref.read(analysisJobProvider.notifier).clear();
-    }
+    _flow.discardJob();
     if (widget.imagePath != null && context.canPop()) {
       context.pop();
     } else {
@@ -265,50 +125,25 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
 
   /// Kết quả "không thấy món": trả ảnh về bước nhập để user thêm ghi chú.
   void _restoreToInput() {
-    final job = ref.read(analysisJobProvider);
-    if (job == null) return;
-    setState(() {
-      _localPath = job.imagePath;
-      if (_noteCtrl.text.isEmpty) _noteCtrl.text = job.note;
-    });
-    ref.read(analysisJobProvider.notifier).clear();
+    final note = _flow.restoreToInput();
+    if (note == null) return;
+    if (_noteCtrl.text.isEmpty) _noteCtrl.text = note;
     // Ô ghi chú dựng ở lượt sau → focus (cuộn tới + mở bàn phím).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _noteFocus.requestFocus();
     });
   }
 
-  void _onBack(_Status status) {
+  void _onBack(ResultStatus status) {
     switch (status) {
-      case _Status.analyzing:
+      case ResultStatus.analyzing:
         _leaveWhileAnalyzing();
-      case _Status.success:
+      case ResultStatus.success:
         context.canPop() ? context.pop() : context.go(AppRoutes.mainHome);
-      case _Status.input:
-      case _Status.error:
-      case _Status.noFood:
+      case ResultStatus.input:
+      case ResultStatus.error:
+      case ResultStatus.noFood:
         _retake();
-    }
-  }
-
-  // ── Thông báo lỗi thân thiện theo mã lỗi backend ────────────────────────
-
-  String _friendlyErrorMessage(ApiException e) {
-    switch (e.code) {
-      case 'ai_daily_limit_exceeded':
-        return 'Bạn đã dùng hết lượt phân tích AI hôm nay.\nLượt mới có lúc 0h, hoặc nâng cấp Pro để chụp tiếp ngay.';
-      case 'invalid_image':
-        return 'Ảnh không hợp lệ. Vui lòng chụp lại ảnh khác\n(JPEG/PNG/WEBP, tối đa 8MB).';
-      case 'ai_not_configured':
-        return 'Tính năng phân tích AI hiện chưa khả dụng.\nVui lòng thử lại sau.';
-      case 'ai_analysis_failed':
-        return 'AI không thể phân tích ảnh này.\nVui lòng thử lại.';
-      case 'network_timeout':
-        return 'Kết nối quá hạn — việc phân tích có thể mất một chút thời gian.\nVui lòng thử lại.';
-      case 'network_error':
-        return AppMessages.networkError;
-      default:
-        return e.friendlyMessage;
     }
   }
 
@@ -322,31 +157,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
       builder: (_) => LocalMealItemSheet(existing: existing),
     );
     if (result == null || !mounted) return;
-
-    setState(() {
-      final edited = EditableMealItem(
-        id: existing?.id ?? 'manual_${_nextManualId++}',
-        name: result.name,
-        quantity: result.quantity,
-        unit: result.unit,
-        calories: result.calories,
-        proteinG: result.proteinG,
-        fatG: result.fatG,
-        carbsG: result.carbsG,
-      );
-      if (existing != null) {
-        final index = _items.indexWhere((i) => i.id == existing.id);
-        if (index != -1) _items[index] = edited;
-      } else {
-        _items.add(edited);
-      }
-    });
-    _scheduleRescore();
-  }
-
-  void _removeItem(EditableMealItem item) {
-    setState(() => _items.removeWhere((i) => i.id == item.id));
-    _scheduleRescore();
+    _flow.upsertItem(result, existingId: existing?.id);
   }
 
   // ── Chọn ngày ────────────────────────────────────────────────────────────
@@ -355,94 +166,25 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date,
+      initialDate: _s.date,
       firstDate: DateTime(now.year - 1),
       lastDate: now,
       helpText: 'Chọn ngày ăn',
       cancelText: 'Huỷ',
       confirmText: 'Chọn',
     );
-    if (picked != null && mounted) {
-      setState(() => _date = picked);
-    }
-  }
-
-  // ── Lưu bữa ăn ───────────────────────────────────────────────────────────
-
-  double get _totalCalories => _items.fold(0, (s, i) => s + i.calories);
-  double get _totalProtein => _items.fold(0, (s, i) => s + i.proteinG);
-  double get _totalFat => _items.fold(0, (s, i) => s + i.fatG);
-  double get _totalCarbs => _items.fold(0, (s, i) => s + i.carbsG);
-
-  Future<void> _save() async {
-    if (_saving || _saved || _items.isEmpty) return;
-    final storage = ref.read(tokenStorageProvider);
-    final generation = storage.sessionGeneration;
-    final date = _date;
-    final mealType = _mealType;
-    final items = _items.map((e) => e.toInput()).toList();
-    setState(() => _saving = true);
-    try {
-      final actions = ref.read(nutritionActionsProvider);
-      await _saveOperation.save(
-        payload: {
-          'session': generation,
-          'date': '${date.year}-${date.month}-${date.day}',
-          'mealType': mealType.apiValue,
-          'items': items.map((e) => e.toJson()).toList(),
-          'imageKey': _imageKey,
-          'flags': _flags.map((e) => e.apiValue).toList(),
-          'aiQuality': _aiQuality,
-        },
-        write: (key) async {
-          await actions.addMealItems(
-            date: date, mealType: mealType, items: items, source: 'AI',
-            imageKey: _imageKey, flags: _flags, aiQuality: _aiQuality,
-            idempotencyKey: key,
-          );
-          if (mounted && storage.isCurrentSession(generation)) _saved = true;
-        },
-        refresh: () async {
-          if (!mounted || !storage.isCurrentSession(generation)) return;
-          await actions.refreshAfterChange(date);
-        },
-      );
-
-      if (!mounted || !storage.isCurrentSession(generation)) return;
-      // ── Lưu thành công (đường duy nhất) ──
-      AppToast.success(context, 'Đã lưu bữa ăn');
-      unawaited(recordMealSaved());
-      // Lưu xong → bỏ job nền (pill không nhắc lại). _saved giữ giao diện kết
-      // quả cho tới khi chuyển trang xong.
-      _saved = true;
-      ref.read(analysisJobProvider.notifier).clear();
-      context.go(AppRoutes.mainHome);
-    } on ApiException catch (e) {
-      _showSnack(e.friendlyMessage);
-    } catch (_) {
-      _showSnack(AppMessages.genericError);
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  void _showSnack(String message) {
-    if (!mounted) return;
-    AppToast.error(context, message);
+    if (picked != null && mounted) _flow.setDate(picked);
   }
 
   // ── Build ────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    final job = ref.watch(analysisJobProvider);
-    ref.listen<AnalysisJob?>(
-      analysisJobProvider,
-      (_, next) => _onJobSettled(next),
-    );
+    final s = ref.watch(nutritionResultProvider(widget.imagePath));
+    ref.listen(nutritionResultProvider(widget.imagePath), _onFlowChanged);
 
-    final usingJob = _usingJob(job);
-    final path = usingJob ? job!.imagePath : (_capturePath ?? _lastPath);
+    final job = s.activeJob;
+    final path = job?.imagePath ?? (s.capturePath ?? _lastPath);
 
     // Không có ảnh (mở lại khi job đã bị xoá...) → quay lại.
     if (path == null) {
@@ -457,37 +199,21 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     }
     _lastPath = path;
 
-    if (usingJob &&
-        job!.status == AnalysisStatus.success &&
-        job.result != null &&
-        _appliedJob != job.id) {
-      _applyJobResult(job);
-    }
-
-    final _Status status = _saved
-        ? _Status.success
-        : !usingJob
-            ? _Status.input
-            : switch (job!.status) {
-                AnalysisStatus.analyzing => _Status.analyzing,
-                AnalysisStatus.success => _Status.success,
-                AnalysisStatus.noFood => _Status.noFood,
-                AnalysisStatus.error => _Status.error,
-              };
+    final status = s.status;
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _onBack(status);
       },
-      child: status == _Status.success
-          ? _buildSuccessScaffold(path)
-          : _buildReviewScaffold(path, status, usingJob ? job : null),
+      child: status == ResultStatus.success
+          ? _buildSuccessScaffold(path, s)
+          : _buildReviewScaffold(path, status, job),
     );
   }
 
   /// Kết quả thành công: ảnh nhỏ + danh sách món chỉnh sửa/lưu.
-  Widget _buildSuccessScaffold(String path) {
+  Widget _buildSuccessScaffold(String path, NutritionResultState s) {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -498,7 +224,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
             children: [
               _buildHeaderPhoto(path),
               const SizedBox(height: 20),
-              _buildSuccess(),
+              _buildSuccess(s),
             ],
           ),
         ),
@@ -508,27 +234,28 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
 
   /// Màn xác nhận ảnh + kết quả không thành (chưa có món để sửa): ảnh lớn,
   /// nội dung theo trạng thái, thanh hành động cố định ở đáy khi nhập ghi chú.
-  Widget _buildReviewScaffold(String path, _Status status, AnalysisJob? job) {
-    final isInput = status == _Status.input;
+  Widget _buildReviewScaffold(
+      String path, ResultStatus status, AnalysisJob? job) {
+    final isInput = status == ResultStatus.input;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     final (title, subtitle) = switch (status) {
-      _Status.input || _Status.analyzing => (
+      ResultStatus.input || ResultStatus.analyzing => (
           'Xác nhận ảnh',
           'Kiểm tra ảnh rõ món ăn rồi bấm Phân tích',
         ),
-      _Status.noFood => ('Kết quả phân tích', 'AI chưa tìm thấy món ăn'),
+      ResultStatus.noFood => ('Kết quả phân tích', 'AI chưa tìm thấy món ăn'),
       _ => ('Kết quả phân tích', 'Có lỗi khi phân tích ảnh'),
     };
 
     final badge = switch (status) {
-      _Status.noFood => const PhotoHeroBadge(
+      ResultStatus.noFood => const PhotoHeroBadge(
           text: 'Không thấy món ăn',
           icon: Icons.no_food_rounded,
           color: AppColors.amber800,
           bg: AppColors.warningLight,
         ),
-      _Status.error => const PhotoHeroBadge(
+      ResultStatus.error => const PhotoHeroBadge(
           text: 'Chưa phân tích được',
           icon: Icons.error_outline_rounded,
           color: AppColors.red800,
@@ -539,8 +266,9 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      bottomNavigationBar:
-          isInput ? PhotoReviewActionBar(onAnalyze: _analyze, onRetake: _retake) : null,
+      bottomNavigationBar: isInput
+          ? PhotoReviewActionBar(onAnalyze: _analyze, onRetake: _retake)
+          : null,
       body: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -570,7 +298,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
                     const SizedBox(height: 16),
                     PhotoHero(
                       path: path,
-                      analyzing: status == _Status.analyzing,
+                      analyzing: status == ResultStatus.analyzing,
                       badge: badge,
                     ),
                     const SizedBox(height: 18),
@@ -582,7 +310,8 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
                           ? Duration.zero
                           : const Duration(milliseconds: 220),
                       curve: Curves.easeOut,
-                      builder: (_, t, child) => Opacity(opacity: t, child: child),
+                      builder: (_, t, child) =>
+                          Opacity(opacity: t, child: child),
                       child: _buildReviewBody(status, job),
                     ),
                   ],
@@ -595,24 +324,24 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     );
   }
 
-  Widget _buildReviewBody(_Status status, AnalysisJob? job) {
+  Widget _buildReviewBody(ResultStatus status, AnalysisJob? job) {
     switch (status) {
-      case _Status.input:
+      case ResultStatus.input:
         return NoteInputCard(
           controller: _noteCtrl,
           focusNode: _noteFocus,
           onSubmitted: _analyze,
         );
-      case _Status.analyzing:
+      case ResultStatus.analyzing:
         return AnalyzingCard(
           startedAt: job?.startedAt ?? DateTime.now(),
           onLeave: _leaveWhileAnalyzing,
         );
-      case _Status.error:
+      case ResultStatus.error:
         return _buildError(job?.error);
-      case _Status.noFood:
+      case ResultStatus.noFood:
         return _buildNoFood(job);
-      case _Status.success:
+      case ResultStatus.success:
         return const SizedBox.shrink(); // success dùng scaffold riêng
     }
   }
@@ -659,7 +388,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
               ? 'Mất kết nối'
               : 'Phân tích chưa thành công',
       message: error != null
-          ? _friendlyErrorMessage(error)
+          ? friendlyAnalysisError(error)
           : AppMessages.genericError,
       primary: limit
           ? OutcomeAction(
@@ -703,13 +432,13 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     );
   }
 
-  Widget _buildSuccess() {
+  Widget _buildSuccess(NutritionResultState s) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (_description != null && _description!.isNotEmpty) ...[
+        if (s.description != null && s.description!.isNotEmpty) ...[
           Text(
-            _description!,
+            s.description!,
             style: GoogleFonts.inter(
               fontSize: 15,
               fontWeight: FontWeight.w600,
@@ -720,38 +449,38 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
         ],
 
         // Bữa + ngày
-        _buildMealTypeSelector(),
-        _buildScoringHint(),
+        _buildMealTypeSelector(s),
+        _buildScoringHint(s),
         const SizedBox(height: 12),
-        _buildDateRow(),
+        _buildDateRow(s),
         const SizedBox(height: 20),
 
         // Card tổng calo & dinh dưỡng
         NutritionTotalsCard(
-          calories: _totalCalories,
-          fatG: _totalFat,
-          carbsG: _totalCarbs,
-          proteinG: _totalProtein,
+          calories: s.totalCalories,
+          fatG: s.totalFat,
+          carbsG: s.totalCarbs,
+          proteinG: s.totalProtein,
         ),
         const SizedBox(height: 20),
 
         // Chip đặc điểm bữa ăn (flags AI)
-        if (_flags.isNotEmpty) ...[
-          MealFlagsRow(flags: _flags),
+        if (s.flags.isNotEmpty) ...[
+          MealFlagsRow(flags: s.flags),
           const SizedBox(height: 16),
         ],
 
         // Card chấm điểm bữa ăn (AI feature #1) — ẩn nếu chưa có điểm (hồ sơ
         // chưa đủ targets hoặc backend cũ chưa hỗ trợ).
-        if (_score != null) ...[
-          MealScoreCard(score: _score, comment: _comment, loading: _scoring),
+        if (s.score != null) ...[
+          MealScoreCard(score: s.score, comment: s.comment, loading: s.scoring),
           const SizedBox(height: 20),
         ],
 
         // Danh sách món
-        _buildItemsHeader(),
+        _buildItemsHeader(s),
         const SizedBox(height: 10),
-        ..._items.map(
+        ...s.items.map(
           (item) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: _buildItemRow(item),
@@ -761,22 +490,21 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
         _buildAddItemButton(),
         const SizedBox(height: 28),
 
-        _buildSaveButton(),
+        _buildSaveButton(s),
       ],
     );
   }
 
-  Widget _buildMealTypeSelector() {
+  Widget _buildMealTypeSelector(NutritionResultState s) {
     return Row(
       children: MealType.values.map((type) {
-        final selected = type == _mealType;
+        final selected = type == s.mealType;
         return Padding(
           padding: const EdgeInsets.only(right: 8),
           child: NeuChip(
             selected: selected,
             onTap: () {
-              setState(() => _mealType = type);
-              _scheduleRescore();
+              _flow.setMealType(type);
             },
             child: Text(
               _kMealTypeName[type]!,
@@ -791,11 +519,11 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
   /// Dòng nhỏ muted dưới selector loại bữa: "Đang chấm theo {bữa} · mức gợi ý
   /// ~{budget} kcal" — chỉ hiện khi đã có điểm và backend trả mealBudgetCalories
   /// (backend cũ không có field này thì ẩn luôn). Đổi loại bữa → rescore →
-  /// _score cập nhật → dòng này tự cập nhật theo.
-  Widget _buildScoringHint() {
-    final budget = _score?.mealBudgetCalories;
+  /// score cập nhật → dòng này tự cập nhật theo.
+  Widget _buildScoringHint(NutritionResultState s) {
+    final budget = s.score?.mealBudgetCalories;
     if (budget == null) return const SizedBox.shrink();
-    final mealName = _kMealTypeName[_mealType]!;
+    final mealName = _kMealTypeName[s.mealType]!;
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Text(
@@ -805,13 +533,14 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     );
   }
 
-  Widget _buildDateRow() {
-    final dateStr = DateFormat('dd/MM/yyyy').format(_date);
+  Widget _buildDateRow(NutritionResultState s) {
+    final dateStr = DateFormat('dd/MM/yyyy').format(s.date);
     return GestureDetector(
       onTap: _pickDate,
       child: Row(
         children: [
-          const Icon(Icons.calendar_today_rounded, size: 16, color: ResultStyle.muted),
+          const Icon(Icons.calendar_today_rounded,
+              size: 16, color: ResultStyle.muted),
           const SizedBox(width: 8),
           Text(
             dateStr,
@@ -829,9 +558,9 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     );
   }
 
-  Widget _buildItemsHeader() {
+  Widget _buildItemsHeader(NutritionResultState s) {
     return Text(
-      'Món ăn (${_items.length})',
+      'Món ăn (${s.items.length})',
       style: GoogleFonts.inter(
         fontSize: 16,
         fontWeight: FontWeight.w700,
@@ -869,7 +598,8 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
                       if (qtyStr.isNotEmpty) qtyStr,
                       '${item.calories.toStringAsFixed(0)} kcal',
                     ].join(' · '),
-                    style: GoogleFonts.inter(fontSize: 12, color: ResultStyle.muted),
+                    style: GoogleFonts.inter(
+                        fontSize: 12, color: ResultStyle.muted),
                   ),
                 ],
               ),
@@ -881,7 +611,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
             iconSize: 18,
             iconColor: AppColors.errorInk,
             tone: NeuTones.errorSoft,
-            onPressed: () => _removeItem(item),
+            onPressed: () => _flow.removeItem(item.id),
           ),
         ],
       ),
@@ -915,12 +645,12 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     );
   }
 
-  Widget _buildSaveButton() {
-    final enabled = _items.isNotEmpty && !_saving;
+  Widget _buildSaveButton(NutritionResultState s) {
+    final enabled = s.items.isNotEmpty && !s.saving;
     return Center(
       child: NeuButton(
-        onPressed: enabled ? _save : null,
-        loading: _saving,
+        onPressed: enabled ? _flow.save : null,
+        loading: s.saving,
         tone: NeuTones.violetPink,
         width: 220,
         height: 54,
