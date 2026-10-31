@@ -439,9 +439,20 @@ class _OrDivider extends StatelessWidget {
             ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(label, style: _LS.dividerLabel),
+        // Flexible: màn hẹp / chữ hệ thống phóng to thì nhãn co lại (…) thay
+        // vì đẩy Row tràn ngang.
+        Flexible(
+          flex: 3,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              label,
+              style: _LS.dividerLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+            ),
+          ),
         ),
         Expanded(
           child: Container(

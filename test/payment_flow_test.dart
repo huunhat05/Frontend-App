@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snaf/data/models/billing.dart';
@@ -51,6 +52,9 @@ CheckoutSession _session({
       qrPayload: 'QR',
     );
 
+/// Access token giả, payload {"sub":"acc_1"}.
+const _jwt = 'h.eyJzdWIiOiJhY2NfMSJ9.s';
+
 /// DateTime.now() không bị fake trong widget test → đồng hồ giả, tiến cùng pump.
 var _clock = DateTime(2026, 1, 1, 10);
 
@@ -70,6 +74,8 @@ Widget _screen(_FakeRepo repo, CheckoutSession s) => ProviderScope(
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    // PaymentScreen đọc accountId từ access token để lưu đơn đang chờ.
+    FlutterSecureStorage.setMockInitialValues({'snaf_access_token': _jwt});
     _clock = DateTime(2026, 1, 1, 10);
   });
 

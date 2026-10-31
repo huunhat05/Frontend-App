@@ -10,10 +10,22 @@ import 'models/billing.dart';
 class PendingCheckoutStore {
   PendingCheckoutStore._();
 
-  static Future<void> _pending = Future.value();
+  /// Thao tác ghi/xoá đang chạy hoặc đang chờ (null khi rảnh) — mọi thao tác
+  /// chạy tuần tự.
+  ///
+  /// Rảnh thì về null thay vì giữ một future đã xong: `.then` trên future đã
+  /// xong chạy callback trong zone tạo ra nó. Giữ lại future cũ (vd của widget
+  /// test trước, zone fake async đã chết) thì thao tác sau không bao giờ chạy.
+  static Future<void>? _pending;
 
   static Future<void> _serialize(Future<void> Function() action) {
-    final next = _pending.then((_) => action()).catchError((Object _) {});
+    final previous = _pending;
+    late final Future<void> next;
+    next = (previous == null ? action() : previous.then((_) => action()))
+        .catchError((Object _) {})
+        .whenComplete(() {
+      if (identical(_pending, next)) _pending = null;
+    });
     _pending = next;
     return next;
   }
@@ -47,7 +59,8 @@ class PendingCheckoutStore {
   /// Trả về đơn còn có thể còn sống, hoặc null (không có / hỏng / quá cũ).
   static Future<CheckoutSession?> load({String? accountId}) async {
     try {
-      await _pending;
+      final pending = _pending;
+      if (pending != null) await pending;
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_key);
       if (raw == null) return null;
