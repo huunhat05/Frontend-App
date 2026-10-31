@@ -226,7 +226,6 @@ class _Radio extends StatelessWidget {
   }
 }
 
-/// Bảng so sánh Free / Pro.
 class ProComparisonTable extends StatelessWidget {
   final List<ProFeatureRow> rows;
 
@@ -386,7 +385,6 @@ class _Step extends StatelessWidget {
   }
 }
 
-/// Dòng ghi chú nhỏ có icon (bảo mật, gia hạn...).
 class ProNote extends StatelessWidget {
   final IconData icon;
   final String text;
@@ -408,7 +406,6 @@ class ProNote extends StatelessWidget {
   }
 }
 
-/// Tiêu đề mục nhỏ.
 class ProSectionTitle extends StatelessWidget {
   final String text;
   const ProSectionTitle(this.text, {super.key});

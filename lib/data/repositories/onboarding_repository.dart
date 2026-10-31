@@ -1,16 +1,10 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-// ── Abstract interface ────────────────────────────────────────────────────────
-
 abstract interface class OnboardingRepository {
-  /// Returns true if the user has completed onboarding.
   Future<bool> hasCompleted();
 
-  /// Persists that onboarding is complete.
   Future<void> markCompleted();
 }
-
-// ── SharedPreferences implementation (mock / offline) ─────────────────────────
 
 class SharedPrefsOnboardingRepository implements OnboardingRepository {
   static const _kHasCompleted = 'hasCompletedOnboarding';
@@ -27,4 +21,3 @@ class SharedPrefsOnboardingRepository implements OnboardingRepository {
     await prefs.setBool(_kHasCompleted, true);
   }
 }
-

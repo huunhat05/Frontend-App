@@ -5,10 +5,10 @@ import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'nav_bar_painter.dart';
 
-// ─── Inline SVG icons ─────────────────────────────────────────────────────────
+// ─── Icon SVG inline ───
 //
-// Slot layout:  [home/0] [stats/1] [camera FAB/2] [messages/3] [profile/4]
-// _kSlotSvgs covers only the 4 non-FAB slots (home, stats, messages, profile).
+// Bố cục slot:  [home/0] [stats/1] [camera FAB/2] [messages/3] [profile/4]
+// _kSlotSvgs chỉ gồm 4 slot không phải FAB (home, stats, messages, profile).
 
 const _kSvgHome = '''<svg width="38" height="38" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg">
 <g clip-path="url(#clip_nav_home)">
@@ -55,22 +55,22 @@ const _kSvgProfile = '''<svg width="38" height="38" viewBox="0 0 38 38" fill="no
 const _kSlotSvgs = [_kSvgHome, _kSvgStats, _kSvgChat, _kSvgProfile];
 const _kA11yLabels = ['Home', 'Stats', 'Camera', 'AI Coach', 'Profile'];
 
-// ─── CurvedNavBar ─────────────────────────────────────────────────────────────
+// ─── CurvedNavBar ───
 //
-// Design:
-//   • Pill-shaped bar with a gradient fill (pink → lavender → blue).
-//   • A curved "notch" cut into the top of the bar follows the active
-//     regular tab and animates smoothly via CustomPainter.
-//   • The active icon floats UP into the notch with a white ring.
-//   • The camera FAB sits at the fixed centre slot, always elevated.
-//     When the FAB is active the notch disappears (plain pill shape).
+// Thiết kế:
+//   • Thanh hình pill nền gradient (hồng → lavender → xanh).
+//   • "Chỗ khuyết" cong trên đỉnh thanh chạy theo tab thường đang chọn,
+//     chuyển động mượt qua CustomPainter.
+//   • Icon đang chọn nổi LÊN vào chỗ khuyết, có viền trắng.
+//   • FAB camera nằm cố định ở slot giữa, luôn nổi; khi FAB đang chọn thì
+//     không còn chỗ khuyết (pill phẳng).
 //
-// Sizing:
-//                   ←— _extraH=30 —→  (headroom for floating icon)
+// Kích thước:
+//                   ←— _extraH=30 —→  (chỗ cho icon nổi)
 //   ┌───────────────────────────────────────┐  ─┐
 //   │     [●]   ○    ⊕    ○    ○            │   │  _barH + _extraH = 98
 //   │  ╭──────────────────────────────╮    │   │
-//   │  │ pill with notch under [●]    │    │  ─┘  _barH = 68
+//   │  │ pill có chỗ khuyết dưới [●]   │    │  ─┘  _barH = 68
 //   │  ╰──────────────────────────────╯    │
 //   └───────────────────────────────────────┘
 
@@ -85,8 +85,8 @@ class CurvedNavBar extends StatelessWidget {
   static const double _inactiveSize = 34.0;
   static const double _fabSize = 60.0;
   static const double _extraH = 28.0;
-  // Inset the icon row so edge tabs clear the bar's rounded corners — this is
-  // what keeps the active-tab notch from overrunning the corner (the old bug).
+  // Thụt vào hàng icon để tab ở mép không đè lên góc bo của thanh — nhờ vậy
+  // chỗ khuyết của tab đang chọn không tràn qua góc (lỗi cũ).
   static const double _sidePad = 24.0;
   // Neu: độ dày lớp đáy của thanh (vẽ bởi NavBarPainter bên dưới thanh).
   // Tổng chiều cao tăng thêm đúng _depth để lớp đáy không bị đè/cắt.
@@ -105,22 +105,18 @@ class CurvedNavBar extends StatelessWidget {
             builder: (ctx, constraints) {
               final w = constraints.maxWidth;
               final track = w - _sidePad * 2;
-              // slot 2 (camera) always lands exactly at w/2.
+              // slot 2 (camera) luôn rơi đúng w/2.
               double cx(int slot) => _sidePad + track * (slot + 0.5) / 5;
 
               return Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  // 1. Gradient pill + animated notch
-                  // RepaintBoundary promotes the CustomPaint to its own
-                  // compositing layer.  During the 290 ms notch-slide
-                  // animation AnimatedBuilder rebuilds on every ticker tick,
-                  // marking the CustomPaint dirty.  Without RepaintBoundary
-                  // that repaint "bleeds" into the parent layer, forcing the
-                  // icon row (and any other siblings sharing the layer) to be
-                  // re-rasterised every tick even though they haven't changed.
-                  // With RepaintBoundary only the painter's own layer is
-                  // recomposited; the icons are unaffected.
+                  // 1. Pill gradient + chỗ khuyết có animation
+                  // RepaintBoundary tách CustomPaint ra layer riêng. Trong 290 ms notch
+                  // trượt, AnimatedBuilder rebuild mỗi tick làm CustomPaint bị dirty; nếu
+                  // không có RepaintBoundary, repaint đó lan sang layer cha và buộc hàng
+                  // icon (cùng các sibling chung layer) bị rasterize lại mỗi tick dù không
+                  // đổi. Có RepaintBoundary thì chỉ layer của painter được composite lại.
                   Positioned(
                     left: 0,
                     right: 0,
@@ -136,11 +132,11 @@ class CurvedNavBar extends StatelessWidget {
                     ),
                   ),
 
-                  // 2. Regular nav items — slots 0, 1, 3, 4
+                  // 2. Các item thường — slot 0, 1, 3, 4
                   for (int slot = 0; slot < 5; slot++)
                     if (slot != 2) _buildNavItem(slot, cx(slot)),
 
-                  // 3. Camera FAB — always at center slot 2
+                  // 3. FAB camera — luôn ở slot giữa (2)
                   // NeuIconButton chừa thêm gờ clay phía dưới thân tròn
                   // → trừ ra để tâm FAB giữ nguyên vị trí cũ.
                   Positioned(
@@ -167,12 +163,12 @@ class CurvedNavBar extends StatelessWidget {
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 260),
       curve: Curves.easeOut,
-      // Keep icon horizontally centred in its slot as it resizes.
+      // Giữ icon căn giữa ngang trong slot khi đổi kích thước.
       left: centerX - size / 2,
       bottom: _depth +
           (isActive
-              ? _barH - _activeSize / 2 - 4 // float above bar into notch
-              : (_barH - _inactiveSize) / 2), // sit vertically centred in bar
+              ? _barH - _activeSize / 2 - 4 // nổi lên khỏi thanh vào chỗ khuyết
+              : (_barH - _inactiveSize) / 2), // căn giữa dọc trong thanh
       child: ExcludeFocus(
         excluding: true,
         child: Semantics(
@@ -259,9 +255,9 @@ class CurvedNavBar extends StatelessWidget {
   }
 }
 
-// ─── Animated notch bar ───────────────────────────────────────────────────────
-// Wraps CustomPainter in a StatefulWidget so the notch can tween between
-// positions rather than snapping when the active tab changes.
+// ─── Thanh có chỗ khuyết animation ───
+// Bọc CustomPainter trong StatefulWidget để chỗ khuyết tween giữa các vị trí
+// thay vì nhảy cóc khi đổi tab.
 
 class _AnimatedNotchBar extends StatefulWidget {
   final double notchCenterX;

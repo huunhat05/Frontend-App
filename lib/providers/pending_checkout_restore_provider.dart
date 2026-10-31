@@ -86,8 +86,8 @@ class PendingCheckoutRestoreNotifier
           : extra ?? await PendingCheckoutStore.load(accountId: owner);
       if (!current()) return;
       if (stored != null) {
-        // Also validates legacy records that have no account identifier. Never
-        // display saved transfer instructions before ownership is confirmed.
+        // Cũng xác thực các bản ghi cũ không có định danh tài khoản. Không bao giờ
+        // hiện hướng dẫn chuyển khoản đã lưu trước khi xác nhận đúng chủ đơn.
         final status = await repo.getCheckoutStatus(stored.id);
         if (!current()) return;
         if (status == CheckoutStatus.pending) {

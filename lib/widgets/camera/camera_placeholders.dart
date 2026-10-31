@@ -5,7 +5,7 @@ import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'camera_style.dart';
 
-// ─── Live camera preview (fills the container via cover strategy) ─────────────
+// ─── Preview camera trực tiếp (phủ container theo kiểu cover) ───
 
 class CameraLivePreview extends StatelessWidget {
   final CameraController controller;
@@ -14,23 +14,23 @@ class CameraLivePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // previewSize is always in landscape orientation from the sensor,
-    // e.g. Size(1920, 1080) where width > height.
+    // previewSize luôn ở hướng landscape theo sensor,
+    // vd Size(1920, 1080) với width > height.
     //
-    // In portrait mode we must swap W/H so the SizedBox is taller than it is
-    // wide: SizedBox(width: previewSize.height, height: previewSize.width).
-    // Getting this backwards (using width/height directly) makes the SizedBox
-    // landscape-shaped, forcing FittedBox to scale it WAY up to fill the tall
-    // portrait box — that is exactly the "over-zoomed" bug being fixed here.
+    // Ở chế độ portrait phải hoán đổi W/H để SizedBox cao hơn rộng:
+    // SizedBox(width: previewSize.height, height: previewSize.width).
+    // Nếu dùng width/height trực tiếp, SizedBox có dạng landscape và FittedBox
+    // phải phóng to rất nhiều để lấp khung portrait — chính là lỗi "zoom quá đà"
+    // đã được sửa ở đây.
     //
-    // FittedBox(BoxFit.cover) then scales this portrait-shaped SizedBox to
-    // cover the container with minimal natural crop and no distortion.
+    // FittedBox(BoxFit.cover) rồi scale SizedBox dạng portrait này để phủ
+    // container, crop tối thiểu và không méo hình.
     final previewSize = controller.value.previewSize;
 
-    // Fallback dimensions if previewSize is unexpectedly null (should not
-    // happen when isInitialized is true, but guards against edge cases).
-    final previewW = previewSize?.height ?? 1080.0; // sensor landscape width  → portrait box width
-    final previewH = previewSize?.width ?? 1920.0; // sensor landscape height → portrait box height
+    // Kích thước dự phòng nếu previewSize bất ngờ null (không nên xảy ra khi
+    // isInitialized là true, chỉ để phòng edge case).
+    final previewW = previewSize?.height ?? 1080.0; // width landscape của sensor → width của khung portrait
+    final previewH = previewSize?.width ?? 1920.0; // height landscape của sensor → height của khung portrait
 
     return FittedBox(
       fit: BoxFit.cover,
@@ -43,8 +43,6 @@ class CameraLivePreview extends StatelessWidget {
     );
   }
 }
-
-// ─── Placeholder widgets (tông sáng theo mockup) ─────────────────────────────
 
 class CameraLoadingPlaceholder extends StatelessWidget {
   const CameraLoadingPlaceholder({super.key});

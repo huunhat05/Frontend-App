@@ -6,8 +6,6 @@ import '../api_client.dart';
 import '../models/api_response.dart';
 import '../models/app_review.dart';
 
-// ── Abstract interface ─────────────────────────────────────────────────────────
-
 abstract interface class ReviewRepository {
   /// GET /reviews/me — đánh giá của user, null nếu chưa đánh giá.
   Future<AppReview?> getMine();
@@ -27,8 +25,6 @@ abstract interface class ReviewRepository {
     required List<String> imageKeys,
   });
 }
-
-// ── Dio-backed implementation ─────────────────────────────────────────────────
 
 class DioReviewRepository implements ReviewRepository {
   DioReviewRepository(this._apiClient);

@@ -5,8 +5,6 @@ import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'home_style.dart';
 
-// ─── Thành tích ───────────────────────────────────────────────────────────────
-
 /// Rộng 104 để ở 375px lộ một phần ô thứ 4, gợi ý có thể cuộn ngang.
 const _badgeW = 104.0;
 const _badgeH = 144.0;

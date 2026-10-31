@@ -6,8 +6,7 @@ import 'package:snaf/main.dart';
 
 void main() {
   testWidgets('SnafApp builds without throwing', (WidgetTester tester) async {
-    // Provide a blank SharedPreferences store so the auth / onboarding
-    // providers do not throw MissingPluginException in the test environment.
+    // SharedPreferences rỗng để provider auth / onboarding không ném MissingPluginException trong môi trường test.
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
 
@@ -15,8 +14,7 @@ void main() {
       const ProviderScope(child: SnafApp()),
     );
 
-    // One pump is enough to confirm the widget tree assembles; pumpAndSettle
-    // would hang on CachedNetworkImage and the onboarding splash delay.
+    // Một lần pump là đủ để kiểm tra widget tree dựng được; pumpAndSettle sẽ treo vì CachedNetworkImage và splash delay của onboarding.
     expect(find.byType(SnafApp), findsOneWidget);
   });
 }

@@ -9,14 +9,10 @@ import '../utils/meal_save_operation.dart';
 
 part 'nutrition_provider.g.dart';
 
-// ── Repository provider ────────────────────────────────────────────────────────
-
 final nutritionRepositoryProvider = Provider<NutritionRepository>((ref) {
   final apiClient = ref.read(apiClientProvider);
   return DioNutritionRepository(apiClient);
 });
-
-// ── Tổng quan tháng ───────────────────────────────────────────────────────────
 
 /// Dữ liệu tổng quan của tháng chứa ngày truyền vào (key = ngày 1 của tháng,
 /// xem [monthKey]). Màn Stats invalidate khi mở chế độ Tháng để luôn mới sau
@@ -27,8 +23,6 @@ final nutritionMonthProvider = FutureProvider.autoDispose
 });
 
 DateTime monthKey(DateTime d) => DateTime(d.year, d.month);
-
-// ── State cho màn tracking dinh dưỡng ─────────────────────────────────────────
 
 /// Trạng thái giao diện của tab Stats: ngày đang chọn + dữ liệu dinh dưỡng.
 /// viewMode (Ngày/Tháng) được quản lý cục bộ trong widget; dữ liệu chế độ
@@ -59,8 +53,6 @@ class NutritionDayState {
     );
   }
 }
-
-// ── Notifier ──────────────────────────────────────────────────────────────────
 
 @riverpod
 class NutritionDayNotifier extends _$NutritionDayNotifier {

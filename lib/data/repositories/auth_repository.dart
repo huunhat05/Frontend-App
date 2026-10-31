@@ -5,18 +5,16 @@ import '../models/api_response.dart';
 import '../models/token_response.dart';
 import '../token_storage.dart';
 
-// ── Abstract interface ─────────────────────────────────────────────────────────
-
 abstract interface class AuthRepository {
-  /// Returns true when a valid access token is stored locally.
+  /// Trả true khi có access token hợp lệ lưu local.
   Future<bool> isAuthenticated();
 
-  /// Registers a new account. Throws [ApiException] on failure.
-  /// On success the backend sends an OTP to [email].
+  /// Đăng ký tài khoản mới. Ném [ApiException] nếu thất bại.
+  /// Thành công thì backend gửi OTP tới [email].
   ///
-  /// [fullName], [dob] (format `yyyy-MM-dd`) and [gender]
-  /// (`MALE`|`FEMALE`|`OTHER`) are optional at the backend level, but this
-  /// client only omits them from the request body when null.
+  /// [fullName], [dob] (định dạng `yyyy-MM-dd`) và [gender]
+  /// (`MALE`|`FEMALE`|`OTHER`) là optional ở backend; client chỉ bỏ chúng
+  /// khỏi request body khi null.
   Future<void> register(
     String email,
     String password, {
@@ -25,13 +23,13 @@ abstract interface class AuthRepository {
     String? gender,
   });
 
-  /// Verifies the OTP code sent to [email]. Throws [ApiException] on failure.
+  /// Xác thực mã OTP gửi tới [email]. Ném [ApiException] nếu thất bại.
   Future<void> verifyOtp(String email, String otp);
 
-  /// Resends an OTP to [email]. Throws [ApiException] on failure.
+  /// Gửi lại OTP tới [email]. Ném [ApiException] nếu thất bại.
   Future<void> resendOtp(String email);
 
-  /// Authenticates the user, persists tokens. Throws [ApiException] on failure.
+  /// Đăng nhập và lưu token. Ném [ApiException] nếu thất bại.
   Future<void> login(String email, String password);
 
   /// Đăng nhập bằng Google: mở account chooser, lấy idToken rồi đổi lấy token
@@ -55,11 +53,9 @@ abstract interface class AuthRepository {
   /// caller (AuthNotifier) chịu trách nhiệm tự logout cục bộ để đồng bộ.
   Future<void> changePassword(String currentPassword, String newPassword);
 
-  /// Calls the logout endpoint (best-effort) then clears all stored tokens.
+  /// Gọi endpoint logout (best-effort) rồi xoá toàn bộ token đã lưu.
   Future<void> logout();
 }
-
-// ── Dio-backed implementation ─────────────────────────────────────────────────
 
 class DioAuthRepository implements AuthRepository {
   DioAuthRepository(this._apiClient, this._tokenStorage);
@@ -69,12 +65,8 @@ class DioAuthRepository implements AuthRepository {
 
   Dio get _dio => _apiClient.dio;
 
-  // ── isAuthenticated ──────────────────────────────────────────────────────────
-
   @override
   Future<bool> isAuthenticated() => _tokenStorage.hasToken();
-
-  // ── register ─────────────────────────────────────────────────────────────────
 
   @override
   Future<void> register(
@@ -96,8 +88,6 @@ class DioAuthRepository implements AuthRepository {
     }
   }
 
-  // ── verifyOtp ────────────────────────────────────────────────────────────────
-
   @override
   Future<void> verifyOtp(String email, String otp) async {
     try {
@@ -110,8 +100,6 @@ class DioAuthRepository implements AuthRepository {
     }
   }
 
-  // ── resendOtp ────────────────────────────────────────────────────────────────
-
   @override
   Future<void> resendOtp(String email) async {
     try {
@@ -123,8 +111,6 @@ class DioAuthRepository implements AuthRepository {
       throw ApiException.fromDioException(e);
     }
   }
-
-  // ── login ────────────────────────────────────────────────────────────────────
 
   @override
   Future<void> login(String email, String password) async {
@@ -149,8 +135,6 @@ class DioAuthRepository implements AuthRepository {
       throw ApiException.fromDioException(e);
     }
   }
-
-  // ── loginWithGoogle ──────────────────────────────────────────────────────────
 
   // GoogleSignIn.instance.initialize() chỉ được gọi đúng một lần mỗi process.
   // Lưu Future để các lần gọi sau (login/logout) dùng lại; reset nếu lỗi.
@@ -243,8 +227,6 @@ class DioAuthRepository implements AuthRepository {
     }
   }
 
-  // ── forgotPassword ───────────────────────────────────────────────────────────
-
   @override
   Future<void> forgotPassword(String email) async {
     try {
@@ -256,8 +238,6 @@ class DioAuthRepository implements AuthRepository {
       throw ApiException.fromDioException(e);
     }
   }
-
-  // ── resetPassword ─────────────────────────────────────────────────────────────
 
   @override
   Future<void> resetPassword(
@@ -275,8 +255,6 @@ class DioAuthRepository implements AuthRepository {
     }
   }
 
-  // ── changePassword ───────────────────────────────────────────────────────────
-
   @override
   Future<void> changePassword(String currentPassword, String newPassword) async {
     try {
@@ -289,8 +267,6 @@ class DioAuthRepository implements AuthRepository {
     }
   }
 
-  // ── logout ───────────────────────────────────────────────────────────────────
-
   @override
   Future<void> logout() async {
     final clearing = _tokenStorage.snapshotAndClear();
@@ -299,7 +275,7 @@ class DioAuthRepository implements AuthRepository {
     final accessToken = snapshot.accessToken;
     final refreshToken = snapshot.refreshToken;
 
-    // Best-effort: don't fail logout if the network call fails.
+    // Best-effort: logout không được thất bại chỉ vì lỗi gọi mạng.
     if (refreshToken != null) {
       try {
         await _dio.post(
@@ -312,7 +288,7 @@ class DioAuthRepository implements AuthRepository {
           ),
         );
       } catch (_) {
-        // Ignore errors — we always clear local tokens.
+        // Bỏ qua lỗi — luôn xoá token local.
       }
     }
 

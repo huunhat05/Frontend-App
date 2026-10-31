@@ -4,13 +4,9 @@ import '../data/models/app_review.dart';
 import '../data/repositories/review_repository.dart';
 import 'auth_provider.dart';
 
-// ── Repository provider ────────────────────────────────────────────────────────
-
 final reviewRepositoryProvider = Provider<ReviewRepository>((ref) {
   return DioReviewRepository(ref.read(apiClientProvider));
 });
-
-// ── Đánh giá của tôi (cache) ──────────────────────────────────────────────────
 
 /// Đánh giá của user (null = chưa đánh giá). Hồ sơ, sheet đánh giá và prompt
 /// host dùng chung cache này; sau khi gửi gọi [MyReviewNotifier.set] để cập

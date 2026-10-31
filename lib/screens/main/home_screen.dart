@@ -9,7 +9,6 @@ import '../../widgets/home/home_content.dart';
 import '../../widgets/home/home_header.dart';
 import '../../widgets/home/home_states.dart';
 
-// ─── Trang chủ ────────────────────────────────────────────────────────────────
 // Thứ bậc: "hôm nay mình thế nào & làm gì tiếp" (hero calo + macro → bữa tiếp
 // theo, dòng thời gian, chụp/gợi ý) → ghi nhanh món quen → chất lượng hôm nay
 // → nhiệm vụ → nhận xét AI Coach → chuỗi tuần / cân nặng / tổng kết tuần →

@@ -8,7 +8,7 @@ import '../data/repositories/nutrition_repository.dart' show formatApiDate;
 import 'auth_provider.dart';
 import 'nutrition_provider.dart';
 
-/// Updated on foreground resume when the calendar day changes.
+/// Cập nhật khi app quay lại foreground và đã sang ngày mới.
 final currentDayProvider = StateProvider<DateTime>((ref) {
   final now = DateTime.now();
   return DateTime(now.year, now.month, now.day);

@@ -7,7 +7,7 @@ import '../../theme/app_colors.dart';
 import '../../widgets/brand/app_logo.dart';
 import '../../widgets/neu/neu.dart';
 
-// Static TextStyle cache — same rationale as login_screen.dart.
+// Cache TextStyle static, cùng lý do như login_screen.dart.
 class _OS {
   static final splashLogo = GoogleFonts.balooBhai2(
     fontSize: 32, fontWeight: FontWeight.w700,
@@ -35,8 +35,7 @@ class _OS {
   );
 }
 
-// ── Slide data ────────────────────────────────────────────────────────────────
-// Food-photo URLs from Figma (expire 7 days — replace with assets/images/)
+// TODO: URL ảnh món ăn từ Figma hết hạn sau 7 ngày, thay bằng assets/images/.
 class _Slide {
   final String title;
   final String description;
@@ -57,7 +56,6 @@ const _kBigCircle1 =
     'https://www.figma.com/api/mcp/asset/87483bee-986c-47d4-a5ac-f31812fa519d';
 const _kSmallCircle1 =
     'https://www.figma.com/api/mcp/asset/121029ce-0667-41ba-8160-0cd72fc4a4a3';
-// Splash decorations
 const _kSplashCircle =
     'https://www.figma.com/api/mcp/asset/e16c5846-5cdd-4240-a8f8-4b4dc69d9952';
 const _kSplashEllipse3 =
@@ -92,7 +90,6 @@ const _slides = [
   ),
 ];
 
-// ── Screen ─────────────────────────────────────────────────────────────────────
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -110,7 +107,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   @override
   void initState() {
     super.initState();
-    // Auto-dismiss splash after 2.2 s
+    // Tự tắt splash sau 2.2 giây.
     Future.delayed(const Duration(milliseconds: 2200), () {
       if (mounted) setState(() => _splashDone = true);
     });
@@ -165,7 +162,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   }
 }
 
-// ── Splash Screen ("màn hình chờ") ────────────────────────────────────────────
 
 class _SplashView extends StatelessWidget {
   const _SplashView({super.key});
@@ -178,28 +174,24 @@ class _SplashView extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Top-right food circle (blueish)
           Positioned(
             top: size.height * 0.16,
             right: -size.width * 0.12,
             child: const _FoodCircle(url: _kSplashEllipse3, diameter: 200),
           ),
 
-          // Bottom-left food circle
           Positioned(
             bottom: size.height * 0.08,
             left: -size.width * 0.15,
             child: const _FoodCircle(url: _kSplashEllipse2, diameter: 230, angle: -1.3),
           ),
 
-          // Center-left food circle
           Positioned(
             top: size.height * 0.4,
             left: -size.width * 0.05,
             child: const _FoodCircle(url: _kSplashCircle, diameter: 180, angle: 0.5),
           ),
 
-          // Center logo circle
           Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -256,7 +248,6 @@ class _FoodCircle extends StatelessWidget {
   }
 }
 
-// ── Slides wrapper ────────────────────────────────────────────────────────────
 
 class _SlidesView extends StatelessWidget {
   final PageController controller;
@@ -281,7 +272,6 @@ class _SlidesView extends StatelessWidget {
     return SafeArea(
       child: Column(
         children: [
-          // Logo
           const Padding(
             padding: EdgeInsets.only(left: 26, top: 14),
             child: Align(
@@ -290,7 +280,6 @@ class _SlidesView extends StatelessWidget {
             ),
           ),
 
-          // Slides
           Expanded(
             child: PageView.builder(
               controller: controller,
@@ -300,7 +289,6 @@ class _SlidesView extends StatelessWidget {
             ),
           ),
 
-          // Bottom nav
           _BottomNav(
             total: _slides.length,
             current: current,
@@ -316,7 +304,6 @@ class _SlidesView extends StatelessWidget {
   }
 }
 
-// ── Individual slide ──────────────────────────────────────────────────────────
 
 class _SlidePage extends StatelessWidget {
   final _Slide slide;
@@ -328,7 +315,6 @@ class _SlidePage extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        // ── Decorative circles (bottom half) ──────────────────────────────
         Positioned(
           right: -30,
           bottom: 30,
@@ -370,17 +356,14 @@ class _SlidePage extends StatelessWidget {
           ),
         ),
 
-        // ── Text content (upper) ──────────────────────────────────────────
         Padding(
           padding: const EdgeInsets.fromLTRB(26, 20, 26, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // App name
               Text('Snaf', style: _OS.slideAppName),
               const SizedBox(height: 20),
 
-              // Title
               Text(
                 slide.title,
                 textAlign: TextAlign.center,
@@ -388,7 +371,6 @@ class _SlidePage extends StatelessWidget {
               ),
               const SizedBox(height: 12),
 
-              // Description
               Text(
                 slide.description,
                 textAlign: TextAlign.center,
@@ -402,7 +384,6 @@ class _SlidePage extends StatelessWidget {
   }
 }
 
-// ── Bottom navigation ─────────────────────────────────────────────────────────
 
 class _BottomNav extends StatelessWidget {
   final int total;
@@ -431,7 +412,6 @@ class _BottomNav extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(28, 0, 28, 32),
       child: Column(
         children: [
-          // Dot indicators
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: List.generate(total, (i) {
@@ -453,18 +433,15 @@ class _BottomNav extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
-          // Buttons row
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Left: Bỏ qua / Quay lại
               _NavPill(
                 label: isFirst ? 'Bỏ qua' : 'Quay lại',
                 onPressed: isFirst ? onSkip : onBack,
                 isGradient: false,
                 showBackArrow: !isFirst,
               ),
-              // Right: Tiếp tục / Hoàn thành
               _NavPill(
                 label: isLast ? 'Hoàn thành' : 'Tiếp tục',
                 onPressed: onNext,

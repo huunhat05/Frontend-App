@@ -13,15 +13,14 @@ void main() {
         return callCount;
       }
 
-      // Simulate the user editing 3 times quickly — only the last schedule
-      // should survive past the debounce window.
+      // Giả lập user sửa 3 lần liên tiếp: chỉ lần schedule cuối còn sống sau cửa sổ debounce.
       runner.schedule(request: req, onResult: (r) => lastResult = r);
       await Future.delayed(const Duration(milliseconds: 10));
       runner.schedule(request: req, onResult: (r) => lastResult = r);
       await Future.delayed(const Duration(milliseconds: 10));
       runner.schedule(request: req, onResult: (r) => lastResult = r);
 
-      // Not yet fired — well within the debounce window since the last call.
+      // Chưa chạy: vẫn trong cửa sổ debounce tính từ lần gọi cuối.
       expect(callCount, 0);
 
       await Future.delayed(const Duration(milliseconds: 60));
@@ -35,7 +34,7 @@ void main() {
       final runner = DebouncedRequestRunner<String>(delay: const Duration(milliseconds: 10));
       final results = <String>[];
 
-      // First request is slow (resolves after the second one).
+      // Request đầu chậm (resolve sau request thứ hai).
       runner.schedule(
         request: () async {
           await Future.delayed(const Duration(milliseconds: 80));
@@ -46,8 +45,7 @@ void main() {
 
       await Future.delayed(const Duration(milliseconds: 40));
 
-      // Second schedule fires a fast request — should win even though the
-      // first one is still in flight and resolves later.
+      // Lần schedule thứ hai chạy request nhanh: phải thắng dù request đầu vẫn đang chạy và resolve muộn hơn.
       runner.schedule(
         request: () async {
           await Future.delayed(const Duration(milliseconds: 10));

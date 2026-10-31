@@ -5,8 +5,6 @@ import '../api_client.dart';
 import '../models/api_response.dart';
 import '../models/health_profile.dart';
 
-// ── Abstract interface ─────────────────────────────────────────────────────────
-
 abstract interface class ProfileRepository {
   /// GET /profile — luôn 200 kể cả hồ sơ chưa hoàn thiện (field null,
   /// completed=false). Ném [ApiException] chỉ khi lỗi mạng/máy chủ.
@@ -18,8 +16,6 @@ abstract interface class ProfileRepository {
   /// PUT /weights/{date} — cập nhật cân nặng của một ngày cụ thể.
   Future<WeightLogEntry> updateWeight(DateTime date, double weightKg);
 }
-
-// ── Dio-backed implementation ─────────────────────────────────────────────────
 
 class DioProfileRepository implements ProfileRepository {
   DioProfileRepository(this._apiClient);

@@ -16,7 +16,6 @@ import '../../widgets/brand/app_logo.dart' show BrandColors;
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
 
-// ── Static TextStyle cache ─────────────────────────────────────────────────────
 class _OS {
   static final emailLabel = GoogleFonts.balooBhai2(
     fontSize: 14,
@@ -50,10 +49,9 @@ class _OS {
   );
 }
 
-// ── Screen ─────────────────────────────────────────────────────────────────────
 
 class VerifyOtpScreen extends ConsumerStatefulWidget {
-  /// The email that was registered; passed via query parameter.
+  /// Email đã đăng ký, truyền qua query parameter.
   final String email;
 
   const VerifyOtpScreen({super.key, required this.email});
@@ -68,7 +66,7 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
   bool _isVerifying = false;
   bool _isResending = false;
 
-  // Cooldown countdown for the "Gửi lại" button (60 seconds).
+  // Đếm ngược cooldown cho nút "Gửi lại" (60 giây).
   static const _cooldownSeconds = 60;
   int _cooldownRemaining = 0;
   Timer? _cooldownTimer;
@@ -80,7 +78,6 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
     super.dispose();
   }
 
-  // ── Submit (verify OTP) ──────────────────────────────────────────────────────
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
@@ -105,7 +102,6 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
     }
   }
 
-  // ── Resend OTP ───────────────────────────────────────────────────────────────
 
   Future<void> _resend() async {
     if (_cooldownRemaining > 0 || _isResending) return;
@@ -145,7 +141,6 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
     });
   }
 
-  // ── Build ────────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -162,21 +157,12 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
       ),
       child: Form(
         key: _formKey,
-        // Bọc trong SingleChildScrollView: nếu nội dung card (email + OTP +
-        // nút + resend + back-to-login) cao hơn không gian còn lại (Expanded
-        // phía trên), Column KHÔNG được phép cuộn sẽ bị RenderFlex overflow
-        // và đẩy "Quay lại đăng nhập" ra ngoài vùng hiển thị/chạm được trên
-        // các màn hình nhỏ — khiến nút trông như "bấm không ăn". Cho phép
-        // cuộn ở đây đảm bảo mọi phần tử luôn có thể kéo tới và bấm được.
-        //
-        // Padding đặt BÊN TRONG scroll view (không phải trên Container) để
-        // vùng clip của viewport rộng bằng cả card → glow/lớp đáy neu của
-        // nút & input không bị cắt ở mép.
+        // Bọc SingleChildScrollView: nếu card cao hơn không gian còn lại, Column không cuộn sẽ RenderFlex overflow và đẩy nút "Quay lại đăng nhập" ra ngoài vùng bấm được trên màn nhỏ.
+        // Padding đặt BÊN TRONG scroll view để vùng clip rộng bằng cả card, glow/lớp đáy neu không bị cắt ở mép.
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(26, compact ? 24 : 36, 26, 34),
           child: Column(
             children: [
-              // Email label
               Text(
                 widget.email,
                 style: _OS.emailLabel,
@@ -184,7 +170,6 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
               ),
               const SizedBox(height: 16),
 
-              // OTP field
               _PillField(
                 hint: 'Nhập mã OTP',
                 height: compact ? 48 : 52,
@@ -207,7 +192,6 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
               ),
               const SizedBox(height: 22),
 
-              // Xác thực button
               _SubmitButton(
                 isLoading: _isVerifying,
                 onPressed: _submit,
@@ -215,7 +199,6 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Gửi lại mã
               _ResendRow(
                 isLoading: _isResending,
                 cooldownRemaining: _cooldownRemaining,
@@ -223,7 +206,6 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
               ),
               const SizedBox(height: 18),
 
-              // Back to login
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => context.go(AppRoutes.authLogin),
@@ -258,7 +240,6 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
   }
 }
 
-// ── Layout shell ───────────────────────────────────────────────────────────────
 
 class _OtpLayoutShell extends StatelessWidget {
   final Widget topArea;
@@ -269,9 +250,7 @@ class _OtpLayoutShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // topArea chiếm chiều cao tự nhiên, card lấp phần còn lại qua Expanded.
-    // Cuộn (khi cần) đã được xử lý BÊN TRONG card — xem SingleChildScrollView
-    // bọc Form's Column ở trên — nên layout ở đây luôn có thể giữ nguyên bất
-    // kể bàn phím đóng/mở hay nội dung dài ngắn thế nào.
+    // Cuộn (khi cần) đã xử lý BÊN TRONG card (SingleChildScrollView bọc Column của Form) nên layout ở đây không đổi dù bàn phím đóng/mở.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [topArea, Expanded(child: card)],
@@ -279,7 +258,6 @@ class _OtpLayoutShell extends StatelessWidget {
   }
 }
 
-// ── Pill-shaped text field ────────────────────────────────────────────────────
 
 class _PillFieldStyles {
   static final input = GoogleFonts.balooBhai2(
@@ -333,7 +311,6 @@ class _PillField extends StatelessWidget {
   }
 }
 
-// ── Submit button ──────────────────────────────────────────────────────────────
 
 class _SubmitButton extends StatelessWidget {
   final bool isLoading;
@@ -360,7 +337,6 @@ class _SubmitButton extends StatelessWidget {
   }
 }
 
-// ── Resend row ─────────────────────────────────────────────────────────────────
 
 class _ResendRow extends StatelessWidget {
   final bool isLoading;

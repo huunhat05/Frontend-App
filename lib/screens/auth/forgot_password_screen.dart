@@ -14,7 +14,6 @@ import '../../widgets/brand/app_logo.dart' show BrandColors;
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
 
-// ── Static TextStyle cache ─────────────────────────────────────────────────────
 // GoogleFonts.balooBhai2() thực hiện kiểm tra font mỗi lần gọi — hoisting sang
 // static field giúp chỉ resolve một lần trong toàn bộ vòng đời app.
 class _FPS {
@@ -32,7 +31,6 @@ class _FPS {
   );
 }
 
-// ── Screen ─────────────────────────────────────────────────────────────────────
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -53,7 +51,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  // ── Submit ────────────────────────────────────────────────────────────────────
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
@@ -83,7 +80,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     }
   }
 
-  // ── Build ────────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -100,20 +96,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       ),
       child: Form(
         key: _formKey,
-        // Bọc trong SingleChildScrollView: nếu nội dung card cao hơn không
-        // gian còn lại (Expanded phía trên), Column KHÔNG được phép cuộn sẽ
-        // bị RenderFlex overflow và đẩy "Quay lại đăng nhập" ra ngoài vùng
-        // hiển thị/chạm được trên màn hình nhỏ — khiến nút trông như "bấm
-        // không ăn". Cho phép cuộn ở đây đảm bảo mọi phần tử luôn có thể kéo
-        // tới và bấm được.
-        //
-        // Padding đặt BÊN TRONG scroll view để vùng clip rộng bằng cả card →
-        // glow/lớp đáy neu không bị cắt ở mép.
+        // Bọc SingleChildScrollView: nếu card cao hơn không gian còn lại, Column không cuộn sẽ RenderFlex overflow và đẩy nút "Quay lại đăng nhập" ra ngoài vùng bấm được trên màn nhỏ.
+        // Padding đặt BÊN TRONG scroll view để vùng clip rộng bằng cả card, glow/lớp đáy neu không bị cắt ở mép.
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(26, compact ? 24 : 36, 26, 34),
           child: Column(
             children: [
-              // Email field
               _PillField(
                 hint: 'Email của bạn',
                 height: compact ? 48 : 52,
@@ -132,7 +120,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               ),
               const SizedBox(height: 22),
 
-              // Gửi OTP button
               _SubmitButton(
                 label: 'Gửi mã OTP',
                 isLoading: _isLoading,
@@ -141,7 +128,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Quay lại đăng nhập
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => context.go(AppRoutes.authLogin),
@@ -176,7 +162,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 }
 
-// ── Layout shell — isolated MediaQuery consumer ───────────────────────────────
 
 class _LayoutShell extends StatelessWidget {
   final Widget topArea;
@@ -187,9 +172,7 @@ class _LayoutShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // topArea chiếm chiều cao tự nhiên, card lấp phần còn lại qua Expanded.
-    // Cuộn (khi cần) đã được xử lý BÊN TRONG card — xem SingleChildScrollView
-    // bọc Form's Column ở trên — nên layout ở đây luôn có thể giữ nguyên bất
-    // kể bàn phím đóng/mở hay nội dung dài ngắn thế nào.
+    // Cuộn (khi cần) đã xử lý BÊN TRONG card (SingleChildScrollView bọc Column của Form) nên layout ở đây không đổi dù bàn phím đóng/mở.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [topArea, Expanded(child: card)],
@@ -197,7 +180,6 @@ class _LayoutShell extends StatelessWidget {
   }
 }
 
-// ── Pill-shaped text field ─────────────────────────────────────────────────────
 
 class _PillFieldStyles {
   static final input = GoogleFonts.balooBhai2(
@@ -248,7 +230,6 @@ class _PillField extends StatelessWidget {
   }
 }
 
-// ── Submit button ──────────────────────────────────────────────────────────────
 
 class _SubmitButton extends StatelessWidget {
   final String label;

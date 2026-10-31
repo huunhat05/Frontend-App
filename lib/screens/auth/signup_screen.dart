@@ -15,7 +15,7 @@ import '../../widgets/auth/google_auth_button.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
 
-// Static TextStyle cache — same rationale as login_screen.dart.
+// Cache TextStyle static, cùng lý do như login_screen.dart.
 class _SS {
   static final accountText = GoogleFonts.balooBhai2(
     fontSize: 15, fontWeight: FontWeight.w500,
@@ -145,7 +145,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     try {
       final auth = ref.read(authNotifierProvider.notifier);
       await auth.loginWithGoogle();
-      // Redirect handled by GoRouter auth listener — no navigation call needed.
+      // GoRouter auth listener tự redirect, không cần navigate.
     } on ApiException catch (e) {
       if (!mounted) return;
       // User tự huỷ account chooser — không hiện lỗi.
@@ -161,16 +161,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Build the stable, non-inset-dependent subtrees here so they are
-    // constructed once per logical rebuild (obscure-toggle, loading state)
-    // and passed as references into _SignupLayoutShell.  During the keyboard
-    // animation _SignupLayoutShell rebuilds because it reads MediaQuery, but
-    // Flutter sees the same widget instances for topArea/card and skips
-    // rebuilding those expensive subtrees on every inset-animation frame.
+    // Dựng sẵn các subtree không phụ thuộc inset: khi bàn phím animate, _SignupLayoutShell (đọc MediaQuery) rebuild
+    // nhưng topArea/card là cùng instance nên Flutter bỏ qua rebuild chúng. Card chỉ rebuild khi setState (_obscurePassword, _isLoading).
 
-    // The card widget contains the form controls that depend on local state
-    // (_obscurePassword, _isLoading), so it is rebuilt only when setState is
-    // called for those — not on every inset frame.
     final compact = neuCompact(context);
     final fieldH = compact ? 48.0 : 52.0;
     final gap = compact ? 10.0 : 14.0;
@@ -190,7 +183,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         key: _formKey,
         child: Column(
           children: [
-            // Họ và tên
             _PillField(
               hint: 'Họ và tên',
               height: fieldH,
@@ -202,7 +194,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             ),
             SizedBox(height: gap),
 
-            // Ngày sinh
             _DatePillField(
               hint: 'Ngày sinh',
               height: fieldH,
@@ -212,7 +203,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             ),
             SizedBox(height: gap),
 
-            // Giới tính
             _GenderSelector(
               value: _gender,
               height: compact ? 50 : 54,
@@ -224,7 +214,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             ),
             SizedBox(height: gap),
 
-            // Email (sent to backend for register)
+            // Email (gửi lên backend khi đăng ký).
             _PillField(
               hint: 'Email',
               height: fieldH,
@@ -243,7 +233,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             ),
             SizedBox(height: gap),
 
-            // Mật khẩu
             _PillField(
               hint: 'Mật khẩu',
               height: fieldH,
@@ -276,7 +265,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             ),
             SizedBox(height: compact ? 18 : 22),
 
-            // Đăng ký button
             _SignupButton(
               isLoading: _isLoading,
               onPressed: _submit,
@@ -284,11 +272,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             ),
             SizedBox(height: compact ? 10 : 14),
 
-            // "Bạn đã có tài khoản ?"
-            // Wrapped in FittedBox(scaleDown) so the row
-            // stays on a single centred line and simply
-            // scales down the ~16 px when the screen is
-            // narrow, rather than overflowing or wrapping.
+            // Bọc FittedBox(scaleDown) để hàng luôn nằm một dòng, thu nhỏ chữ (~16px) trên màn hẹp thay vì tràn hoặc xuống dòng.
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Row(
@@ -311,11 +295,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             ),
             SizedBox(height: compact ? 18 : 26),
 
-            // "— Hoặc đăng ký với —"
             const _OrDivider(),
             SizedBox(height: compact ? 14 : 18),
 
-            // Google (duy nhất) - full-width.
             GoogleAuthButton(
               onPressed: _signInWithGoogle,
               isLoading: _isGoogleLoading,
@@ -336,10 +318,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       backgroundColor: BrandColors.top,
       body: AuthHeroBackground(
         child: SafeArea(
-        // _SignupLayoutShell is the only widget that reads MediaQuery.viewInsets.
-        // Isolating it here means the keyboard-animation rebuilds are confined
-        // to this thin wrapper; the topArea and card subtrees passed in are
-        // not re-inflated on every inset-animation frame.
+        // Chỉ widget này đọc MediaQuery.viewInsets, nên rebuild khi bàn phím animate gói gọn trong wrapper mỏng này.
         child: _SignupLayoutShell(topArea: topArea, card: card),
         ),
         ),
@@ -347,13 +326,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   }
 }
 
-// ── Layout shell — isolated MediaQuery consumer ───────────────────────────────
-//
-// Mirrors the approach in login_screen.dart: confine the MediaQuery.viewInsets
-// read to this single widget.  The topArea (containing ShaderMask + gradient
-// heading + CachedNetworkImage) and card (containing Form + three TextFormFields
-// with OutlineInputBorders + gradient BoxDecoration) are passed as parameters so
-// Flutter's element reconciliation skips rebuilding them on each animation frame.
+// Giống login_screen.dart: gom việc đọc MediaQuery.viewInsets vào một widget. topArea và card truyền vào làm tham số
+// nên Flutter bỏ qua rebuild chúng mỗi frame animation.
 
 class _SignupLayoutShell extends StatelessWidget {
   final Widget topArea;
@@ -373,16 +347,12 @@ class _SignupLayoutShell extends StatelessWidget {
           minHeight: keyboardOpen ? 0 : fullHeight,
         ),
         child: keyboardOpen
-            // Keyboard open: plain Column, no IntrinsicHeight — card
-            // sizes to its own content, which is fine because the
-            // keyboard is covering the bottom of the screen anyway.
+            // Bàn phím mở: Column thường, không IntrinsicHeight; card co theo nội dung vì bàn phím đã che phần dưới.
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [topArea, card],
               )
-            // Keyboard closed: full-height IntrinsicHeight layout so
-            // the card fills the remaining screen exactly, matching
-            // the original visual design.
+            // Bàn phím đóng: layout IntrinsicHeight đầy chiều cao để card lấp phần màn hình còn lại.
             : IntrinsicHeight(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -394,9 +364,8 @@ class _SignupLayoutShell extends StatelessWidget {
   }
 }
 
-// ── Pill-shaped text field ────────────────────────────────────────────────────
 
-// Static TextStyle caches — avoids a GoogleFonts lookup on every rebuild.
+// Cache TextStyle static để tránh tra cứu GoogleFonts mỗi lần rebuild.
 class _PillFieldStyles {
   static final input = GoogleFonts.balooBhai2(
     fontSize: 18, fontWeight: FontWeight.w500,
@@ -449,7 +418,6 @@ class _PillField extends StatelessWidget {
   }
 }
 
-// ── Pill-shaped read-only date picker field ───────────────────────────────────
 
 class _DatePillField extends StatelessWidget {
   final String hint;
@@ -490,7 +458,6 @@ class _DatePillField extends StatelessWidget {
   }
 }
 
-// ── Gender selector (pill chips: Nam / Nữ / Khác) ─────────────────────────────
 
 class _GenderSelector extends StatelessWidget {
   final String? value;
@@ -530,7 +497,6 @@ class _GenderSelector extends StatelessWidget {
   }
 }
 
-// ── "Đăng ký" submit button ──────────────────────────────────────────────────
 
 class _SignupButton extends StatelessWidget {
   final bool isLoading;
@@ -557,7 +523,6 @@ class _SignupButton extends StatelessWidget {
   }
 }
 
-// ── "— Hoặc đăng ký với —" divider ──────────────────────────────────────────
 
 class _OrDivider extends StatelessWidget {
   const _OrDivider();

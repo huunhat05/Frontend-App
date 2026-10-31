@@ -18,8 +18,6 @@ import 'home_quick_add.dart';
 import 'home_style.dart';
 import 'home_trackers.dart';
 
-// ─── Nội dung ─────────────────────────────────────────────────────────────────
-
 class HomeContent extends ConsumerWidget {
   final HomeSummary summary;
 

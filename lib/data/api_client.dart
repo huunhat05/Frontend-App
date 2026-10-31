@@ -5,15 +5,13 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import '../utils/maintenance_helpers.dart';
 import 'token_storage.dart';
 
-// ── Base URL ───────────────────────────────────────────────────────────────────
-// Override at build time:
+// Ghi đè khi build:
 //   flutter run --dart-define=SNAF_API_BASE_URL=https://your-server/api/v1
 const String kApiBaseUrl = String.fromEnvironment(
   'SNAF_API_BASE_URL',
   defaultValue: 'https://snaf.xemtruyen.live/api/v1',
 );
 
-// ── Google Sign-In ─────────────────────────────────────────────────────────────
 // Client ID của OAuth client loại "Web" (không phải Android) — cần để Google
 // trả về idToken cho backend verify. Client ID là public, override khi build:
 //   flutter run --dart-define=GOOGLE_SERVER_CLIENT_ID=xxx.apps.googleusercontent.com
@@ -23,7 +21,7 @@ const String kGoogleServerClientId = String.fromEnvironment(
       '692409467167-44553lqf629u02pfddgi1ts1htr6udr9.apps.googleusercontent.com',
 );
 
-// ── Public auth endpoints — excluded from auth-header injection & 401-refresh ──
+// Public auth endpoints — không gắn auth header và không refresh khi 401.
 const _kPublicPaths = {
   '/auth/logout',
   '/auth/login',
@@ -37,11 +35,9 @@ const _kPublicPaths = {
 };
 
 bool _isPublicPath(String path) {
-  // path is the request path relative to baseUrl, e.g. '/auth/login'
+  // path là đường dẫn request tương đối so với baseUrl, vd '/auth/login'
   return _kPublicPaths.any((p) => path.endsWith(p));
 }
-
-// ── ApiClient ─────────────────────────────────────────────────────────────────
 
 class ApiClient {
   ApiClient({
@@ -78,16 +74,15 @@ class ApiClient {
   final Dio _dio;
   final TokenStorage _tokenStorage;
 
-  // Broadcast so that late/no listeners never throw; a force-logout event
-  // that fires while nothing is subscribed is safely dropped — by the time a
-  // 401-refresh-fail can happen the user is authenticated and AuthNotifier
-  // (which subscribes in build()) is already alive.
+  // Dùng broadcast để listener đến muộn / không có listener không gây lỗi; event
+  // force-logout phát khi chưa ai subscribe sẽ bị bỏ — lúc refresh 401 thất bại
+  // user đã đăng nhập và AuthNotifier (subscribe trong build()) đã sống.
   final StreamController<void> _forceLogoutController =
       StreamController<void>.broadcast(sync: true);
 
-  /// Emits an event whenever a token refresh fails (e.g. expired/invalid
-  /// refresh token), i.e. the user has been force-logged-out at the HTTP
-  /// layer. Listened to by [AuthNotifier] to sync app auth state.
+  /// Phát event mỗi khi refresh token thất bại (vd refresh token hết hạn/không
+  /// hợp lệ), tức user bị force-logout ở tầng HTTP. [AuthNotifier] lắng nghe để
+  /// đồng bộ auth state.
   Stream<void> get onForceLogout => _forceLogoutController.stream;
 
   void _emitForceLogout() {
@@ -104,8 +99,8 @@ class ApiClient {
   final EventThrottle _maintenanceThrottle =
       EventThrottle(const Duration(seconds: 10));
 
-  /// Emits (throttled to once per ~10 s) when any response is HTTP 503 with
-  /// code "maintenance". Listened to by [AppStatusNotifier].
+  /// Phát event (throttle ~10 s) khi response bất kỳ là HTTP 503 với code
+  /// "maintenance". [AppStatusNotifier] lắng nghe.
   Stream<void> get onMaintenance => _maintenanceController.stream;
 
   void _emitMaintenance() {
@@ -114,11 +109,10 @@ class ApiClient {
     _maintenanceController.add(null);
   }
 
-  /// Exposed for repository implementations.
   Dio get dio => _dio;
 
-  /// Call when the owning scope is disposed (app-lifetime singleton in
-  /// practice, but kept for completeness/testability).
+  /// Gọi khi scope sở hữu bị dispose (thực tế là singleton suốt vòng đời app,
+  /// giữ lại cho đủ bộ/dễ test).
   void dispose() {
     _forceLogoutController.close();
     _maintenanceController.close();
@@ -126,7 +120,6 @@ class ApiClient {
   }
 }
 
-// ── Refresh classification ─────────────────────────────────────────────────────
 // Mirror Frontend-Webapp callRefresh ("ok" | "invalid" | "network"): chỉ khi
 // refresh token thực sự bị từ chối mới đăng xuất; mất mạng / timeout / 5xx
 // (kể cả 503 bảo trì) giữ nguyên token.
@@ -175,14 +168,13 @@ Future<RefreshOutcome> classifyRefreshSuccess(
   return RefreshOutcome.invalid;
 }
 
-// ── Auth interceptor ──────────────────────────────────────────────────────────
-// 1. Attaches "Authorization: Bearer <accessToken>" for non-public endpoints.
-// 2. On 401 from a non-public endpoint, attempts a single token refresh
-//    (concurrent 401s of the same session share one refresh call).
-//    - ok      → retry the original request once.
-//    - invalid → clear tokens, force-logout, reject with the original error.
-//    - network → keep tokens, reject with the original error.
-// 3. On 503 {code: "maintenance"} → notify via onMaintenance callback.
+// 1. Gắn "Authorization: Bearer <accessToken>" cho endpoint không public.
+// 2. Khi endpoint không public trả 401, thử refresh token đúng một lần
+//    (các 401 đồng thời của cùng session dùng chung một lần refresh).
+//    - ok      → retry request gốc một lần.
+//    - invalid → xoá token, force-logout, reject với lỗi gốc.
+//    - network → giữ token, reject với lỗi gốc.
+// 3. Khi 503 {code: "maintenance"} → báo qua callback onMaintenance.
 // 4. Mỗi request gắn session generation lúc gửi. Phiên đổi (đăng xuất / đăng
 //    nhập tài khoản khác) trong lúc request đang bay → bỏ response đó, không
 //    refresh, không retry — dữ liệu của phiên cũ không lọt sang phiên mới.
@@ -352,7 +344,7 @@ class AuthInterceptor extends Interceptor {
       return RefreshOutcome.invalid;
     }
 
-    // Use a bare Dio (no interceptors) to avoid interceptor re-entry.
+    // Dùng Dio trần (không interceptor) để tránh interceptor bị gọi lồng.
     final bare = Dio(
       BaseOptions(
         baseUrl: _dio.options.baseUrl,

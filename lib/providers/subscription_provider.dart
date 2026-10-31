@@ -5,13 +5,9 @@ import '../data/models/entitlements.dart';
 import '../data/repositories/subscription_repository.dart';
 import 'auth_provider.dart';
 
-// ── Repository provider ────────────────────────────────────────────────────────
-
 final subscriptionRepositoryProvider = Provider<SubscriptionRepository>((ref) {
   return DioSubscriptionRepository(ref.read(apiClientProvider));
 });
-
-// ── Giá gói ───────────────────────────────────────────────────────────────────
 
 /// Giá gói theo user (có thể đang giảm lần nạp đầu). autoDispose: rời màn Pro
 /// là bỏ cache, mở lại là gọi API mới — admin bật/tắt ưu đãi thì lần mở kế tiếp
@@ -24,8 +20,6 @@ final planPricingProvider = FutureProvider.autoDispose<PlanPricing>((ref) async 
     return PlanPricing.fallback;
   }
 });
-
-// ── Gói hiện tại ──────────────────────────────────────────────────────────────
 
 /// Gói Free/Pro + hạn mức hôm nay. null khi chưa đăng nhập.
 ///

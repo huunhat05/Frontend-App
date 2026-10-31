@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-// ─── Page transitions ─────────────────────────────────────────────────────────
-//
 // Chỉ dùng FadeTransition / SlideTransition / ScaleTransition (đều chạy trên
 // compositor, không rebuild subtree, không saveLayer nặng, không BackdropFilter).
 // Khi người dùng bật "giảm chuyển động" (MediaQuery.disableAnimations) →

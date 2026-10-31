@@ -6,8 +6,6 @@ import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'month_style.dart';
 
-// ─── Thẻ tổng quan tháng ──────────────────────────────────────────────────────
-
 class MonthSummaryCard extends StatelessWidget {
   final NutritionMonthData data;
 

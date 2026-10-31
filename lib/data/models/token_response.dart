@@ -1,5 +1,4 @@
-// ── Token response model ───────────────────────────────────────────────────────
-// Matches the `result` field returned by /auth/login and /auth/refresh.
+// Khớp field `result` của /auth/login và /auth/refresh.
 
 class TokenResponse {
   final String accessToken;

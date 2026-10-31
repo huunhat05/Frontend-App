@@ -120,7 +120,6 @@ class FoodAnalysisItem {
   }
 }
 
-// ── MealFlag ──────────────────────────────────────────────────────────────────
 // Tập giá trị cố định theo contract — giá trị lạ từ backend bị bỏ qua khi parse.
 
 enum MealFlag {
@@ -153,8 +152,6 @@ enum MealFlag {
     return null;
   }
 }
-
-// ── MealScore ─────────────────────────────────────────────────────────────────
 
 /// Chữ xếp hạng bữa ăn — A tốt nhất, F kém nhất.
 enum MealGrade {

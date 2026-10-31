@@ -8,7 +8,7 @@ import '../utils/image_compress.dart';
 import 'nutrition_provider.dart';
 import 'subscription_provider.dart';
 
-// ── Job phân tích ảnh chạy NỀN ────────────────────────────────────────────────
+// Job phân tích ảnh chạy NỀN
 //
 // Job sống ngoài màn kết quả nên user rời màn (về trang chủ, xem thống kê...)
 // thì AI vẫn chạy và kết quả không mất. AnalysisIndicator (pill nổi trong

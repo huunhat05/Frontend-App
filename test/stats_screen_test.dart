@@ -19,14 +19,13 @@ void main() {
   testWidgets('StatsScreen renders without layout exceptions', (tester) async {
     await tester.pumpWidget(_app());
 
-    // Pump once — shows loading indicator (before data resolves)
+    // Pump một lần: hiện loading (trước khi dữ liệu resolve).
     expect(tester.takeException(), isNull);
 
-    // Resolve the fake repository futures + any post-frame microtasks
+    // Resolve các future của fake repo và microtask sau frame.
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.takeException(), isNull);
 
-    // Verify key UI elements are present
     expect(find.text('Bữa sáng'), findsOneWidget);
     expect(find.text('Bữa trưa'), findsOneWidget);
     expect(find.text('Xem đề xuất'), findsOneWidget);

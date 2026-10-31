@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 
-/// One user intent retains its key when a response is lost. Changing the input
-/// starts a new intent; a completed intent cannot accidentally be submitted twice.
+/// Một ý định của user giữ nguyên key (idempotency key) khi response bị mất.
+/// Đổi input thì bắt đầu ý định mới; ý định đã hoàn tất không thể bị gửi hai lần.
 class MealSaveOperation {
   String? _payload;
   String? _key;
@@ -27,11 +27,11 @@ class MealSaveOperation {
     try {
       await write(_key!);
       _saved = true;
-      // A failed read must never turn a committed write into a failed save.
+      // Lỗi đọc lại không được biến một lần ghi đã commit thành lưu thất bại.
       try {
         await refresh?.call();
       } catch (_) {
-        // The caller invalidates caches before refreshing, allowing a later retry.
+        // Caller invalidate cache trước khi refresh nên có thể retry sau.
       }
     } finally {
       _inFlight = false;

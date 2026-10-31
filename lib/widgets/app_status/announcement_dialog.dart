@@ -5,7 +5,7 @@ import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'neu_dialog_shell.dart';
 
-/// Dialog shown when [Announcement.hasAnnouncement] is true.
+/// Dialog hiện khi [Announcement.hasAnnouncement] là true.
 ///
 /// Việc có hiện hay không (đã đăng nhập, chưa bị ẩn) do nơi gọi quyết định.
 /// Dialog pop về `true` khi người dùng tick "Không hiển thị lại" rồi đóng;
@@ -75,7 +75,6 @@ class _AnnouncementDialogState extends State<AnnouncementDialog> {
         ),
         const SizedBox(height: 10),
 
-        // "Close" is the primary action — always visible.
         NeuButton(
           onPressed: () => Navigator.of(context).pop(_dontShowAgain),
           tone: NeuTones.primary,
@@ -83,7 +82,7 @@ class _AnnouncementDialogState extends State<AnnouncementDialog> {
           child: Text('Đóng', style: NeuText.button16Ink),
         ),
 
-        // Optional "See more" link when actionUrl is provided.
+        // Link "Xem thêm" chỉ hiện khi có actionUrl.
         if (hasActionUrl) ...[
           const SizedBox(height: 4),
           TextButton(
@@ -108,7 +107,7 @@ class _AnnouncementDialogState extends State<AnnouncementDialog> {
     try {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
-      // Swallow errors — best-effort link.
+      // Bỏ qua lỗi — mở link chỉ là best-effort.
     }
   }
 }

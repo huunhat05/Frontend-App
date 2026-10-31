@@ -10,7 +10,7 @@ import 'package:snaf/widgets/neu/neu.dart';
 
 class _FakeRepo implements AppStatusRepository {
   _FakeRepo(this.next);
-  Object Function() next; // AppStatus or throws
+  Object Function() next;  // AppStatus hoặc ném lỗi
   int calls = 0;
 
   @override
@@ -79,7 +79,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     final after = repo.calls;
     await tester.pump(const Duration(seconds: 120));
-    expect(repo.calls, after); // no leaked timer
+    expect(repo.calls, after);  // không rò timer
   });
 
   testWidgets('timer stops in background and restarts on resume',

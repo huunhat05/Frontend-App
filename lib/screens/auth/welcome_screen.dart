@@ -7,7 +7,7 @@ import '../../widgets/brand/app_logo.dart';
 import '../../widgets/brand/sparkle_field.dart';
 import '../../widgets/neu/neu.dart';
 
-// Static TextStyle cache — same rationale as login_screen.dart.
+// Cache TextStyle static, cùng lý do như login_screen.dart.
 class _WS {
   static final title = GoogleFonts.balooBhai2(
     fontSize: 42,
@@ -41,10 +41,10 @@ class WelcomeScreen extends StatelessWidget {
       body: Stack(
           fit: StackFit.expand,
           children: [
-            // ── Nền thương hiệu: gradient logo + logo trắng ──────────────
+            // Nền thương hiệu: gradient logo + logo trắng.
             const _BrandHero(),
 
-            // ── White gradient overlay (bottom ~55 %) ─────────────────────
+            // Lớp phủ gradient trắng (~55% phía dưới).
             const Align(
               alignment: Alignment.bottomCenter,
               child: FractionallySizedBox(
@@ -63,31 +63,26 @@ class WelcomeScreen extends StatelessWidget {
               ),
             ),
 
-            // ── Foreground content ────────────────────────────────────────
             SafeArea(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Spacer(),
 
-                  // ── Bottom card area ──────────────────────────────────
                   Padding(
                     // Bottom 44 → 38: CTA đã tự chừa 6px cho lớp đáy neu.
                     padding: const EdgeInsets.fromLTRB(28, 0, 28, 38),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Title
                         Text('Chào mừng !', style: _WS.title),
                         const SizedBox(height: 2),
-                        // Subtitle
                         Text(
                           'Hãy tạo tài khoản mới \n'
                           'hoặc đăng nhập để bắt đầu ngay bây giờ!',
                           style: _WS.subtitle,
                         ),
                         const SizedBox(height: 28),
-                        // CTA button
                         _GradientCta(
                           onPressed: () => context.go(AppRoutes.authLogin),
                         ),
@@ -103,7 +98,7 @@ class WelcomeScreen extends StatelessWidget {
   }
 }
 
-// ── Hero thương hiệu (thay ảnh Figma đã hết hạn) ──────────────────────────────
+// Hero thương hiệu, thay cho ảnh Figma đã hết hạn.
 
 class _BrandHero extends StatelessWidget {
   const _BrandHero();
@@ -132,7 +127,6 @@ class _BrandHero extends StatelessWidget {
   }
 }
 
-// ── Gradient "Bắt đầu" button ─────────────────────────────────────────────────
 
 class _GradientCta extends StatelessWidget {
   final VoidCallback onPressed;

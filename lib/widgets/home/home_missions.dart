@@ -10,8 +10,6 @@ import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'home_style.dart';
 
-// ─── Nhiệm vụ ─────────────────────────────────────────────────────────────────
-
 class HomeMissionsCard extends StatelessWidget {
   final List<HomeMission> missions;
   final HomePoints points;
@@ -142,8 +140,6 @@ class _MissionRow extends StatelessWidget {
     );
   }
 }
-
-// ─── Nhận xét từ AI Coach ─────────────────────────────────────────────────────
 
 class HomeInsightCard extends ConsumerWidget {
   final HomeInsight insight;

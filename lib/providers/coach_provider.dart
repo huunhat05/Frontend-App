@@ -8,16 +8,12 @@ import 'subscription_provider.dart';
 
 part 'coach_provider.g.dart';
 
-// ── Repository provider ────────────────────────────────────────────────────────
-
 final coachRepositoryProvider = Provider<CoachRepository>((ref) {
   final apiClient = ref.read(apiClientProvider);
   return DioCoachRepository(apiClient);
 });
 
 const _kPageLimit = 30;
-
-// ── State ─────────────────────────────────────────────────────────────────────
 
 class CoachChatState {
   /// Tin nhắn sắp xếp CŨ → MỚI (kể cả bubble optimistic đang chờ/gửi lỗi).
@@ -65,8 +61,6 @@ class CoachChatState {
     );
   }
 }
-
-// ── Notifier ──────────────────────────────────────────────────────────────────
 
 @riverpod
 class CoachChatNotifier extends _$CoachChatNotifier {

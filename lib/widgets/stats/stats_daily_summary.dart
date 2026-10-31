@@ -7,8 +7,6 @@ import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'stats_common.dart';
 
-// ─── 3. Card tóm tắt dinh dưỡng ngày ────────────────────────────────────────
-
 class StatsDailySummaryCard extends StatelessWidget {
   final DailyNutrition summary;
   final NutritionTargets? targets;

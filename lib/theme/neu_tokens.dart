@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import './app_colors.dart';
 
-/// Neumorphism (soft UI) design tokens.
+/// Design token neumorphism (soft UI).
 ///
 /// Nguyên tắc: MỘT màu nền cơ sở gần như đồng nhất trên toàn app — mọi khối
 /// (card/nút/input/nav) chỉ "nổi" hay "chìm" khỏi CHÍNH mặt phẳng đó nhờ 2

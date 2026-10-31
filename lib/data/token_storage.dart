@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-// ── Token storage (flutter_secure_storage backed) ─────────────────────────────
 // Lưu JWT trong keychain / keystore. Dùng MỘT instance cho cả app (provider).
 //
 // Hai cơ chế chống race:
@@ -26,8 +25,6 @@ class TokenStorage {
   Future<void> _tail = Future<void>.value();
   int _generation = 0;
 
-  // ── Session generation ──────────────────────────────────────────────────────
-
   int get sessionGeneration => _generation;
 
   bool isCurrentSession(int generation) => generation == _generation;
@@ -41,8 +38,6 @@ class TokenStorage {
     _tail = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
     return result;
   }
-
-  // ── Ghi ─────────────────────────────────────────────────────────────────────
 
   /// Lưu token như một phiên mới (vô hiệu mọi thao tác đang dở của phiên cũ).
   Future<void> saveTokens({
@@ -85,8 +80,6 @@ class TokenStorage {
     });
   }
 
-  // ── Đọc ─────────────────────────────────────────────────────────────────────
-
   Future<String?> readAccessToken() => _serial(() => _safeRead(_kAccessToken));
 
   Future<String?> readRefreshToken() => _serial(() => _safeRead(_kRefreshToken));
@@ -105,8 +98,6 @@ class TokenStorage {
         final token = await _safeRead(_kAccessToken);
         return _jwtSubject(token);
       });
-
-  // ── Xoá ─────────────────────────────────────────────────────────────────────
 
   /// Xoá token + email và mở phiên mới (đăng xuất, đăng nhập lại).
   Future<void> clear() {
@@ -139,8 +130,6 @@ class TokenStorage {
       return (accessToken: access, refreshToken: refresh);
     });
   }
-
-  // ── Helpers ─────────────────────────────────────────────────────────────────
 
   Future<void> _writeTokens(String access, String refresh) async {
     // Ghi TUẦN TỰ (không song song) vào secure storage.

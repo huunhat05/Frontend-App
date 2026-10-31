@@ -224,8 +224,6 @@ class NutritionResultNotifier
   bool _usingJob(AnalysisJob? job) =>
       job != null && (_capturePath == null || job.imagePath == _capturePath);
 
-  // ── Job phân tích nền ────────────────────────────────────────────────────
-
   /// Mở lại khi job đã xong (gọi sau khung hình đầu của màn).
   void onJobSettled() {
     if (!_alive) return;
@@ -318,8 +316,6 @@ class NutritionResultNotifier
     return job.note;
   }
 
-  // ── Chỉnh sửa ────────────────────────────────────────────────────────────
-
   void setMealType(MealType type) {
     if (!_alive) return;
     _mealType = type;
@@ -401,8 +397,6 @@ class NutritionResultNotifier
     );
   }
 
-  // ── Lưu bữa ăn ───────────────────────────────────────────────────────────
-
   Future<void> save() async {
     if (!_alive || _saving || _saved || _items.isEmpty) return;
     final storage = ref.read(tokenStorageProvider);
@@ -441,7 +435,7 @@ class NutritionResultNotifier
       );
 
       if (!_alive || !storage.isCurrentSession(generation)) return;
-      // ── Lưu thành công (đường duy nhất) ──
+      // Lưu thành công (đường duy nhất)
       unawaited(recordMealSaved());
       // Lưu xong → bỏ job nền (pill không nhắc lại). _saved giữ giao diện kết
       // quả cho tới khi chuyển trang xong.

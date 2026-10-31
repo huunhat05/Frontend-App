@@ -1,8 +1,7 @@
 import 'package:dio/dio.dart';
 import '../../constants/app_messages.dart';
 
-// ── ApiResponse wrapper ────────────────────────────────────────────────────────
-// Represents the backend envelope:
+// Envelope backend trả về:
 //   { "code": "...", "message": "...", "result": <T|null>, "timestamp": "...", "path": "..." }
 
 class ApiResponse<T> {
@@ -30,22 +29,20 @@ class ApiResponse<T> {
   }
 }
 
-// ── ApiException ───────────────────────────────────────────────────────────────
-// Thrown by DioAuthRepository for all API-level errors.
-// Carries the backend error code (for routing decisions in the UI),
-// a human-readable message (from backend, in Vietnamese), and an optional
-// field-error map for validation_error responses.
+// DioAuthRepository ném ra cho mọi lỗi cấp API. Mang error code của backend
+// (để UI điều hướng), message dễ đọc (backend trả tiếng Việt) và map lỗi
+// theo field cho validation_error.
 
 class ApiException implements Exception {
-  /// Backend error code string, e.g. 'invalid_credentials', 'otp_expired'.
+  /// Error code của backend, vd 'invalid_credentials', 'otp_expired'.
   final String code;
 
-  /// Human-readable message sourced from the backend (Vietnamese) or a
-  /// generic fallback derived from the exception type.
+  /// Message dễ đọc từ backend (tiếng Việt), hoặc fallback chung theo loại
+  /// exception.
   final String message;
 
-  /// Non-null for validation_error responses.
-  /// Map from field name → error message, e.g. {"email": "Email không hợp lệ"}.
+  /// Chỉ khác null với validation_error.
+  /// Map tên field → lỗi, vd {"email": "Email không hợp lệ"}.
   final Map<String, String>? fieldErrors;
 
   const ApiException({
@@ -54,10 +51,8 @@ class ApiException implements Exception {
     this.fieldErrors,
   });
 
-  // ── Factory: build from a DioException ──────────────────────────────────────
-
   factory ApiException.fromDioException(DioException e) {
-    // Network / timeout errors have no response.
+    // Lỗi mạng / timeout thì không có response.
     if (e.response == null) {
       switch (e.type) {
         case DioExceptionType.connectionTimeout:
@@ -88,14 +83,14 @@ class ApiException implements Exception {
       }
     }
 
-    // Parse the response body — may not be a Map (e.g. HTML proxy errors).
+    // Parse body — có thể không phải Map (vd lỗi HTML từ proxy).
     final dynamic rawData = e.response!.data;
     if (rawData is Map<String, dynamic>) {
       final apiCode = rawData['code'] as String? ?? 'unknown_error';
       final apiMessage =
           rawData['message'] as String? ?? AppMessages.genericError;
 
-      // validation_error carries a Map<String, String> in `result`.
+      // validation_error mang Map<String, String> trong `result`.
       Map<String, String>? fieldErrors;
       if (apiCode == 'validation_error' && rawData['result'] is Map) {
         fieldErrors = Map<String, String>.from(
@@ -112,16 +107,15 @@ class ApiException implements Exception {
       );
     }
 
-    // Non-JSON response (HTML, plain text from proxy/load balancer).
+    // Response không phải JSON (HTML, plain text từ proxy/load balancer).
     return ApiException(
       code: 'server_error',
       message: AppMessages.unknownServerError(e.response!.statusCode),
     );
   }
 
-  // ── Friendly message for UI display ─────────────────────────────────────────
-  // Prioritises the Vietnamese message from the backend.
-  // For validation_error, combines all field messages into one string.
+  // Ưu tiên message tiếng Việt từ backend.
+  // Với validation_error, gộp mọi message của field thành một chuỗi.
 
   String get friendlyMessage {
     if (fieldErrors != null && fieldErrors!.isNotEmpty) {

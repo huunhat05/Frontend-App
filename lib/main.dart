@@ -15,43 +15,11 @@ import 'utils/app_logger.dart';
 import 'widgets/app_status/announcement_dialog.dart';
 import 'widgets/app_status/update_dialog.dart';
 
-// ─── PERFORMANCE NOTE — Google Fonts runtime fetching ─────────────────────────
-//
-// By default, google_fonts downloads font files over the network on first use.
-// On a low-spec device (realme RMX3630) this causes visible jank when a screen
-// first renders text, and notably delays the keyboard/cursor appearance inside
-// TextFields because the font is fetched as part of building the field.
-//
-// The permanent fix requires bundling the three font families used in this app:
-//
-//   • Inter         → https://fonts.google.com/specimen/Inter
-//   • Baloo Bhai 2  → https://fonts.google.com/specimen/Baloo+Bhai+2
-//   • Baloo 2       → https://fonts.google.com/specimen/Baloo+2
-//
-// Download each family as a ZIP, extract the .ttf files you need, then place
-// them under:
-//
-//   assets/fonts/Inter/
-//     Inter-Regular.ttf, Inter-Medium.ttf, Inter-SemiBold.ttf,
-//     Inter-Bold.ttf
-//   assets/fonts/BalooBhai2/
-//     BalooBhai2-Regular.ttf, BalooBhai2-Medium.ttf,
-//     BalooBhai2-SemiBold.ttf, BalooBhai2-Bold.ttf
-//   assets/fonts/Baloo2/
-//     Baloo2-Regular.ttf, Baloo2-Medium.ttf,
-//     Baloo2-SemiBold.ttf, Baloo2-Bold.ttf
-//
-// Then declare them in pubspec.yaml under `flutter:` and add the asset paths.
-// Once the font files are on disk and pubspec is updated, UNCOMMENT the line:
-//
-//   GoogleFonts.config.allowRuntimeFetching = false;
-//
-// IMPORTANT: Do NOT uncomment that line before the .ttf files are present —
-// doing so would silently fall back to Roboto for every text widget.
-//
-// For now we pre-warm the three families asynchronously so that the font
-// network requests fire in the background at startup rather than blocking the
-// first build of each screen.
+// TODO: bundle font Inter, Baloo Bhai 2, Baloo 2 (Regular/Medium/SemiBold/Bold .ttf) vào
+// assets/fonts/ và khai báo trong pubspec.yaml. Hiện google_fonts tải font qua mạng lần đầu dùng,
+// gây jank trên máy yếu (vd realme RMX3630) và trễ con trỏ/bàn phím trong TextField.
+// Sau khi bundle xong mới bỏ comment dòng `GoogleFonts.config.allowRuntimeFetching = false;` bên dưới;
+// bỏ trước sẽ khiến mọi text rơi về Roboto.
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -74,26 +42,19 @@ void main() {
     statusBarIconBrightness: Brightness.dark,
   ));
 
-  // UNCOMMENT the next line ONLY after you have added the .ttf font files
-  // to assets/fonts/ and declared them in pubspec.yaml (see note above).
+  // TODO: bỏ comment dòng dưới sau khi đã bundle font .ttf (xem TODO ở đầu file).
   // GoogleFonts.config.allowRuntimeFetching = false;
 
-  // Pre-warm the three font families used in the app.  Fires async HTTP
-  // requests at launch so the fonts are likely cached by the time the first
-  // screen renders them, reducing (but not eliminating) first-use fallback
-  // to Roboto on fresh installs.  Bundling the .ttf files (see note above)
-  // is the only way to fully eliminate the network-dependent jank.
+  // Pre-warm 3 font family để font gần như đã có trong cache khi màn đầu tiên render.
+  // Chỉ giảm chứ không loại bỏ hoàn toàn việc fallback sang Roboto ở lần cài mới.
   _prewarmFonts();
 
   runApp(const ProviderScope(child: SnafApp()));
 }
 
-/// Kick off font downloads in the background immediately after startup.
-/// Results are stored in the google_fonts disk cache; subsequent app launches
-/// serve from cache without any network access.
+/// Tải font nền ngay sau khi khởi động; kết quả nằm trong disk cache của google_fonts nên các lần mở sau không cần mạng.
 void _prewarmFonts() {
-  // Ignore the futures — we only care that the HTTP requests are in-flight
-  // before the first frame is committed.
+  // Bỏ qua future: chỉ cần request HTTP được phát đi trước frame đầu tiên.
   GoogleFonts.inter();
   GoogleFonts.balooBhai2();
   GoogleFonts.baloo2();
@@ -107,8 +68,7 @@ class SnafApp extends ConsumerStatefulWidget {
 }
 
 class _SnafAppState extends ConsumerState<SnafApp> with WidgetsBindingObserver {
-  // Guards against stacking a second update/announcement dialog when the user
-  // returns to the app while a previous dialog is still open.
+  // Tránh chồng thêm dialog update/announcement khi người dùng quay lại app lúc dialog trước vẫn đang mở.
   bool _updateDialogVisible = false;
   bool _announcementDialogVisible = false;
 
@@ -127,13 +87,11 @@ class _SnafAppState extends ConsumerState<SnafApp> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  // ── App lifecycle ─────────────────────────────────────────────────────────────
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState appState) {
     if (appState == AppLifecycleState.resumed) {
-      // Refetch /app/status on every foreground resume so the UI reacts to
-      // changes an admin made while the app was in the background.
+      // Refetch /app/status mỗi lần app resume để UI phản ánh thay đổi admin đã làm khi app ở nền.
       ref.invalidate(appStatusNotifierProvider);
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
@@ -144,25 +102,20 @@ class _SnafAppState extends ConsumerState<SnafApp> with WidgetsBindingObserver {
     }
   }
 
-  // ── Dialog presentation ───────────────────────────────────────────────────────
 
-  /// Called whenever [appStatusNotifierProvider] emits a new [AppStatus] or the
-  /// auth state changes.  Shows the appropriate dialog(s) via
-  /// [rootNavigatorKey], which guarantees a valid BuildContext even when
-  /// called from a lifecycle callback.
+  /// Gọi mỗi khi [appStatusNotifierProvider] phát [AppStatus] mới hoặc auth state đổi.
+  /// Hiện dialog qua [rootNavigatorKey] để luôn có BuildContext hợp lệ, kể cả khi gọi từ lifecycle callback.
   void _evaluateDialogs() {
     final status = ref.read(appStatusNotifierProvider).valueOrNull;
     if (status == null) return;
 
-    // Do not show dialogs while maintenance is active — the blocker screen
-    // occupies the full UI and dialogs stacking on top would be confusing.
+    // Không hiện dialog khi đang bảo trì: màn chặn chiếm toàn bộ UI, dialog chồng lên sẽ khó hiểu.
     if (status.maintenance.active) return;
 
     final context = rootNavigatorKey.currentContext;
     if (context == null || !context.mounted) return;
 
-    // Update dialog takes priority.  Announcement is skipped when an update
-    // dialog is shown; it will be evaluated again on the next resume.
+    // Update dialog ưu tiên hơn. Nếu đã hiện update thì bỏ qua announcement, sẽ xét lại ở lần resume sau.
     final update = status.update;
     if (update != null && update.hasUpdate && !_updateDialogVisible) {
       _updateDialogVisible = true;
@@ -221,14 +174,12 @@ class _SnafAppState extends ConsumerState<SnafApp> with WidgetsBindingObserver {
     }
   }
 
-  // ── Build ─────────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
 
-    // React to every resolved app status update.  Maintenance state is handled
-    // by the router redirect; dialogs (update/announcement) are handled here.
+    // Router redirect xử lý trạng thái bảo trì; dialog (update/announcement) xử lý ở đây.
     ref.listen<AsyncValue<AppStatus>>(
       appStatusNotifierProvider,
       (_, next) => next.whenData((_) => _evaluateDialogs()),

@@ -1,4 +1,3 @@
-// ── Đánh giá app (GET/PUT /reviews/me) ────────────────────────────────────────
 
 /// Ảnh đính kèm của đánh giá. [url] là URL có chữ ký từ server (có thể null
 /// khi server chưa bật lưu ảnh) — [key] mới là thứ gửi lại khi cập nhật.
