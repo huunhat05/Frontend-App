@@ -4,9 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/api_response.dart';
 import '../../data/models/home_summary.dart';
-import '../../providers/home_provider.dart';
-import '../../providers/nutrition_provider.dart';
-import '../../providers/profile_provider.dart';
+import '../../providers/nutrition_actions.dart';
 import '../app_toast.dart';
 import '../neu/neu.dart';
 import 'home_logic.dart';
@@ -367,13 +365,7 @@ class _WeightInputState extends ConsumerState<_WeightInput> {
     setState(() => _saving = true);
     final today = DateTime.now();
     try {
-      await ref.read(profileRepositoryProvider).updateWeight(today, value);
-      // Hồ sơ (cân nặng hồ sơ có thể đổi), ngày đang xem ở Thống kê, Home
-      // (nhiệm vụ cân nặng) và dữ liệu tháng (đường cân nặng).
-      ref.read(profileNotifierProvider.notifier).refresh().ignore();
-      ref.read(nutritionDayNotifierProvider.notifier).refreshIfSelected(today).ignore();
-      ref.invalidate(homeSummaryProvider);
-      ref.invalidate(homeDayMapProvider);
+      await ref.read(nutritionActionsProvider).updateWeight(today, value);
       if (!mounted) return;
       FocusScope.of(context).unfocus();
       AppToast.success(context, 'Đã lưu cân nặng.');

@@ -12,8 +12,7 @@ import '../../data/models/meal_entry.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/analysis_job_provider.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/home_provider.dart';
-import '../../providers/nutrition_provider.dart';
+import '../../providers/nutrition_actions.dart';
 import '../../utils/meal_save_operation.dart';
 import '../../widgets/pro/paywall_sheet.dart';
 import '../../utils/debounced_request_runner.dart';
@@ -200,8 +199,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     setState(() => _scoring = true);
     _scoreRunner.schedule(
       request: () {
-        final repo = ref.read(nutritionRepositoryProvider);
-        return repo.scoreMeal(
+        return ref.read(nutritionActionsProvider).scoreMeal(
           mealType: _mealType,
           items: _items.map((e) => e.toInput()).toList(),
           flags: _flags,
@@ -383,7 +381,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     final items = _items.map((e) => e.toInput()).toList();
     setState(() => _saving = true);
     try {
-      final repo = ref.read(nutritionRepositoryProvider);
+      final actions = ref.read(nutritionActionsProvider);
       await _saveOperation.save(
         payload: {
           'session': generation,
@@ -395,7 +393,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
           'aiQuality': _aiQuality,
         },
         write: (key) async {
-          await repo.addMealItems(
+          await actions.addMealItems(
             date: date, mealType: mealType, items: items, source: 'AI',
             imageKey: _imageKey, flags: _flags, aiQuality: _aiQuality,
             idempotencyKey: key,
@@ -404,10 +402,7 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
         },
         refresh: () async {
           if (!mounted || !storage.isCurrentSession(generation)) return;
-          ref.invalidate(homeSummaryProvider);
-          ref.invalidate(homeDayMapProvider);
-          ref.invalidate(nutritionMonthProvider);
-          await ref.read(nutritionDayNotifierProvider.notifier).refreshIfSelected(date);
+          await actions.refreshAfterChange(date);
         },
       );
 

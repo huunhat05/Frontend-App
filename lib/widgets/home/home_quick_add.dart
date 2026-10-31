@@ -6,7 +6,7 @@ import '../../data/models/home_summary.dart';
 import '../../data/models/meal_entry.dart';
 import '../../providers/home_provider.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/nutrition_provider.dart';
+import '../../providers/nutrition_actions.dart';
 import '../../utils/meal_save_operation.dart';
 import '../app_toast.dart';
 import '../neu/neu.dart';
@@ -51,12 +51,12 @@ class _HomeQuickAddCardState extends ConsumerState<HomeQuickAddCard> {
     final generation = storage.sessionGeneration;
     setState(() => _pendingName = food.name);
     try {
-      final repo = ref.read(nutritionRepositoryProvider);
+      final actions = ref.read(nutritionActionsProvider);
       await _operation.save(
         payload: {'session': generation, 'date': '${today.year}-${today.month}-${today.day}',
           'meal': meal.apiValue, 'item': food.toInput().toJson()},
         write: (key) async {
-          await repo.addMealItems(date: today, mealType: meal,
+          await actions.addMealItems(date: today, mealType: meal,
             source: 'QUICK_ADD', items: [food.toInput()], idempotencyKey: key);
         },
       );
@@ -65,10 +65,7 @@ class _HomeQuickAddCardState extends ConsumerState<HomeQuickAddCard> {
       AppToast.success(context, 'Đã thêm ${food.name} vào ${_mealName(meal)}');
       // Tab Thống kê đang xem hôm nay thì tải lại; Home (+ chi tiết hôm nay,
       // món quen) tải lại theo homeSummaryProvider.
-      ref.read(nutritionDayNotifierProvider.notifier).refreshIfSelected(today).ignore();
-      ref.invalidate(homeSummaryProvider);
-      ref.invalidate(homeDayMapProvider);
-      ref.invalidate(nutritionMonthProvider);
+      actions.refreshAfterChange(today).ignore();
     } on ApiException catch (e) {
       if (mounted) AppToast.error(context, e.friendlyMessage);
     } catch (_) {

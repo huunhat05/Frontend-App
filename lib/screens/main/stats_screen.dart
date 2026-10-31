@@ -4,9 +4,8 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/models/api_response.dart';
 import '../../data/models/meal_entry.dart';
+import '../../providers/nutrition_actions.dart';
 import '../../providers/nutrition_provider.dart';
-import '../../providers/home_provider.dart';
-import '../../providers/profile_provider.dart';
 import '../../providers/subscription_provider.dart';
 import '../../widgets/pro/paywall_sheet.dart';
 import '../../widgets/stats/month_overview.dart';
@@ -71,14 +70,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     }
     setState(() => _savingWeight = true);
     try {
-      await ref.read(profileRepositoryProvider).updateWeight(date, value);
-      ref.invalidate(homeSummaryProvider);
-      ref.invalidate(homeDayMapProvider);
-      ref.invalidate(nutritionMonthProvider);
-      // Refresh cả hồ sơ (health_profiles.weight_kg có thể đổi) lẫn ngày đang
-      // xem (weight_logs của ngày đó).
-      ref.read(profileNotifierProvider.notifier).refresh().ignore();
-      ref.read(nutritionDayNotifierProvider.notifier).refreshSelectedDate().ignore();
+      await ref.read(nutritionActionsProvider).updateWeight(date, value);
     } on ApiException catch (e) {
       _showError(e.friendlyMessage);
     } catch (_) {

@@ -7,9 +7,8 @@ import '../../data/models/api_response.dart';
 import '../../data/models/meal_entry.dart';
 import '../../data/models/suggestion.dart';
 import '../../navigation/navigation_types.dart';
-import '../../providers/nutrition_provider.dart';
+import '../../providers/nutrition_actions.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/home_provider.dart';
 import '../../utils/meal_save_operation.dart';
 import '../../providers/subscription_provider.dart';
 import '../pro/paywall_sheet.dart';
@@ -68,8 +67,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
   Future<void> _load({bool refresh = false}) async {
     setState(() => _status = _LoadStatus.loading);
     try {
-      final repo = ref.read(nutritionRepositoryProvider);
-      final result = await repo.getSuggestions(
+      final result = await ref.read(nutritionActionsProvider).getSuggestions(
         date: widget.date,
         mealType: _selectedMealType,
         refresh: refresh,
@@ -116,20 +114,17 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
     final generation = storage.sessionGeneration;
     setState(() => _addingAny = true);
     try {
-      final repo = ref.read(nutritionRepositoryProvider);
+      final actions = ref.read(nutritionActionsProvider);
       await _addOperation.save(
         payload: {'session': generation, 'date': widget.date.toIso8601String(),
           'mealType': mealType.apiValue, 'item': s.toInput().toJson()},
         write: (key) async {
-          await repo.addMealItems(date: widget.date, mealType: mealType,
+          await actions.addMealItems(date: widget.date, mealType: mealType,
             items: [s.toInput()], idempotencyKey: key);
         },
         refresh: () async {
           if (!mounted || !storage.isCurrentSession(generation)) return;
-          ref.invalidate(homeSummaryProvider);
-          ref.invalidate(homeDayMapProvider);
-          ref.invalidate(nutritionMonthProvider);
-          await ref.read(nutritionDayNotifierProvider.notifier).refreshIfSelected(widget.date);
+          await actions.refreshAfterChange(widget.date);
         },
       );
       _addOperation = MealSaveOperation();
