@@ -2,16 +2,18 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../theme/app_colors.dart';
+
 /// Bảng màu thông báo lỗi dưới ô nhập (tông hồng-đỏ dịu, hợp nền tím nhạt).
 abstract final class NeuErrorColors {
-  static const text = Color(0xFFB4235A);
-  static const fillTop = Color(0xFFFFF4F7);
-  static const fillBottom = Color(0xFFFFE8EF);
-  static const stroke = Color(0x33E11D48);
+  static const text = AppColors.fieldErrorText;
+  static const fillTop = AppColors.fieldErrorFillTop;
+  static const fillBottom = AppColors.fieldErrorFillBottom;
+  static const stroke = AppColors.rose600A20;
   static const badge = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFFF6B8B), Color(0xFFE11D48)],
+    colors: [AppColors.fieldErrorBadgeStart, AppColors.rose600],
   );
 }
 
@@ -144,7 +146,7 @@ class _Badge extends StatelessWidget {
         gradient: NeuErrorColors.badge,
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFE11D48).withValues(alpha: 0.35),
+            color: AppColors.rose600.withValues(alpha: 0.35),
             offset: const Offset(0, 2),
             blurRadius: 6,
           ),
@@ -195,7 +197,7 @@ class _BubblePainter extends CustomPainter {
         ..close(),
     );
 
-    canvas.drawShadow(path, const Color(0x40E11D48), 3, false);
+    canvas.drawShadow(path, AppColors.rose600A25, 3, false);
     canvas.drawPath(
       path,
       Paint()

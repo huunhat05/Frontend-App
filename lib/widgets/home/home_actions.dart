@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/models/home_summary.dart';
 import '../../data/models/meal_entry.dart';
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'home_logic.dart';
 import 'home_style.dart';
@@ -66,7 +67,7 @@ class HomeActionsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final meal = nextMeal(today.loggedMealTypes, DateTime.now().hour);
-    final color = meal == null ? const Color(0xFF059669) : kMealColor[meal]!;
+    final color = meal == null ? AppColors.emerald600 : kMealColor[meal]!;
     final title = meal == null ? 'Đã ghi đủ 3 bữa chính' : kMealLabel[meal]!;
     final slots = _buildSlots(today, meals);
 

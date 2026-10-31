@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/home_summary.dart';
 import '../../data/models/meal_entry.dart';
 import '../../providers/home_provider.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/nutrition_provider.dart';
+import '../../providers/nutrition_actions.dart';
+import '../../theme/app_colors.dart';
 import '../../utils/meal_save_operation.dart';
 import '../app_toast.dart';
 import '../neu/neu.dart';
@@ -51,28 +53,25 @@ class _HomeQuickAddCardState extends ConsumerState<HomeQuickAddCard> {
     final generation = storage.sessionGeneration;
     setState(() => _pendingName = food.name);
     try {
-      final repo = ref.read(nutritionRepositoryProvider);
+      final actions = ref.read(nutritionActionsProvider);
       await _operation.save(
         payload: {'session': generation, 'date': '${today.year}-${today.month}-${today.day}',
           'meal': meal.apiValue, 'item': food.toInput().toJson()},
         write: (key) async {
-          await repo.addMealItems(date: today, mealType: meal,
+          await actions.addMealItems(date: today, mealType: meal,
             source: 'QUICK_ADD', items: [food.toInput()], idempotencyKey: key);
         },
       );
       _operation = MealSaveOperation();
       if (!mounted || !storage.isCurrentSession(generation)) return;
-      AppToast.success(context, 'Đã thêm ${food.name} vào ${_mealName(meal)}');
+      AppToast.success(context, AppMessages.addedFoodToMeal(food.name, _mealName(meal)));
       // Tab Thống kê đang xem hôm nay thì tải lại; Home (+ chi tiết hôm nay,
       // món quen) tải lại theo homeSummaryProvider.
-      ref.read(nutritionDayNotifierProvider.notifier).refreshIfSelected(today).ignore();
-      ref.invalidate(homeSummaryProvider);
-      ref.invalidate(homeDayMapProvider);
-      ref.invalidate(nutritionMonthProvider);
+      actions.refreshAfterChange(today).ignore();
     } on ApiException catch (e) {
       if (mounted) AppToast.error(context, e.friendlyMessage);
     } catch (_) {
-      if (mounted) AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
+      if (mounted) AppToast.error(context, AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _pendingName = null);
     }
@@ -183,7 +182,7 @@ class _MealPicker extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                     border: t == value
                         ? null
-                        : Border.all(color: const Color(0xFFE5E1EE), width: 1.5),
+                        : Border.all(color: AppColors.quickAddBorder, width: 1.5),
                     boxShadow: t == value
                         ? [
                             BoxShadow(
@@ -231,7 +230,7 @@ class _FoodTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(18),
-      side: const BorderSide(color: Color(0xFFEEEAF5)),
+      side: const BorderSide(color: AppColors.trackLavender),
     );
     return Semantics(
       button: true,

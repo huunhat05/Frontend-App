@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../theme/app_colors.dart';
 import '../../theme/neu_tokens.dart';
 import 'neu_field_error.dart';
 import 'neu_surface.dart';
@@ -194,7 +195,7 @@ class _NeuTextFieldState extends State<NeuTextField> {
           enabled: widget.enabled,
           textAlignVertical: TextAlignVertical.center,
           cursorColor:
-              widget.main ? const Color(0xFF7B5EA7) : const Color(0xFF5826A8),
+              widget.main ? AppColors.violetFocus : AppColors.violetInk,
           onChanged: (v) {
             field.didChange(v);
             widget.onChanged?.call(v);

@@ -6,9 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/auth/auth_hero.dart';
 import '../../widgets/brand/app_logo.dart' show BrandColors;
 import '../../widgets/neu/neu.dart';
@@ -19,7 +21,7 @@ class _OS {
   static final emailLabel = GoogleFonts.balooBhai2(
     fontSize: 14,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF5826A8),
+    color: AppColors.violetInk,
     letterSpacing: -0.14,
   );
   static final submitButton = GoogleFonts.balooBhai2(
@@ -31,19 +33,19 @@ class _OS {
   static final resendNormal = GoogleFonts.balooBhai2(
     fontSize: 14,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF5826A8),
+    color: AppColors.violetInk,
     letterSpacing: -0.14,
   );
   static final resendDisabled = GoogleFonts.balooBhai2(
     fontSize: 14,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF9A9A9A),
+    color: AppColors.grayLight,
     letterSpacing: -0.14,
   );
   static final backToLogin = GoogleFonts.balooBhai2(
     fontSize: 15,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF5826A8),
+    color: AppColors.violetInk,
     letterSpacing: -0.15,
   );
 }
@@ -90,14 +92,14 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
           .verifyOtp(widget.email, _otpCtrl.text.trim());
 
       if (!mounted) return;
-      AppToast.success(context, 'Xác thực thành công, hãy đăng nhập');
+      AppToast.success(context, AppMessages.otpVerified);
       context.go(AppRoutes.authLogin);
     } on ApiException catch (e) {
       if (!mounted) return;
       AppToast.error(context, e.friendlyMessage);
     } catch (e) {
       if (!mounted) return;
-      AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
+      AppToast.error(context, AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _isVerifying = false);
     }
@@ -115,14 +117,14 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
           .resendOtp(widget.email);
 
       if (!mounted) return;
-      AppToast.info(context, 'Đã gửi lại mã OTP, kiểm tra email của bạn.', icon: Icons.mark_email_unread_outlined);
+      AppToast.info(context, AppMessages.otpResent, icon: Icons.mark_email_unread_outlined);
       _startCooldown();
     } on ApiException catch (e) {
       if (!mounted) return;
       AppToast.error(context, e.friendlyMessage);
     } catch (e) {
       if (!mounted) return;
-      AppToast.error(context, 'Không gửi được mã, vui lòng thử lại.');
+      AppToast.error(context, AppMessages.otpResendFailed);
     } finally {
       if (mounted) setState(() => _isResending = false);
     }
@@ -289,7 +291,7 @@ class _PillFieldStyles {
   static final hint = GoogleFonts.balooBhai2(
     fontSize: 18,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF7A7A7A),
+    color: AppColors.authHint,
     letterSpacing: -0.18,
   );
   static final errorText = GoogleFonts.balooBhai2(fontSize: 11);

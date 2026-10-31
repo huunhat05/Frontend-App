@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/brand/app_logo.dart';
 import '../../widgets/auth/auth_hero.dart';
 import '../../widgets/auth/google_auth_button.dart';
@@ -20,7 +22,7 @@ class _SS {
   );
   static final accountLink = GoogleFonts.balooBhai2(
     fontSize: 15, fontWeight: FontWeight.w500,
-    color: const Color(0xFF5826A8), letterSpacing: -0.15,
+    color: AppColors.violetInk, letterSpacing: -0.15,
   );
   static final dividerLabel = GoogleFonts.balooBhai2(
     fontSize: 17, fontWeight: FontWeight.w700,
@@ -28,11 +30,11 @@ class _SS {
   );
   static final submitButton = GoogleFonts.balooBhai2(
     fontSize: 19, fontWeight: FontWeight.w700,
-    color: const Color(0xFF5826A8), letterSpacing: -0.19,
+    color: AppColors.violetInk, letterSpacing: -0.19,
   );
   static final genderSelected = GoogleFonts.balooBhai2(
     fontSize: 16, fontWeight: FontWeight.w700,
-    color: const Color(0xFF5826A8), letterSpacing: -0.16,
+    color: AppColors.violetInk, letterSpacing: -0.16,
   );
   static final genderUnselected = GoogleFonts.balooBhai2(
     fontSize: 16, fontWeight: FontWeight.w600,
@@ -128,14 +130,14 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
       if (!mounted) return;
       final email = _emailCtrl.text.trim();
-      AppToast.info(context, 'Vui lòng kiểm tra email lấy mã OTP', icon: Icons.mark_email_unread_outlined);
+      AppToast.info(context, AppMessages.checkEmailForOtp, icon: Icons.mark_email_unread_outlined);
       context.go('${AppRoutes.authVerifyOtp}?email=${Uri.encodeComponent(email)}');
     } on ApiException catch (e) {
       if (!mounted) return;
       AppToast.error(context, e.friendlyMessage);
     } catch (e) {
       if (!mounted) return;
-      AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
+      AppToast.error(context, AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -157,7 +159,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       AppToast.error(context, e.friendlyMessage);
     } catch (e) {
       if (!mounted) return;
-      AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
+      AppToast.error(context, AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _isGoogleLoading = false);
     }
@@ -259,7 +261,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   _obscurePassword
                       ? Icons.visibility_outlined
                       : Icons.visibility_off_outlined,
-                  color: const Color(0xFF7A7A7A),
+                  color: AppColors.authHint,
                   size: 22,
                 ),
                 onPressed: () => setState(
@@ -408,7 +410,7 @@ class _PillFieldStyles {
   );
   static final hint = GoogleFonts.balooBhai2(
     fontSize: 18, fontWeight: FontWeight.w500,
-    color: const Color(0xFF7A7A7A), letterSpacing: -0.18,
+    color: AppColors.authHint, letterSpacing: -0.18,
   );
   static final errorText = GoogleFonts.balooBhai2(fontSize: 11);
 }

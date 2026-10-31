@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 
 /// Nút đăng nhập Google dùng chung cho login/signup: NeuButton "Google"
@@ -34,7 +35,7 @@ class GoogleAuthButton extends StatelessWidget {
       tone: NeuTones.authWhite,
       height: height,
       depth: depth,
-      spinnerColor: const Color(0xFF5826A8),
+      spinnerColor: AppColors.violetInk,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,

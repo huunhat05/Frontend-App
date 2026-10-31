@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../constants/app_messages.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/app_status_provider.dart';
 import '../../theme/app_colors.dart';
@@ -79,7 +80,7 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen>
       if (manual && mounted && status.maintenance.active) {
         AppToast.info(
           context,
-          'Hệ thống vẫn đang bảo trì, vui lòng thử lại sau.',
+          AppMessages.stillInMaintenance,
         );
       }
     } catch (_) {

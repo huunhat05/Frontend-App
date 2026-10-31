@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/billing.dart';
 import '../../data/pending_checkout_store.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/subscription_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/pro/pro_badge.dart';
@@ -56,8 +58,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         AppToast.info(
           context,
           session.amount > shown
-              ? 'Ưu đãi đã kết thúc, giá hiện tại là ${formatVnd(session.amount)}.'
-              : 'Giá đã cập nhật: ${formatVnd(session.amount)}.',
+              ? AppMessages.promoEnded(formatVnd(session.amount))
+              : AppMessages.priceUpdated(formatVnd(session.amount)),
         );
       }
       ref.invalidate(planPricingProvider);
@@ -70,7 +72,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         AppToast.error(context, e.friendlyMessage);
       }
     } catch (_) {
-      if (mounted) AppToast.error(context, 'Không tạo được giao dịch, vui lòng thử lại.');
+      if (mounted) AppToast.error(context, AppMessages.createTransactionFailed);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -210,7 +212,7 @@ class _OrderSummary extends StatelessWidget {
             selectedStyle: GoogleFonts.baloo2(
                 fontSize: 14, fontWeight: FontWeight.w700, color: NeuTones.violet.onColor),
             unselectedStyle: GoogleFonts.baloo2(
-                fontSize: 14, fontWeight: FontWeight.w600, color: const Color(0xFF9CA3AF)),
+                fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textHint),
           ),
           const SizedBox(height: 16),
           Row(children: [Expanded(child: Text('Giá gói', style: label)), Text(formatVnd(fullPrice), style: value)]),
@@ -219,19 +221,19 @@ class _OrderSummary extends StatelessWidget {
             Row(children: [
               Expanded(child: Text('Ưu đãi gói năm', style: label)),
               Text('-${formatVnd(fullPrice - cycle.price)}',
-                  style: value.copyWith(color: const Color(0xFF0A8A60))),
+                  style: value.copyWith(color: AppColors.successInk)),
             ]),
           ],
           if (promoOff > 0) ...[
             const SizedBox(height: 8),
             Row(children: [
               Expanded(child: Text('Ưu đãi lần nạp đầu (-${price.discountPercent}%)', style: label)),
-              Text('-${formatVnd(promoOff)}', style: value.copyWith(color: const Color(0xFF0A8A60))),
+              Text('-${formatVnd(promoOff)}', style: value.copyWith(color: AppColors.successInk)),
             ]),
           ],
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
-            child: Divider(height: 1, color: Color(0xFFE9E4F2)),
+            child: Divider(height: 1, color: AppColors.softDivider),
           ),
           Row(
             children: [
@@ -282,10 +284,10 @@ class _MethodTile extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: selected ? ProColors.softBg : const Color(0xFFFBFAFD),
+            color: selected ? ProColors.softBg : AppColors.cardBgSoft,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: selected ? ProColors.violet : const Color(0xFFE6E0EF),
+              color: selected ? ProColors.violet : AppColors.optionBorder,
               width: selected ? 2 : 1,
             ),
           ),
@@ -323,7 +325,7 @@ class _MethodTile extends StatelessWidget {
                     : selected
                         ? Icons.radio_button_checked_rounded
                         : Icons.radio_button_off_rounded,
-                color: selected ? ProColors.violet : const Color(0xFFCFC7DD),
+                color: selected ? ProColors.violet : AppColors.radioOff,
               ),
             ],
           ),
@@ -343,9 +345,9 @@ class PaymentMethodLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (Color bg, Widget child) = switch (method) {
-      PaymentMethod.bankQr => (const Color(0xFFEDE7FB), Icon(Icons.qr_code_2_rounded, color: ProColors.violet, size: size * .55)),
-      PaymentMethod.momo => (const Color(0xFFA50064), _word('MoMo')),
-      PaymentMethod.vnpay => (const Color(0xFF005BAA), _word('VNPAY')),
+      PaymentMethod.bankQr => (AppColors.bankQrTint, Icon(Icons.qr_code_2_rounded, color: ProColors.violet, size: size * .55)),
+      PaymentMethod.momo => (AppColors.brandMomo, _word('MoMo')),
+      PaymentMethod.vnpay => (AppColors.brandVnpay, _word('VNPAY')),
     };
     return Container(
       width: size,

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import './app_colors.dart';
+
 /// Neumorphism (soft UI) design tokens.
 ///
 /// Nguyên tắc: MỘT màu nền cơ sở gần như đồng nhất trên toàn app — mọi khối
@@ -16,74 +18,74 @@ class NeuTone {
   final Color base;
   final Color onColor;
 
-  const NeuTone({required this.base, this.onColor = const Color(0xFF111827)});
+  const NeuTone({required this.base, this.onColor = AppColors.textPrimary});
 }
 
 abstract final class NeuTones {
   // ── Nền cơ sở dùng chung ──────────────────────────────────────────────
   /// Nền chính (home/stats/camera/profile/messages...).
-  static const mainWhite = NeuTone(base: Color(0xFFF4F2F8));
+  static const mainWhite = NeuTone(base: AppColors.neuBase);
 
   /// Nền sheet auth (welcome/login/signup/otp/forgot/reset).
-  static const authWhite = NeuTone(base: Color(0xFFEEE6F6));
+  static const authWhite = NeuTone(base: AppColors.neuAuthBase);
 
   // ── CTA nổi bật (tím nhạt, KHÔNG phải tím đậm 5826A8 đặc) ──────────────
   // Đậm hơn nền một bậc rõ (L≈84% so với nền 96%): nhạt hơn nữa thì nút gần
   // như trắng, cộng bóng sáng neu → chói trên màn điện thoại.
   static const authPurple =
-      NeuTone(base: Color(0xFFD3C0EC), onColor: Color(0xFF5826A8));
+      NeuTone(base: AppColors.neuCtaBase, onColor: AppColors.violetInk);
   static const welcomeCta =
-      NeuTone(base: Color(0xFFD3C0EC), onColor: Color(0xFF5826A8));
+      NeuTone(base: AppColors.neuCtaBase, onColor: AppColors.violetInk);
   static const onboardingCta =
-      NeuTone(base: Color(0xFFD3C0EC), onColor: Color(0xFF5826A8));
+      NeuTone(base: AppColors.neuCtaBase, onColor: AppColors.violetInk);
   static const violetPink =
-      NeuTone(base: Color(0xFFD3C0EC), onColor: Color(0xFF5826A8));
+      NeuTone(base: AppColors.neuCtaBase, onColor: AppColors.violetInk);
 
   /// Nút phụ ("Gợi ý khác", "Chụp lại"...): xám tím, đậm hơn nền một bậc để
   /// vẫn đọc ra là nút mà không trắng chói như [mainWhite].
-  static const secondaryButton = NeuTone(base: Color(0xFFE3DDEE));
+  static const secondaryButton = NeuTone(base: AppColors.neuSecondaryBase);
 
   // ── Pill / chip / card phẳng theo nền ──────────────────────────────────
-  static const pastelPill = NeuTone(base: Color(0xFFF4F2F8));
-  static const lavenderCard = NeuTone(base: Color(0xFFF1ECF8));
-  static const dayChip = NeuTone(base: Color(0xFFF4F2F8));
+  static const pastelPill = NeuTone(base: AppColors.neuBase);
+  static const lavenderCard = NeuTone(base: AppColors.neuLavenderCard);
+  static const dayChip = NeuTone(base: AppColors.neuBase);
 
   /// Trạng thái chọn (chip/thumb) — điểm nhấn chỉ ở chữ/icon.
   static const violet =
-      NeuTone(base: Color(0xFFC9B3E6), onColor: Color(0xFF5826A8));
+      NeuTone(base: AppColors.neuVioletBase, onColor: AppColors.violetInk);
   static const mauve =
-      NeuTone(base: Color(0xFFEDE7F4), onColor: Color(0xFF5826A8));
+      NeuTone(base: AppColors.neuMauveBase, onColor: AppColors.violetInk);
 
   static const primary =
-      NeuTone(base: Color(0xFFD0CDF4), onColor: Color(0xFF4F46E5));
+      NeuTone(base: AppColors.neuPrimaryBase, onColor: AppColors.gradientBegin);
   static const primarySoft =
-      NeuTone(base: Color(0xFFE7E5FA), onColor: Color(0xFF4F46E5));
+      NeuTone(base: AppColors.neuPrimarySoftBase, onColor: AppColors.gradientBegin);
 
   static const error =
-      NeuTone(base: Color(0xFFEDBBBB), onColor: Color(0xFFB91C1C));
+      NeuTone(base: AppColors.neuErrorBase, onColor: AppColors.errorInk);
   static const errorSoft =
-      NeuTone(base: Color(0xFFF8E4E4), onColor: Color(0xFFB91C1C));
+      NeuTone(base: AppColors.neuErrorSoftBase, onColor: AppColors.errorInk);
   static const success =
-      NeuTone(base: Color(0xFFBFE3D2), onColor: Color(0xFF0A8A60));
+      NeuTone(base: AppColors.neuSuccessBase, onColor: AppColors.successInk);
   static const warning =
-      NeuTone(base: Color(0xFFEEDDB2), onColor: Color(0xFF92650A));
+      NeuTone(base: AppColors.neuWarningBase, onColor: AppColors.warningInk);
   static const warningSoft =
-      NeuTone(base: Color(0xFFF7EFDD), onColor: Color(0xFF92650A));
+      NeuTone(base: AppColors.neuWarningSoftBase, onColor: AppColors.warningInk);
 
-  static const navFab = NeuTone(base: Color(0xFFF4F2F8));
+  static const navFab = NeuTone(base: AppColors.neuBase);
 
   static const disabled =
-      NeuTone(base: Color(0xFFEDEAF2), onColor: Color(0xFF9C93AE));
+      NeuTone(base: AppColors.neuDisabledBase, onColor: AppColors.disabledInk);
 }
 
 abstract final class NeuColors {
-  static const hint = Color(0xFF7A7A7A);
-  static const errorRing = Color(0xFFB91C1C);
-  static const focusAuth = Color(0xFF5826A8);
-  static const focusMain = Color(0xFF7B5EA7);
+  static const hint = AppColors.authHint;
+  static const errorRing = AppColors.errorInk;
+  static const focusAuth = AppColors.violetInk;
+  static const focusMain = AppColors.violetFocus;
 
   /// Nền sheet auth — phẳng, KHÔNG gradient 2 màu tương phản như bản cũ.
-  static const authSheetBg = Color(0xFFEEE6F6);
+  static const authSheetBg = AppColors.neuAuthBase;
 }
 
 abstract final class NeuRadius {
@@ -105,7 +107,7 @@ abstract final class NeuShadows {
   /// Bóng hắt nhẹ phía trên sheet auth — cùng sắc nền, không viền cứng.
   static const authSheet = [
     BoxShadow(
-      color: Color(0x2AC9BEDD),
+      color: AppColors.authSheetShadow,
       offset: Offset(0, -6),
       blurRadius: 20,
       spreadRadius: -4,

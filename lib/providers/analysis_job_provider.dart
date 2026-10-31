@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../constants/app_messages.dart';
 import '../data/models/api_response.dart';
 import '../data/models/food_analysis.dart';
 import '../data/models/meal_entry.dart';
@@ -127,7 +128,7 @@ class AnalysisJobNotifier extends Notifier<AnalysisJob?> {
           status: AnalysisStatus.error,
           error: const ApiException(
             code: 'unknown_error',
-            message: 'Có lỗi xảy ra, vui lòng thử lại.',
+            message: AppMessages.genericError,
           ),
         ),
       );

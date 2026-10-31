@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../providers/auth_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
 
@@ -49,7 +51,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
           );
 
       if (!mounted) return;
-      AppToast.success(context, 'Đổi mật khẩu thành công. Vui lòng đăng nhập lại.');
+      AppToast.success(context, AppMessages.passwordChanged);
       // Không điều hướng thủ công — state auth vừa đổi sang false sẽ khiến
       // go_router redirect tự đưa người dùng về màn đăng nhập, giống hệt
       // luồng "Đăng xuất" trong profile_screen.dart.
@@ -58,7 +60,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
       AppToast.error(context, e.friendlyMessage);
     } catch (_) {
       if (!mounted) return;
-      AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
+      AppToast.error(context, AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -77,7 +79,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
           style: GoogleFonts.baloo2(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF1F2937),
+            color: AppColors.ink,
           ),
         ),
       ),
@@ -102,7 +104,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                       _obscureCurrent
                           ? Icons.visibility_outlined
                           : Icons.visibility_off_outlined,
-                      color: const Color(0xFF9CA3AF),
+                      color: AppColors.textHint,
                       size: 20,
                     ),
                     onPressed: () =>
@@ -115,9 +117,9 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                     return null;
                   },
                   style: GoogleFonts.inter(
-                      fontSize: 14, color: const Color(0xFF1F2937)),
+                      fontSize: 14, color: AppColors.ink),
                   hintStyle: GoogleFonts.inter(
-                      fontSize: 14, color: const Color(0xFFB8BEC8)),
+                      fontSize: 14, color: AppColors.inputHint),
                 ),
                 const SizedBox(height: 18),
 
@@ -134,7 +136,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                       _obscureNew
                           ? Icons.visibility_outlined
                           : Icons.visibility_off_outlined,
-                      color: const Color(0xFF9CA3AF),
+                      color: AppColors.textHint,
                       size: 20,
                     ),
                     onPressed: () =>
@@ -156,16 +158,16 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                     return null;
                   },
                   style: GoogleFonts.inter(
-                      fontSize: 14, color: const Color(0xFF1F2937)),
+                      fontSize: 14, color: AppColors.ink),
                   hintStyle: GoogleFonts.inter(
-                      fontSize: 14, color: const Color(0xFFB8BEC8)),
+                      fontSize: 14, color: AppColors.inputHint),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(left: 4, top: 6),
                   child: Text(
                     '8–64 ký tự, gồm chữ hoa, chữ thường và ít nhất 1 chữ số.',
                     style: GoogleFonts.inter(
-                        fontSize: 11, color: const Color(0xFF9CA3AF)),
+                        fontSize: 11, color: AppColors.textHint),
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -183,7 +185,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                       _obscureConfirm
                           ? Icons.visibility_outlined
                           : Icons.visibility_off_outlined,
-                      color: const Color(0xFF9CA3AF),
+                      color: AppColors.textHint,
                       size: 20,
                     ),
                     onPressed: () =>
@@ -199,9 +201,9 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                     return null;
                   },
                   style: GoogleFonts.inter(
-                      fontSize: 14, color: const Color(0xFF1F2937)),
+                      fontSize: 14, color: AppColors.ink),
                   hintStyle: GoogleFonts.inter(
-                      fontSize: 14, color: const Color(0xFFB8BEC8)),
+                      fontSize: 14, color: AppColors.inputHint),
                 ),
                 const SizedBox(height: 28),
 
@@ -235,7 +237,7 @@ class _FieldLabel extends StatelessWidget {
       style: GoogleFonts.inter(
         fontSize: 13,
         fontWeight: FontWeight.w600,
-        color: const Color(0xFF374151),
+        color: AppColors.inkSoft,
       ),
     );
   }

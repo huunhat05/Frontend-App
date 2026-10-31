@@ -2,23 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/models/food_analysis.dart';
+import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 
-const _kInk = Color(0xFF1F2937);
-const _kMuted = Color(0xFF6B7280);
+const _kInk = AppColors.ink;
+const _kMuted = AppColors.textSecondary;
 
 Color _gradeColor(MealGrade grade) {
   switch (grade) {
     case MealGrade.a:
-      return const Color(0xFF16A34A);
+      return AppColors.green600;
     case MealGrade.b:
-      return const Color(0xFF0D9488);
+      return AppColors.teal600;
     case MealGrade.c:
-      return const Color(0xFFCA8A04);
+      return AppColors.yellow600;
     case MealGrade.d:
-      return const Color(0xFFEA580C);
+      return AppColors.orange600;
     case MealGrade.f:
-      return const Color(0xFFDC2626);
+      return AppColors.red600;
   }
 }
 
@@ -73,7 +74,7 @@ class MealScoreCard extends StatelessWidget {
                             height: 11,
                             child: CircularProgressIndicator(
                               strokeWidth: 1.8,
-                              color: Color(0xFFA78BFA),
+                              color: AppColors.violet400,
                             ),
                           ),
                         ],
@@ -101,11 +102,11 @@ class MealScoreCard extends StatelessWidget {
           ),
           if (score.highlights.isNotEmpty) ...[
             const SizedBox(height: 6),
-            ...score.highlights.map((h) => _NoteLine(icon: '✓', text: h, color: const Color(0xFF16A34A))),
+            ...score.highlights.map((h) => _NoteLine(icon: '✓', text: h, color: AppColors.green600)),
           ],
           if (score.improvements.isNotEmpty) ...[
             SizedBox(height: score.highlights.isEmpty ? 6 : 2),
-            ...score.improvements.map((h) => _NoteLine(icon: '↑', text: h, color: const Color(0xFFCA8A04))),
+            ...score.improvements.map((h) => _NoteLine(icon: '↑', text: h, color: AppColors.yellow600)),
           ],
         ],
       ),
@@ -255,7 +256,7 @@ class _BreakdownBar extends StatelessWidget {
             builder: (context, value, _) => LinearProgressIndicator(
               value: value,
               minHeight: 7,
-              backgroundColor: const Color(0xFFE5E1F0),
+              backgroundColor: AppColors.scoreTrack,
               valueColor: AlwaysStoppedAnimation(color),
             ),
           ),
@@ -330,7 +331,7 @@ class MealFlagsRow extends StatelessWidget {
       spacing: 6,
       runSpacing: 6,
       children: flags.map((f) {
-        final color = f.isPositive ? const Color(0xFF16A34A) : const Color(0xFFB45309);
+        final color = f.isPositive ? AppColors.green600 : AppColors.amber700;
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
           decoration: BoxDecoration(
@@ -437,7 +438,7 @@ Future<void> showMealScoreSheet(
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFD1D5DB),
+                    color: AppColors.gray300,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),

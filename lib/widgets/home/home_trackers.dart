@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/home_summary.dart';
-import '../../providers/home_provider.dart';
-import '../../providers/nutrition_provider.dart';
-import '../../providers/profile_provider.dart';
+import '../../providers/nutrition_actions.dart';
+import '../../theme/app_colors.dart';
 import '../app_toast.dart';
 import '../neu/neu.dart';
 import 'home_logic.dart';
@@ -126,9 +126,9 @@ class _Dot extends StatelessWidget {
             ? null
             : d.isFuture
                 ? Colors.transparent
-                : const Color(0xFFEEEAF5),
+                : AppColors.trackLavender,
         border: d.isFuture && !d.lit
-            ? Border.all(color: const Color(0xFFD1D5DB), width: 1.5)
+            ? Border.all(color: AppColors.gray300, width: 1.5)
             : null,
       ),
       child: d.lit
@@ -329,7 +329,7 @@ class _SparkPainter extends CustomPainter {
     );
     final end = Offset(px(points.last.x), py(points.last.kg));
     canvas.drawCircle(end, 8, Paint()..color = Colors.white);
-    canvas.drawCircle(end, 5, Paint()..color = const Color(0xFFDB2777));
+    canvas.drawCircle(end, 5, Paint()..color = AppColors.pink600);
   }
 
   @override
@@ -361,28 +361,22 @@ class _WeightInputState extends ConsumerState<_WeightInput> {
     if (_saving) return;
     final value = double.tryParse(_controller.text.trim().replaceAll(',', '.'));
     if (value == null || value < 30 || value > 300) {
-      AppToast.error(context, 'Cân nặng phải từ 30 đến 300 kg.');
+      AppToast.error(context, AppMessages.weightOutOfRange);
       return;
     }
     setState(() => _saving = true);
     final today = DateTime.now();
     try {
-      await ref.read(profileRepositoryProvider).updateWeight(today, value);
-      // Hồ sơ (cân nặng hồ sơ có thể đổi), ngày đang xem ở Thống kê, Home
-      // (nhiệm vụ cân nặng) và dữ liệu tháng (đường cân nặng).
-      ref.read(profileNotifierProvider.notifier).refresh().ignore();
-      ref.read(nutritionDayNotifierProvider.notifier).refreshIfSelected(today).ignore();
-      ref.invalidate(homeSummaryProvider);
-      ref.invalidate(homeDayMapProvider);
+      await ref.read(nutritionActionsProvider).updateWeight(today, value);
       if (!mounted) return;
       FocusScope.of(context).unfocus();
-      AppToast.success(context, 'Đã lưu cân nặng.');
+      AppToast.success(context, AppMessages.weightSaved);
       _controller.clear();
       widget.onDone();
     } on ApiException catch (e) {
       if (mounted) AppToast.error(context, e.friendlyMessage);
     } catch (_) {
-      if (mounted) AppToast.error(context, 'Có lỗi xảy ra, vui lòng thử lại.');
+      if (mounted) AppToast.error(context, AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -392,7 +386,7 @@ class _WeightInputState extends ConsumerState<_WeightInput> {
   Widget build(BuildContext context) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFD1D5DB), width: 1.5),
+      borderSide: const BorderSide(color: AppColors.gray300, width: 1.5),
     );
     return Row(
       children: [
@@ -513,7 +507,7 @@ class HomeWeeklySummaryCard extends StatelessWidget {
               ratio: data.avgKcal / target,
               height: 6,
               gradient: const LinearGradient(
-                colors: [Color(0xFFA78BFA), kViolet],
+                colors: [AppColors.violet400, kViolet],
               ),
             ),
           ],

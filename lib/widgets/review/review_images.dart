@@ -6,9 +6,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/app_review.dart';
 import '../../data/repositories/review_repository.dart';
+import '../../theme/app_colors.dart';
 import '../../utils/picked_image.dart';
 
 // Ảnh đính kèm đánh giá (≤ 3): chọn là upload ngay (POST /reviews/me/images →
@@ -23,8 +25,8 @@ const _kTile = 76.0;
 // Nút xoá: chấm 24px nhìn thấy, vùng chạm 44px, nhô ra ngoài góc ô 12px.
 const _kBleed = 12.0;
 
-const _kMuted = Color(0xFF6B7280);
-const _kSubtle = Color(0xFF9A93AB);
+const _kMuted = AppColors.textSecondary;
+const _kSubtle = AppColors.lavenderHint;
 
 enum AttachmentStatus { uploading, ready, error }
 
@@ -104,7 +106,7 @@ class ReviewAttachments extends ChangeNotifier {
   void add(List<String> paths) {
     final room = kMaxReviewImages - _items.length;
     if (paths.length > room) {
-      onInfo('Chỉ đính kèm tối đa $kMaxReviewImages ảnh');
+      onInfo(AppMessages.maxReviewImages(kMaxReviewImages));
     }
     final fresh = [
       for (final p in paths.take(room < 0 ? 0 : room))
@@ -172,7 +174,7 @@ class ReviewAttachments extends ChangeNotifier {
       if (_disposed) return;
       onError(e is ApiException
           ? e.friendlyMessage
-          : 'Không tải được ảnh lên, vui lòng thử lại.');
+          : AppMessages.imageUploadFailed);
     } finally {
       if (tempPath != null && tempPath != a.sourcePath) {
         try {
@@ -235,7 +237,7 @@ class AttachmentGrid extends StatelessWidget {
       onTouched();
       controller.add([for (final f in files) f.path]);
     } catch (_) {
-      controller.onError('Không mở được thư viện ảnh, vui lòng thử lại.');
+      controller.onError(AppMessages.galleryOpenFailed);
     }
   }
 
@@ -305,7 +307,7 @@ class AttachmentGrid extends StatelessWidget {
                   const Padding(
                     padding: EdgeInsets.only(top: 1),
                     child: Icon(Icons.lock_outline_rounded,
-                        size: 13, color: Color(0xFFA9A3B8)),
+                        size: 13, color: AppColors.lavenderFaint),
                   ),
                   const SizedBox(width: 5),
                   Expanded(
@@ -314,7 +316,7 @@ class AttachmentGrid extends StatelessWidget {
                       style: GoogleFonts.inter(
                           fontSize: 11.5,
                           height: 1.45,
-                          color: const Color(0xFF8A839A)),
+                          color: AppColors.reviewHint),
                     ),
                   ),
                 ],
@@ -371,7 +373,7 @@ class _Tile extends StatelessWidget {
 
   Widget _preview() {
     const broken = Center(
-      child: Icon(Icons.broken_image_outlined, size: 24, color: Color(0xFFA9A3B8)),
+      child: Icon(Icons.broken_image_outlined, size: 24, color: AppColors.lavenderFaint),
     );
     if (item.previewPath != null) {
       return pickedImage(
@@ -403,9 +405,9 @@ class _Tile extends StatelessWidget {
           children: [
             DecoratedBox(
               decoration: BoxDecoration(
-                color: const Color(0xFFF1ECF8),
+                color: AppColors.neuLavenderCard,
                 borderRadius: radius,
-                border: Border.all(color: const Color(0xFFE6E0F0)),
+                border: Border.all(color: AppColors.lavenderLine),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(15),
@@ -415,7 +417,7 @@ class _Tile extends StatelessWidget {
             if (item.status == AttachmentStatus.uploading)
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: const Color(0x731F1633),
+                  color: AppColors.nightPlumA45,
                   borderRadius: radius,
                 ),
                 child: const Center(
@@ -429,7 +431,7 @@ class _Tile extends StatelessWidget {
               ),
             if (item.status == AttachmentStatus.error)
               Material(
-                color: const Color(0xB8B91C1C),
+                color: AppColors.errorInkA72,
                 borderRadius: radius,
                 child: InkWell(
                   borderRadius: radius,
@@ -468,12 +470,12 @@ class _Tile extends StatelessWidget {
                 width: 24,
                 height: 24,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1F2937),
+                  color: AppColors.ink,
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 2),
                   boxShadow: const [
                     BoxShadow(
-                        color: Color(0x33000000),
+                        color: AppColors.blackA20,
                         blurRadius: 6,
                         offset: Offset(0, 2)),
                   ],
@@ -502,26 +504,26 @@ class _AddTile extends StatelessWidget {
         label: 'Thêm ảnh',
         excludeSemantics: true,
         child: Material(
-          color: const Color(0xFFFAF8FD),
+          color: AppColors.reviewCardBg,
           shape: RoundedRectangleBorder(borderRadius: radius),
           child: InkWell(
             borderRadius: radius,
             onTap: onTap,
             child: CustomPaint(
               painter: const _DashedBorderPainter(
-                  color: Color(0xFFC9BCE3), radius: 16),
+                  color: AppColors.reviewAvatar, radius: 16),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Icon(Icons.add_photo_alternate_rounded,
-                      size: 24, color: Color(0xFF7C5CC4)),
+                      size: 24, color: AppColors.violetIcon),
                   const SizedBox(height: 3),
                   Text(
                     'Thêm ảnh',
                     style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF6B4FB0)),
+                        color: AppColors.violetLabel),
                   ),
                 ],
               ),

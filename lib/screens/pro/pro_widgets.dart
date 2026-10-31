@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/models/billing.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/pro/pro_badge.dart';
 import '../../widgets/pro/pro_features.dart';
@@ -62,7 +63,7 @@ class ProBottomBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: NeuTones.mainWhite.base,
-        boxShadow: const [BoxShadow(color: Color(0x1F6B5A8E), blurRadius: 20, offset: Offset(0, -6))],
+        boxShadow: const [BoxShadow(color: AppColors.lavenderShadowA12, blurRadius: 20, offset: Offset(0, -6))],
       ),
       padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + MediaQuery.paddingOf(context).bottom),
       child: Row(
@@ -85,7 +86,7 @@ class ProBottomBar extends StatelessWidget {
 }
 
 /// Màu nhấn ưu đãi (pink-700) — chữ trắng đạt tương phản 4.5:1.
-const kPromoPink = Color(0xFFBE185D);
+const kPromoPink = AppColors.pink700;
 
 /// Thẻ chọn gói tháng/năm (dạng radio).
 class PlanOptionCard extends StatelessWidget {
@@ -117,14 +118,14 @@ class PlanOptionCard extends StatelessWidget {
           curve: Curves.easeOut,
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
           decoration: BoxDecoration(
-            color: selected ? ProColors.softBg : const Color(0xFFFBFAFD),
+            color: selected ? ProColors.softBg : AppColors.cardBgSoft,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: selected ? ProColors.violet : const Color(0xFFE6E0EF),
+              color: selected ? ProColors.violet : AppColors.optionBorder,
               width: selected ? 2 : 1,
             ),
             boxShadow: selected
-                ? const [BoxShadow(color: Color(0x267C3AED), blurRadius: 18, offset: Offset(0, 6))]
+                ? const [BoxShadow(color: AppColors.secondaryA15, blurRadius: 18, offset: Offset(0, 6))]
                 : const [],
           ),
           child: Row(
@@ -146,12 +147,12 @@ class PlanOptionCard extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFDCF0E7),
+                              color: AppColors.mintBg,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text('Tiết kiệm ${cycle.savePercent}%',
                                 style: GoogleFonts.inter(
-                                    fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF0A8A60))),
+                                    fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.successInk)),
                           ),
                         if (discounted)
                           Container(
@@ -218,7 +219,7 @@ class _Radio extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: selected ? ProColors.violet : Colors.white,
-        border: Border.all(color: selected ? ProColors.violet : const Color(0xFFCFC7DD), width: 2),
+        border: Border.all(color: selected ? ProColors.violet : AppColors.radioOff, width: 2),
       ),
       child: selected ? const Icon(Icons.check_rounded, size: 14, color: Colors.white) : null,
     );
@@ -249,7 +250,7 @@ class ProComparisonTable extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) const Divider(height: 1, color: Color(0xFFEDE8F4)),
+            if (i > 0) const Divider(height: 1, color: AppColors.proDivider),
             _ComparisonRow(row: rows[i]),
           ],
         ],
@@ -294,7 +295,7 @@ class _ComparisonRow extends StatelessWidget {
           Expanded(
             flex: 6,
             child: row.freeLocked
-                ? const Icon(Icons.lock_outline_rounded, size: 16, color: Color(0xFFB8B0C8))
+                ? const Icon(Icons.lock_outline_rounded, size: 16, color: AppColors.lavenderIcon)
                 : Text(row.free, style: cell.copyWith(color: ProColors.muted), textAlign: TextAlign.center),
           ),
           Expanded(
@@ -330,7 +331,7 @@ class CheckoutSteps extends StatelessWidget {
               child: Container(
                 height: 2,
                 margin: const EdgeInsets.symmetric(horizontal: 6),
-                color: i <= current ? ProColors.violet : const Color(0xFFE2DCEB),
+                color: i <= current ? ProColors.violet : AppColors.stepperOff,
               ),
             ),
           Flexible(
@@ -362,7 +363,7 @@ class _Step extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: active ? ProColors.violet : const Color(0xFFE9E4F2),
+            color: active ? ProColors.violet : AppColors.softDivider,
           ),
           child: state == 2
               ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)

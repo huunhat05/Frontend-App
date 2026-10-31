@@ -1,0 +1,350 @@
+
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../../data/models/meal_entry.dart';
+import '../../theme/app_colors.dart';
+import '../neu/neu.dart';
+import 'result_style.dart';
+
+import 'editable_meal_item.dart';
+
+// ─── Bottom sheet chỉnh sửa 1 món (cục bộ, không gọi API) ───────────────────
+
+class LocalMealItemSheet extends StatefulWidget {
+  final EditableMealItem? existing;
+
+  const LocalMealItemSheet({super.key, this.existing});
+
+  @override
+  State<LocalMealItemSheet> createState() => _LocalMealItemSheetState();
+}
+
+class _LocalMealItemSheetState extends State<LocalMealItemSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameCtrl = TextEditingController();
+  final _quantityCtrl = TextEditingController();
+  final _unitCtrl = TextEditingController();
+  final _caloriesCtrl = TextEditingController();
+  final _proteinCtrl = TextEditingController();
+  final _fatCtrl = TextEditingController();
+  final _carbsCtrl = TextEditingController();
+
+  bool get _isEdit => widget.existing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.existing;
+    if (item != null) {
+      _nameCtrl.text = item.name;
+      if (item.quantity != null) {
+        _quantityCtrl.text = _fmtNum(item.quantity!);
+      }
+      _unitCtrl.text = item.unit ?? '';
+      _caloriesCtrl.text = _fmtNum(item.calories);
+      _proteinCtrl.text = _fmtNum(item.proteinG);
+      _fatCtrl.text = _fmtNum(item.fatG);
+      _carbsCtrl.text = _fmtNum(item.carbsG);
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _quantityCtrl.dispose();
+    _unitCtrl.dispose();
+    _caloriesCtrl.dispose();
+    _proteinCtrl.dispose();
+    _fatCtrl.dispose();
+    _carbsCtrl.dispose();
+    super.dispose();
+  }
+
+  static String _fmtNum(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+
+  String? _macroValidator(String? v, double max) {
+    final t = (v ?? '').trim();
+    if (t.isEmpty) return 'Bắt buộc';
+    final n = double.tryParse(t.replaceAll(',', '.'));
+    if (n == null) return 'Không hợp lệ';
+    if (n < 0 || n > max) return '0 – ${max.toStringAsFixed(0)}';
+    return null;
+  }
+
+  void _submit() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final quantityText = _quantityCtrl.text.trim().replaceAll(',', '.');
+    final unitText = _unitCtrl.text.trim();
+    final input = MealItemInput(
+      name: _nameCtrl.text.trim(),
+      quantity: quantityText.isEmpty ? null : double.parse(quantityText),
+      unit: unitText.isEmpty ? null : unitText,
+      calories: double.parse(_caloriesCtrl.text.trim().replaceAll(',', '.')),
+      proteinG: double.parse(_proteinCtrl.text.trim().replaceAll(',', '.')),
+      fatG: double.parse(_fatCtrl.text.trim().replaceAll(',', '.')),
+      carbsG: double.parse(_carbsCtrl.text.trim().replaceAll(',', '.')),
+    );
+    Navigator.of(context).pop(input);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final viewInsets = MediaQuery.of(context).viewInsets;
+    return Padding(
+      padding: EdgeInsets.only(bottom: viewInsets.bottom),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    _isEdit ? 'Sửa món' : 'Thêm món',
+                    style: GoogleFonts.baloo2(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: ResultStyle.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const _Label('Tên món'),
+                  const SizedBox(height: 6),
+                  NeuTextField(
+                    hint: 'Phở bò',
+                    controller: _nameCtrl,
+                    main: true,
+                    textInputAction: TextInputAction.next,
+                    validator: (v) {
+                      final t = (v ?? '').trim();
+                      if (t.isEmpty) return 'Bắt buộc';
+                      if (t.length > 150) return 'Tối đa 150 ký tự';
+                      return null;
+                    },
+                    style: GoogleFonts.inter(fontSize: 14, color: ResultStyle.ink),
+                    hintStyle: GoogleFonts.inter(
+                        fontSize: 14, color: AppColors.inputHint),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const _Label('Số lượng'),
+                            const SizedBox(height: 6),
+                            NeuTextField(
+                              hint: '1',
+                              controller: _quantityCtrl,
+                              main: true,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
+                              textInputAction: TextInputAction.next,
+                              validator: (v) {
+                                final t = (v ?? '').trim();
+                                if (t.isEmpty) return null;
+                                final n =
+                                    double.tryParse(t.replaceAll(',', '.'));
+                                if (n == null) return 'Không hợp lệ';
+                                if (n <= 0 || n > 10000) return '0 < x ≤ 10000';
+                                return null;
+                              },
+                              style:
+                                  GoogleFonts.inter(fontSize: 14, color: ResultStyle.ink),
+                              hintStyle: GoogleFonts.inter(
+                                  fontSize: 14, color: AppColors.inputHint),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const _Label('Đơn vị'),
+                            const SizedBox(height: 6),
+                            NeuTextField(
+                              hint: 'tô, đĩa, ly...',
+                              controller: _unitCtrl,
+                              main: true,
+                              textInputAction: TextInputAction.next,
+                              validator: (v) {
+                                final t = (v ?? '').trim();
+                                if (t.length > 20) return 'Tối đa 20 ký tự';
+                                return null;
+                              },
+                              style:
+                                  GoogleFonts.inter(fontSize: 14, color: ResultStyle.ink),
+                              hintStyle: GoogleFonts.inter(
+                                  fontSize: 14, color: AppColors.inputHint),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const _Label('Calo (kcal)'),
+                            const SizedBox(height: 6),
+                            NeuTextField(
+                              hint: '450',
+                              controller: _caloriesCtrl,
+                              main: true,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
+                              textInputAction: TextInputAction.next,
+                              validator: (v) => _macroValidator(v, 5000),
+                              style:
+                                  GoogleFonts.inter(fontSize: 14, color: ResultStyle.ink),
+                              hintStyle: GoogleFonts.inter(
+                                  fontSize: 14, color: AppColors.inputHint),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const _Label('Protein (g)'),
+                            const SizedBox(height: 6),
+                            NeuTextField(
+                              hint: '25',
+                              controller: _proteinCtrl,
+                              main: true,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
+                              textInputAction: TextInputAction.next,
+                              validator: (v) => _macroValidator(v, 1000),
+                              style:
+                                  GoogleFonts.inter(fontSize: 14, color: ResultStyle.ink),
+                              hintStyle: GoogleFonts.inter(
+                                  fontSize: 14, color: AppColors.inputHint),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const _Label('Chất béo (g)'),
+                            const SizedBox(height: 6),
+                            NeuTextField(
+                              hint: '12',
+                              controller: _fatCtrl,
+                              main: true,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
+                              textInputAction: TextInputAction.next,
+                              validator: (v) => _macroValidator(v, 1000),
+                              style:
+                                  GoogleFonts.inter(fontSize: 14, color: ResultStyle.ink),
+                              hintStyle: GoogleFonts.inter(
+                                  fontSize: 14, color: AppColors.inputHint),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const _Label('Tinh bột (g)'),
+                            const SizedBox(height: 6),
+                            NeuTextField(
+                              hint: '60',
+                              controller: _carbsCtrl,
+                              main: true,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
+                              textInputAction: TextInputAction.done,
+                              validator: (v) => _macroValidator(v, 1000),
+                              style:
+                                  GoogleFonts.inter(fontSize: 14, color: ResultStyle.ink),
+                              hintStyle: GoogleFonts.inter(
+                                  fontSize: 14, color: AppColors.inputHint),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  NeuButton(
+                    onPressed: _submit,
+                    tone: NeuTones.violetPink,
+                    height: 52,
+                    child: Text(_isEdit ? 'Lưu thay đổi' : 'Thêm món',
+                        style: NeuText.button16Ink),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Nhãn nút 1 dòng: tự thu nhỏ thay vì xuống dòng khi text scale lớn. [icon]
+/// (nếu có) đứng trước chữ; nút đặc tự ép icon sang màu trắng.
+class _Label extends StatelessWidget {
+  final String text;
+  const _Label(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: GoogleFonts.inter(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: AppColors.textSubtle,
+      ),
+    );
+  }
+}
+

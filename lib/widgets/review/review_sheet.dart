@@ -6,13 +6,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../constants/app_messages.dart';
 import '../../data/models/api_response.dart';
 import '../../data/models/app_review.dart';
 import '../../providers/review_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../utils/review_prompt.dart';
 import '../app_toast.dart';
 import '../neu/neu.dart';
+
+import 'review_comment.dart';
 import 'review_images.dart';
+import 'review_parts.dart';
+import 'review_style.dart';
 
 // Sheet "Đánh giá Snaf": 5 sao → (tuỳ số sao) chọn nhanh điều thích / chưa ổn
 // + ô góp ý + ảnh đính kèm → gửi PUT /reviews/me. Mỗi tài khoản 1 đánh giá,
@@ -21,65 +27,6 @@ import 'review_images.dart';
 //   showReviewSheet(context, mode: ReviewSheetMode.profile)  mở từ Hồ sơ (điền sẵn đánh giá cũ)
 //   showReviewSheet(context, mode: ReviewSheetMode.prompt)   tự mời sau khoảnh khắc tích cực (có "Để sau")
 
-const _kInk = Color(0xFF1F2937);
-const _kMuted = Color(0xFF6B7280);
-const _kSubtle = Color(0xFF9A93AB);
-const _kStarOn = Color(0xFFF59E0B);
-const _kStarOff = Color(0xFFD6D0E2);
-const _kMaxComment = 1000;
-
-const _kRatingLabel = ['', 'Rất tệ', 'Chưa tốt', 'Tạm ổn', 'Tốt', 'Tuyệt vời!'];
-const _kRatingColor = [
-  Color(0xFF9A93AB),
-  Color(0xFFB91C1C),
-  Color(0xFFC2410C),
-  Color(0xFFA16207),
-  Color(0xFF15803D),
-  Color(0xFF15803D),
-];
-
-const _kLikes = [
-  'AI nhận diện chuẩn',
-  'Dễ dùng',
-  'Giao diện đẹp',
-  'AI Coach hữu ích',
-  'Theo dõi tiện',
-];
-const _kIssues = [
-  'AI nhận diện sai món',
-  'Calo chưa chính xác',
-  'App chậm',
-  'Khó dùng',
-  'Thiếu món Việt',
-  'Giá Pro cao',
-];
-
-const _kSep = ' — ';
-
-/// Ghép lựa chọn nhanh + góp ý thành 1 comment (backend chỉ có 1 trường).
-String _joinComment(List<String> tags, String text) {
-  final joined = [
-    tags.join(', '),
-    text.trim(),
-  ].where((s) => s.isNotEmpty).join(_kSep);
-  return joined.length > _kMaxComment
-      ? joined.substring(0, _kMaxComment)
-      : joined;
-}
-
-/// Tách ngược comment cũ → lựa chọn nhanh (nếu khớp danh sách) + phần góp ý còn lại.
-({List<String> tags, String text}) _splitComment(String? comment) {
-  if (comment == null || comment.isEmpty) return (tags: const [], text: '');
-  final i = comment.indexOf(_kSep);
-  final head = i >= 0 ? comment.substring(0, i) : comment;
-  final parts = head.split(', ');
-  const known = {..._kLikes, ..._kIssues};
-  if (!parts.every(known.contains)) return (tags: const [], text: comment);
-  return (
-    tags: parts,
-    text: i >= 0 ? comment.substring(i + _kSep.length) : '',
-  );
-}
 
 enum ReviewSheetMode { profile, prompt }
 
@@ -149,7 +96,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
     // Đánh giá cũ: lấy từ cache nếu Hồ sơ đã tải, không thì gọi API.
     final cached = ref.read(myReviewProvider);
     final review = cached.valueOrNull;
-    final prev = _splitComment(review?.comment);
+    final prev = splitReviewComment(review?.comment);
     _existing = review;
     _rating = review?.rating ?? 0;
     _tags = [...prev.tags];
@@ -182,7 +129,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
       final r = await ref.read(myReviewProvider.future);
       if (!mounted) return;
       final prefill = r != null && !_touched;
-      final prev = _splitComment(r?.comment);
+      final prev = splitReviewComment(r?.comment);
       // Gán text ngoài setState: controller có listener gọi setState.
       if (prefill) _commentCtrl.text = prev.text;
       setState(() {
@@ -231,7 +178,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
     }
     setState(() => _sending = true);
     final rating = _rating;
-    final text = _joinComment(_tags, _commentCtrl.text);
+    final text = joinReviewComment(_tags, _commentCtrl.text);
     final keys = _attach.keys;
     // Chốt trước await: sheet có thể bị đóng giữa chừng (ref không dùng được nữa).
     final repo = ref.read(reviewRepositoryProvider);
@@ -256,14 +203,14 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
         setState(() => _done = rating);
       } else {
         // ignore: use_build_context_synchronously -- root navigator context, còn sống sau khi sheet đóng
-        AppToast.success(_toastContext, 'Cảm ơn bạn đã đánh giá Snaf!');
+        AppToast.success(_toastContext, AppMessages.reviewThanks);
       }
     } on ApiException catch (e) {
       // ignore: use_build_context_synchronously
       AppToast.error(_toastContext, e.friendlyMessage);
     } catch (_) {
       // ignore: use_build_context_synchronously
-      AppToast.error(_toastContext, 'Có lỗi xảy ra, vui lòng thử lại.');
+      AppToast.error(_toastContext, AppMessages.genericError);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -285,8 +232,8 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
             ? 'Bạn đã chấm ${_existing!.rating}★ · sửa bất cứ lúc nào'
             : 'Chưa tới 10 giây — giúp Snaf tốt hơn mỗi ngày';
     // Chừa chỗ cho phần lựa chọn nhanh ghép phía trước — tổng không vượt 1000.
-    final tagsPrefix = _tags.isEmpty ? 0 : _tags.join(', ').length + _kSep.length;
-    final commentMax = _kMaxComment - tagsPrefix;
+    final tagsPrefix = _tags.isEmpty ? 0 : _tags.join(', ').length + kReviewSep.length;
+    final commentMax = kReviewMaxComment - tagsPrefix;
 
     // Bàn phím mở → sheet co lại theo phần còn trống, không bị đẩy ra ngoài.
     final maxHeight = math.min(
@@ -314,7 +261,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Color(0xFFFFF8EC), Colors.white],
+                      colors: [AppColors.reviewGradientTop, Colors.white],
                     ),
                   ),
                 ),
@@ -334,11 +281,15 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                             height: 4,
                             margin: const EdgeInsets.only(bottom: 14),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFE7DCC8),
+                              color: AppColors.sandBorder,
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
-                          _buildHeader(done != null, title, subtitle),
+                          ReviewHeader(
+                            done: done != null,
+                            title: title,
+                            subtitle: subtitle,
+                          ),
                         ],
                       ),
                     ),
@@ -348,7 +299,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                             ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
                         child: done != null
-                            ? _Thanks(
+                            ? ReviewThanks(
                                 rating: done,
                                 onClose: () => Navigator.of(context).pop(),
                               )
@@ -366,60 +317,13 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
     );
   }
 
-  Widget _buildHeader(bool done, String title, String subtitle) {
-    return Row(
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: done
-                  ? const [Color(0xFF34D399), Color(0xFF059669)]
-                  : const [Color(0xFFFBBF24), Color(0xFFF97316)],
-            ),
-          ),
-          child: Icon(
-            done ? Icons.check_rounded : Icons.rate_review_rounded,
-            size: 21,
-            color: Colors.white,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: GoogleFonts.baloo2(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w700,
-                  color: _kInk,
-                  height: 1.25,
-                ),
-              ),
-              Text(
-                subtitle,
-                style: GoogleFonts.inter(fontSize: 12, color: _kMuted),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildForm(int commentMax) {
-    final options = _positive ? _kLikes : _kIssues;
+    final options = _positive ? kReviewLikes : kReviewIssues;
     final commentLen = _commentCtrl.text.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _StarPicker(
+        ReviewStarPicker(
           value: _rating,
           onChanged: _pickRating,
           loading: _loadingExisting,
@@ -439,7 +343,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                       style: GoogleFonts.inter(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: _kInk),
+                          color: kReviewInk),
                     ),
                     const SizedBox(height: 10),
                     Semantics(
@@ -449,7 +353,12 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          for (final t in options) _buildChip(t),
+                          for (final t in options)
+                            ReviewChip(
+                              label: t,
+                              selected: _tags.contains(t),
+                              onTap: () => _toggleTag(t),
+                            ),
                         ],
                       ),
                     ),
@@ -460,12 +369,12 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                         style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: _kMuted),
+                            color: kReviewMuted),
                         children: [
                           TextSpan(
                             text: '(không bắt buộc)',
                             style: GoogleFonts.inter(
-                                fontWeight: FontWeight.w500, color: _kSubtle),
+                                fontWeight: FontWeight.w500, color: kReviewSubtle),
                           ),
                         ],
                       ),
@@ -491,7 +400,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                               textCapitalization: TextCapitalization.sentences,
                               cursorColor: NeuColors.focusMain,
                               style: GoogleFonts.inter(
-                                  fontSize: 14, height: 1.4, color: _kInk),
+                                  fontSize: 14, height: 1.4, color: kReviewInk),
                               decoration: InputDecoration(
                                 isCollapsed: true,
                                 border: InputBorder.none,
@@ -502,7 +411,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                                 hintStyle: GoogleFonts.inter(
                                     fontSize: 14,
                                     height: 1.4,
-                                    color: const Color(0xFFA9A3B8)),
+                                    color: AppColors.lavenderFaint),
                               ),
                             ),
                           ),
@@ -516,8 +425,8 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                               style: GoogleFonts.inter(
                                 fontSize: 11,
                                 color: commentLen >= commentMax
-                                    ? const Color(0xFFB91C1C)
-                                    : _kSubtle,
+                                    ? AppColors.errorInk
+                                    : kReviewSubtle,
                               ),
                             ),
                           ),
@@ -535,35 +444,6 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                 ),
         ),
       ],
-    );
-  }
-
-  Widget _buildChip(String t) {
-    final on = _tags.contains(t);
-    return NeuChip(
-      selected: on,
-      height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      onTap: () => _toggleTag(t),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            on ? Icons.check_rounded : Icons.add_rounded,
-            size: 14,
-            color: on ? const Color(0xFF5826A8) : const Color(0xFF8B7FA8),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            t,
-            style: GoogleFonts.inter(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: on ? const Color(0xFF3B1F73) : const Color(0xFF4B4560),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -599,7 +479,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                     '${_attach.failed} ảnh chưa tải lên được — bấm “Thử lại” trên ảnh hoặc xoá đi, ảnh lỗi sẽ không được gửi.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
-                        fontSize: 12, color: const Color(0xFFB91C1C)),
+                        fontSize: 12, color: AppColors.errorInk),
                   ),
                 ),
               if (widget.mode == ReviewSheetMode.prompt && !editing)
@@ -607,7 +487,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                   onPressed: () => Navigator.of(context).pop(),
                   style: TextButton.styleFrom(
                     minimumSize: const Size.fromHeight(44),
-                    foregroundColor: _kMuted,
+                    foregroundColor: kReviewMuted,
                   ),
                   child: Text(
                     'Để sau',
@@ -619,179 +499,6 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
           ),
         );
       },
-    );
-  }
-}
-
-/// 5 sao dạng radio group: chạm hoặc kéo ngang để chọn. Nhãn cao cố định →
-/// không giật bố cục. Mỗi sao có vùng chạm 52px.
-class _StarPicker extends StatelessWidget {
-  final int value;
-  final ValueChanged<int> onChanged;
-  final bool loading;
-
-  const _StarPicker({
-    required this.value,
-    required this.onChanged,
-    required this.loading,
-  });
-
-  static const _cell = 52.0;
-  static const _gap = 6.0;
-
-  void _dragTo(double dx) {
-    final v = (dx / (_cell + _gap)).floor() + 1;
-    onChanged(v.clamp(1, 5));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 14, bottom: 10),
-      child: Column(
-        children: [
-          Semantics(
-            container: true,
-            label: 'Số sao',
-            child: AnimatedOpacity(
-              duration: const Duration(milliseconds: 150),
-              opacity: loading ? 0.5 : 1,
-              child: GestureDetector(
-                onHorizontalDragStart: (d) => _dragTo(d.localPosition.dx),
-                onHorizontalDragUpdate: (d) => _dragTo(d.localPosition.dx),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (var v = 1; v <= 5; v++) ...[
-                      if (v > 1) const SizedBox(width: _gap),
-                      _buildStar(v),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          SizedBox(
-            height: 24,
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                value > 0 ? _kRatingLabel[value] : 'Chạm vào sao để chấm điểm',
-                style: GoogleFonts.baloo2(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: _kRatingColor[value],
-                  height: 1.2,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStar(int v) {
-    final on = v <= value;
-    return Semantics(
-      inMutuallyExclusiveGroup: true,
-      checked: v == value,
-      label: '$v sao – ${_kRatingLabel[v]}',
-      onTap: () => onChanged(v),
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onChanged(v),
-        child: SizedBox(
-          width: _cell,
-          height: _cell,
-          child: Center(
-            child: AnimatedScale(
-              scale: on ? 1 : 0.9,
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutBack,
-              child: Icon(
-                on ? Icons.star_rounded : Icons.star_outline_rounded,
-                size: 44,
-                color: on ? _kStarOn : _kStarOff,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Thanks extends StatelessWidget {
-  final int rating;
-  final VoidCallback onClose;
-
-  const _Thanks({required this.rating, required this.onClose});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 4),
-      child: Column(
-        children: [
-          Semantics(
-            label: '$rating sao',
-            excludeSemantics: true,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var v = 1; v <= 5; v++)
-                  Padding(
-                    padding: EdgeInsets.only(left: v > 1 ? 4 : 0),
-                    // Sao bật lên lần lượt, trễ dần theo thứ tự.
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0.4, end: 1),
-                      duration: Duration(milliseconds: 250 + v * 50),
-                      curve: Curves.easeOutBack,
-                      builder: (_, s, child) => Opacity(
-                        opacity: ((s - 0.4) / 0.6).clamp(0.0, 1.0),
-                        child: Transform.scale(scale: s, child: child),
-                      ),
-                      child: Icon(
-                        v <= rating
-                            ? Icons.star_rounded
-                            : Icons.star_outline_rounded,
-                        size: 30,
-                        color: v <= rating ? _kStarOn : _kStarOff,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 300),
-            child: Text(
-              rating >= 4
-                  ? 'Đánh giá của bạn tiếp thêm động lực cho đội Snaf. Chúc bạn ăn ngon, sống khoẻ!'
-                  : 'Bọn mình sẽ đọc kỹ góp ý của bạn để cải thiện Snaf. Bạn có thể sửa đánh giá trong Hồ sơ bất cứ lúc nào.',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                  fontSize: 14, height: 1.5, color: _kMuted),
-            ),
-          ),
-          const SizedBox(height: 20),
-          NeuButton(
-            onPressed: onClose,
-            tone: NeuTones.violetPink,
-            height: 52,
-            child: Text(
-              'Đóng',
-              style: GoogleFonts.baloo2(
-                  fontSize: 16, fontWeight: FontWeight.w700),
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
-      ),
     );
   }
 }

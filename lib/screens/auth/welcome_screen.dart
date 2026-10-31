@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../navigation/navigation_types.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/brand/app_logo.dart';
 import '../../widgets/brand/sparkle_field.dart';
 import '../../widgets/neu/neu.dart';
@@ -11,7 +12,7 @@ class _WS {
   static final title = GoogleFonts.balooBhai2(
     fontSize: 42,
     fontWeight: FontWeight.w400,
-    color: const Color(0xFF020202),
+    color: AppColors.nearBlack,
     letterSpacing: -0.42,
     height: 1.1,
   );
@@ -55,7 +56,7 @@ class WelcomeScreen extends StatelessWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       stops: [0.0, 0.50],
-                      colors: [Color(0x00FFFFFF), Colors.white],
+                      colors: [AppColors.whiteA0, Colors.white],
                     ),
                   ),
                 ),

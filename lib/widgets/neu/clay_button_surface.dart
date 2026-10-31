@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_colors.dart';
 import '../../theme/neu_tokens.dart';
 import 'neu_surface.dart';
 
@@ -28,36 +29,36 @@ class ClayPalette {
 
   /// CTA chính — tím thương hiệu đặc, chữ trắng (tương phản ≈ 8:1).
   static const violet = ClayPalette(
-    top: Color(0xFF8257E0),
-    bottom: Color(0xFF6233C4),
-    ledge: Color(0xFF44198A),
+    top: AppColors.violetBright,
+    bottom: AppColors.violet,
+    ledge: AppColors.clayVioletLedge,
     foreground: Colors.white,
     filled: true,
   );
 
   /// Hành động nguy hiểm (xoá, đăng xuất) — đỏ đặc, chữ trắng (≈ 5:1).
   static const danger = ClayPalette(
-    top: Color(0xFFEC5B5B),
-    bottom: Color(0xFFD32F2F),
-    ledge: Color(0xFF9E1C1C),
+    top: AppColors.clayDangerTop,
+    bottom: AppColors.clayDangerBottom,
+    ledge: AppColors.clayDangerLedge,
     foreground: Colors.white,
     filled: true,
   );
 
   static const success = ClayPalette(
-    top: Color(0xFF1DB27E),
-    bottom: Color(0xFF0A8A60),
-    ledge: Color(0xFF056344),
+    top: AppColors.claySuccessTop,
+    bottom: AppColors.successInk,
+    ledge: AppColors.claySuccessLedge,
     foreground: Colors.white,
     filled: true,
   );
 
   static const disabled = ClayPalette(
-    top: Color(0xFFEFECF4),
-    bottom: Color(0xFFE6E2EE),
-    ledge: Color(0xFFD3CDDD),
-    foreground: Color(0xFF9C93AE),
-    border: Color(0xFFDCD6E6),
+    top: AppColors.clayDisabledTop,
+    bottom: AppColors.clayDisabledBottom,
+    ledge: AppColors.clayDisabledLedge,
+    foreground: AppColors.disabledInk,
+    border: AppColors.clayDisabledBorder,
     filled: true,
   );
 

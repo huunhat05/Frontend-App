@@ -8,6 +8,7 @@ import '../../data/models/billing.dart';
 import '../../data/models/entitlements.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/subscription_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/pro/pro_badge.dart';
 import '../../widgets/pro/pro_features.dart';
@@ -173,9 +174,9 @@ class _FirstPurchaseBanner extends StatelessWidget {
           child: Ink(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFFCE7F3), Color(0xFFF3ECFF)]),
+              gradient: const LinearGradient(colors: [AppColors.pink100, AppColors.proTintViolet]),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFF5C2DD)),
+              border: Border.all(color: AppColors.proPinkBorder),
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 36),
@@ -194,7 +195,7 @@ class _FirstPurchaseBanner extends StatelessWidget {
                       children: [
                         Text('Giảm $percent% gói tháng cho lần nạp đầu',
                             style: GoogleFonts.baloo2(
-                                fontSize: 15, fontWeight: FontWeight.w700, color: const Color(0xFF9D174D))),
+                                fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.pink800)),
                         Text(
                           selected
                               ? 'Đã chọn gói tháng, ưu đãi tự áp dụng khi thanh toán'
@@ -225,9 +226,9 @@ class _CurrentProCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFFF3ECFF), Color(0xFFFFF4E6)]),
+        gradient: const LinearGradient(colors: [AppColors.proTintViolet, AppColors.proTintAmber]),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE4D6FA)),
+        border: Border.all(color: AppColors.proBorder),
       ),
       child: Row(
         children: [

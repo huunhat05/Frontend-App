@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../data/models/billing.dart';
 import '../../navigation/navigation_types.dart';
 import '../../providers/subscription_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/pro/pro_badge.dart';
 import '../../widgets/pro/pro_features.dart';
@@ -86,7 +87,7 @@ class PaymentSuccessScreen extends ConsumerWidget {
                                           color: ProColors.ink)),
                                 ),
                                 const Icon(Icons.check_circle_rounded,
-                                    size: 18, color: Color(0xFF0A8A60)),
+                                    size: 18, color: AppColors.successInk),
                               ],
                             ),
                           ),

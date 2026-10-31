@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import '../../constants/app_messages.dart';
 
 // ── ApiResponse wrapper ────────────────────────────────────────────────────────
 // Represents the backend envelope:
@@ -64,17 +65,25 @@ class ApiException implements Exception {
         case DioExceptionType.receiveTimeout:
           return const ApiException(
             code: 'network_timeout',
-            message: 'Kết nối quá hạn, vui lòng thử lại.',
+            message: AppMessages.networkTimeout,
           );
         case DioExceptionType.connectionError:
           return const ApiException(
             code: 'network_error',
-            message: 'Không thể kết nối máy chủ, kiểm tra mạng và thử lại.',
+            message: AppMessages.networkError,
+          );
+        case DioExceptionType.cancel:
+          // Request bị huỷ chủ động (vd phiên đổi giữa chừng) — không phải lỗi
+          // người dùng cần quan tâm.
+          return const ApiException(
+            code: 'request_cancelled',
+            message: AppMessages.requestCancelled,
           );
         default:
-          return ApiException(
+          // Không truyền e.message thô (thường là tiếng Anh) ra UI.
+          return const ApiException(
             code: 'unknown_error',
-            message: e.message ?? 'Có lỗi xảy ra, vui lòng thử lại.',
+            message: AppMessages.genericError,
           );
       }
     }
@@ -84,7 +93,7 @@ class ApiException implements Exception {
     if (rawData is Map<String, dynamic>) {
       final apiCode = rawData['code'] as String? ?? 'unknown_error';
       final apiMessage =
-          rawData['message'] as String? ?? 'Có lỗi xảy ra, vui lòng thử lại.';
+          rawData['message'] as String? ?? AppMessages.genericError;
 
       // validation_error carries a Map<String, String> in `result`.
       Map<String, String>? fieldErrors;
@@ -106,7 +115,7 @@ class ApiException implements Exception {
     // Non-JSON response (HTML, plain text from proxy/load balancer).
     return ApiException(
       code: 'server_error',
-      message: 'Máy chủ trả về lỗi không xác định (HTTP ${e.response!.statusCode}).',
+      message: AppMessages.unknownServerError(e.response!.statusCode),
     );
   }
 
@@ -120,6 +129,9 @@ class ApiException implements Exception {
     }
     return message;
   }
+
+  /// True khi request bị huỷ chủ động (UI có thể bỏ qua, không cần toast).
+  bool get isCancelled => code == 'request_cancelled';
 
   @override
   String toString() => 'ApiException(code: $code, message: $message)';

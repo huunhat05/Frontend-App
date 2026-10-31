@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../constants/app_messages.dart';
 import '../api_client.dart';
 import '../models/api_response.dart';
 import '../models/app_review.dart';
@@ -67,7 +68,7 @@ class DioReviewRepository implements ReviewRepository {
       if (image == null) {
         throw const ApiException(
           code: 'unknown_error',
-          message: 'Không tải được ảnh lên, vui lòng thử lại.',
+          message: AppMessages.imageUploadFailed,
         );
       }
       return image;
