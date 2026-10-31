@@ -31,8 +31,6 @@ const _kSnackGradient = LinearGradient(
   colors: [AppColors.emerald300, AppColors.emerald400],
 );
 
-// ─── 4. Nút Xem đề xuất ──────────────────────────────────────────────────────
-
 class StatsSuggestionButton extends StatelessWidget {
   final DateTime selectedDate;
   const StatsSuggestionButton({super.key, required this.selectedDate});
@@ -314,8 +312,6 @@ class _MealPhoto extends StatelessWidget {
     );
   }
 }
-
-// ─── Món ăn trong bữa — chạm để sửa/xoá ──────────────────────────────────────
 
 class _MealItemRow extends StatelessWidget {
   final MealItem item;

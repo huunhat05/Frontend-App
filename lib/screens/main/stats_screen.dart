@@ -23,7 +23,6 @@ import '../../widgets/stats/stats_week_selector.dart';
 bool _isSameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 
-// ─── Màn hình chính ───────────────────────────────────────────────────────────
 
 class StatsScreen extends ConsumerStatefulWidget {
   const StatsScreen({super.key});
@@ -163,7 +162,6 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   }
 
   Widget _buildContent(NutritionDayState state) {
-    // 1. Header: ngày + toggle Ngày/Tháng
     final header = StatsHeaderRow(
       date: state.selectedDate,
       title: _viewMode == StatsViewMode.month ? 'Thống kê tháng' : null,
@@ -191,7 +189,6 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       );
     }
 
-    // 2. Bộ chọn ngày trong tuần
     final ent = ref.watch(entitlementsProvider).valueOrNull;
     final weekSelector = StatsWeekDaySelector(
       selectedDate: state.selectedDate,
@@ -204,7 +201,6 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     Widget dayBound(Widget child) =>
         StatsDaySwitchFade(switching: state.isSwitching, child: child);
 
-    // 3. Card tóm tắt dinh dưỡng ngày
     final summaryCard = dayBound(StatsDailySummaryCard(
       summary: state.dayData.summary,
       targets: state.dayData.targets,
@@ -213,11 +209,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       onWeightSubmitted: (v) => _saveWeight(v, state.selectedDate),
     ));
 
-    // 4. Nút "Xem đề xuất"
     final suggestionButton =
         dayBound(StatsSuggestionButton(selectedDate: state.selectedDate));
 
-    // 5. Timeline bữa ăn
     final timeline = dayBound(StatsMealTimeline(
       meals: state.dayData.meals,
       selectedDate: state.selectedDate,
@@ -245,7 +239,6 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   }
 }
 
-// ─── Trạng thái lỗi (có nút thử lại) ─────────────────────────────────────────
 
 class _ErrorView extends StatelessWidget {
   final String message;

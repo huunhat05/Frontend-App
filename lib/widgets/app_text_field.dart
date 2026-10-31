@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_colors.dart';
 
-// Static TextStyle caches so GoogleFonts.inter() is resolved once per
-// process rather than on every widget rebuild.  GoogleFonts caches
-// internally too, but the call overhead and font-load check still runs
-// each time the function is called; hoisting to statics removes that.
+// TextStyle static để GoogleFonts.inter() chỉ resolve một lần cho cả process
+// thay vì mỗi lần widget rebuild. GoogleFonts có cache nội bộ nhưng chi phí
+// gọi hàm và bước kiểm tra font vẫn chạy mỗi lần; đưa lên static thì bỏ được.
 class _Styles {
   static final label = GoogleFonts.inter(
     fontSize: 13,

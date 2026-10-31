@@ -8,8 +8,6 @@ import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'month_style.dart';
 
-// ─── Thanh chuyển tháng ───────────────────────────────────────────────────────
-
 class MonthNav extends StatelessWidget {
   final DateTime month;
   final VoidCallback? onPrev;
@@ -51,8 +49,6 @@ class MonthNav extends StatelessWidget {
     );
   }
 }
-
-// ─── Lưới lịch ────────────────────────────────────────────────────────────────
 
 class MonthCalendarGrid extends StatefulWidget {
   final DateTime month;

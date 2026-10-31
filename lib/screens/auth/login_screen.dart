@@ -15,11 +15,7 @@ import '../../widgets/auth/google_auth_button.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
 
-// Static TextStyle cache for the login screen.
-// Resolving GoogleFonts.balooBhai2() on every widget rebuild triggers an
-// internal font-readiness check (and potential first-use network fetch on
-// devices that haven't cached the font yet). Hoisting to static fields means
-// the lookup runs at most once per app process.
+// Cache TextStyle static: tránh gọi GoogleFonts.balooBhai2() mỗi lần rebuild (kiểm tra font, có thể fetch mạng), chỉ tra cứu một lần mỗi process.
 class _LS {
   static final forgotPassword = GoogleFonts.balooBhai2(
     fontSize: 13, fontWeight: FontWeight.w500,
@@ -74,11 +70,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       await ref
           .read(authNotifierProvider.notifier)
           .login(_emailCtrl.text.trim(), _passwordCtrl.text);
-      // Redirect handled by GoRouter auth listener — no navigation call needed.
+      // GoRouter auth listener tự redirect, không cần navigate.
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.code == 'account_not_verified') {
-        // Navigate to OTP screen so the user can verify their account.
+        // Chuyển sang màn OTP để user xác thực tài khoản.
         final email = _emailCtrl.text.trim();
         context.go('${AppRoutes.authVerifyOtp}?email=${Uri.encodeComponent(email)}');
         return;
@@ -98,7 +94,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       final auth = ref.read(authNotifierProvider.notifier);
       await auth.loginWithGoogle();
-      // Redirect handled by GoRouter auth listener — no navigation call needed.
+      // GoRouter auth listener tự redirect, không cần navigate.
     } on ApiException catch (e) {
       if (!mounted) return;
       // User tự huỷ account chooser — không hiện lỗi.
@@ -114,16 +110,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Build the stable, non-inset-dependent subtrees here so they are
-    // constructed once per logical rebuild (obscure-toggle, loading state)
-    // and passed as references into _LoginLayoutShell.  During the keyboard
-    // animation _LoginLayoutShell rebuilds because it reads MediaQuery, but
-    // Flutter sees the same widget instances for topArea/card and skips
-    // rebuilding those expensive subtrees on every inset-animation frame.
+    // Dựng sẵn các subtree không phụ thuộc inset: khi bàn phím animate, _LoginLayoutShell (đọc MediaQuery) rebuild
+    // nhưng topArea/card là cùng instance nên Flutter bỏ qua rebuild chúng. Card chỉ rebuild khi setState (_obscurePassword, _isLoading).
 
-    // The card widget contains the form controls that depend on local state
-    // (_obscurePassword, _isLoading), so it is rebuilt only when setState is
-    // called for those — not on every inset frame.
     // Màn thấp (vd 360x640): thu nhỏ CTA/input/khoảng cách để không phải
     // cuộn khi bàn phím đóng. sizeOf không phụ thuộc viewInsets.
     final compact = neuCompact(context);
@@ -145,7 +134,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         key: _formKey,
         child: Column(
           children: [
-            // Email
             _PillField(
               hint: 'Email',
               height: fieldH,
@@ -164,7 +152,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             SizedBox(height: gap),
 
-            // Mật khẩu
             _PillField(
               hint: 'Mật khẩu',
               height: fieldH,
@@ -192,7 +179,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             const SizedBox(height: 8),
 
-            // Quên mật khẩu?
             Align(
               alignment: Alignment.centerRight,
               child: GestureDetector(
@@ -206,7 +192,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             SizedBox(height: compact ? 10 : 14),
 
-            // Đăng nhập button
             _LoginButton(
               isLoading: _isLoading,
               onPressed: _submit,
@@ -214,10 +199,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             SizedBox(height: compact ? 10 : 14),
 
-            // "Chưa có tài khoản?"
-            // Wrapped in FittedBox(scaleDown) to prevent
-            // overflow on narrow screens — same fix as the
-            // equivalent row in signup_screen.dart.
+            // Bọc FittedBox(scaleDown) để tránh overflow trên màn hẹp (giống hàng tương tự ở signup_screen.dart).
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Row(
@@ -240,11 +222,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             SizedBox(height: compact ? 16 : 26),
 
-            // "— Hoặc đăng nhập với —"
             const _OrDivider(label: 'Hoặc đăng nhập với'),
             SizedBox(height: compact ? 12 : 18),
 
-            // Google (duy nhất) - full-width.
             GoogleAuthButton(
               onPressed: _signInWithGoogle,
               isLoading: _isGoogleLoading,
@@ -265,10 +245,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       backgroundColor: BrandColors.top,
       body: AuthHeroBackground(
         child: SafeArea(
-        // _LoginLayoutShell is the only widget that reads MediaQuery.viewInsets.
-        // Isolating it here means the keyboard-animation rebuilds are confined
-        // to this thin wrapper; the topArea and card subtrees passed in are
-        // not re-inflated on every inset-animation frame.
+        // Chỉ widget này đọc MediaQuery.viewInsets, nên rebuild khi bàn phím animate gói gọn trong wrapper mỏng này.
         child: _LoginLayoutShell(topArea: topArea, card: card),
         ),
         ),
@@ -276,18 +253,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 }
 
-// ── Layout shell — isolated MediaQuery consumer ───────────────────────────────
-//
-// This StatelessWidget is the ONLY place that reads MediaQuery.viewInsets.
-// During keyboard open/close animations Flutter rebuilds every widget that
-// called MediaQuery.of(context) or MediaQuery.viewInsetsOf(context) on each
-// frame.  By keeping topArea and card as constructor fields (widget
-// references), Flutter's element reconciliation skips rebuilding those
-// subtrees — they are already mounted and their keys have not changed.
-//
-// Without this isolation, _LoginScreenState.build() would re-run on every
-// animation frame, recreating Container, Form, Column, TextFormField, and all
-// their decoration objects from scratch each frame, which is the jank source.
+// Chỉ widget này đọc MediaQuery.viewInsets. Khi bàn phím animate, topArea và card truyền vào là cùng instance
+// nên Flutter bỏ qua rebuild chúng; nếu không, build() của _LoginScreenState chạy lại mỗi frame và gây jank.
 
 class _LoginLayoutShell extends StatelessWidget {
   final Widget topArea;
@@ -297,8 +264,7 @@ class _LoginLayoutShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // viewInsets changes every frame during keyboard animation — this is the
-    // only widget that pays that rebuild cost.
+    // viewInsets đổi mỗi frame khi bàn phím animate, chỉ widget này chịu chi phí rebuild đó.
     final mq = MediaQuery.of(context);
     final keyboardOpen = mq.viewInsets.bottom > 0;
     final fullHeight = mq.size.height - mq.padding.top - mq.padding.bottom;
@@ -314,12 +280,12 @@ class _LoginLayoutShell extends StatelessWidget {
           minHeight: keyboardOpen ? 0 : fullHeight,
         ),
         child: keyboardOpen
-            // Keyboard open: card sizes to its own content.
+            // Bàn phím mở: card co theo nội dung.
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [topArea, card],
               )
-            // Keyboard closed: card fills the remaining screen.
+            // Bàn phím đóng: card lấp phần màn hình còn lại.
             : IntrinsicHeight(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -331,11 +297,8 @@ class _LoginLayoutShell extends StatelessWidget {
   }
 }
 
-// ── Pill-shaped text field ────────────────────────────────────────────────────
 
-// Static TextStyle caches — avoids a GoogleFonts lookup on every rebuild.
-// GoogleFonts.balooBhai2() triggers a font-load check and potential network
-// request on first call; hoisting to static fields means it resolves once.
+// Cache TextStyle static để tránh tra cứu GoogleFonts mỗi lần rebuild.
 class _PillFieldStyles {
   static final input = GoogleFonts.balooBhai2(
     fontSize: 18,
@@ -392,7 +355,6 @@ class _PillField extends StatelessWidget {
   }
 }
 
-// ── "Đăng nhập" submit button ─────────────────────────────────────────────────
 
 class _LoginButton extends StatelessWidget {
   final bool isLoading;
@@ -419,7 +381,6 @@ class _LoginButton extends StatelessWidget {
   }
 }
 
-// ── "— Hoặc … với —" divider ──────────────────────────────────────────────────
 
 class _OrDivider extends StatelessWidget {
   final String label;

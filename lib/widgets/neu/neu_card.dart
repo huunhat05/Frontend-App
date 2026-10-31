@@ -27,7 +27,7 @@ class NeuCard extends StatelessWidget {
     this.raised = false,
   });
 
-  /// List item (Messages/Profile): r24 d5 padding (16,14).
+  /// Item danh sách (Messages/Profile): r24 d5 padding (16,14).
   const NeuCard.listItem({
     super.key,
     required this.child,

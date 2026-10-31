@@ -5,7 +5,6 @@ import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'home_style.dart';
 
-// ─── Skeleton ─────────────────────────────────────────────────────────────────
 
 class _SkelCard extends StatelessWidget {
   final List<Widget> children;
@@ -105,8 +104,6 @@ class HomeSkeleton extends StatelessWidget {
     );
   }
 }
-
-// ─── Lỗi tải dữ liệu ──────────────────────────────────────────────────────────
 
 class HomeError extends StatelessWidget {
   final String message;

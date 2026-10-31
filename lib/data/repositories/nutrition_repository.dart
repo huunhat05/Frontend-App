@@ -8,8 +8,6 @@ import '../models/food_analysis.dart';
 import '../models/meal_entry.dart';
 import '../models/suggestion.dart';
 
-// ── Abstract interface ─────────────────────────────────────────────────────────
-
 abstract interface class NutritionRepository {
   /// GET /nutrition?date=yyyy-MM-dd — trả dữ liệu dinh dưỡng của ngày [date].
   Future<NutritionDayData> getDayData(DateTime date);
@@ -115,8 +113,6 @@ abstract interface class NutritionRepository {
 /// Định dạng ngày local `yyyy-MM-dd` theo đúng quy ước contract (server không
 /// convert timezone — client tự chịu trách nhiệm gửi đúng ngày local).
 String formatApiDate(DateTime date) => DateFormat('yyyy-MM-dd').format(date);
-
-// ── Dio-backed implementation ─────────────────────────────────────────────────
 
 class DioNutritionRepository implements NutritionRepository {
   DioNutritionRepository(this._apiClient);

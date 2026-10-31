@@ -6,20 +6,16 @@ import 'auth_provider.dart';
 
 part 'app_status_provider.g.dart';
 
-// ── Repository provider ───────────────────────────────────────────────────────
-
 final appStatusRepositoryProvider = Provider<AppStatusRepository>((ref) {
   final apiClient = ref.read(apiClientProvider);
   return DioAppStatusRepository(apiClient);
 });
 
-// ── Notifier ──────────────────────────────────────────────────────────────────
-
-/// Fetches app status (maintenance, update, announcement) from the backend.
+/// Lấy app status (maintenance, update, announcement) từ backend.
 ///
-/// Called once at startup and again whenever the app resumes from background.
-/// Network failures resolve to [AppStatus.benign] so the app remains usable
-/// even when the status endpoint is unreachable.
+/// Gọi một lần lúc khởi động và mỗi khi app resume từ background.
+/// Lỗi mạng trả về [AppStatus.benign] để app vẫn dùng được kể cả khi endpoint
+/// status không truy cập được.
 @riverpod
 class AppStatusNotifier extends _$AppStatusNotifier {
   @override

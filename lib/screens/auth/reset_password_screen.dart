@@ -17,7 +17,6 @@ import '../../widgets/brand/app_logo.dart' show BrandColors;
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
 
-// ── Static TextStyle cache ─────────────────────────────────────────────────────
 // Hoisting sang static field giúp GoogleFonts chỉ resolve một lần mỗi app process.
 class _RPS {
   static final emailLabel = GoogleFonts.balooBhai2(
@@ -58,7 +57,6 @@ class _RPS {
   );
 }
 
-// ── Screen ─────────────────────────────────────────────────────────────────────
 
 class ResetPasswordScreen extends ConsumerStatefulWidget {
   /// Email được truyền từ màn quên mật khẩu qua query parameter.
@@ -96,7 +94,6 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     super.dispose();
   }
 
-  // ── Submit (đặt lại mật khẩu) ────────────────────────────────────────────────
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
@@ -125,7 +122,6 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     }
   }
 
-  // ── Resend OTP ────────────────────────────────────────────────────────────────
 
   Future<void> _resend() async {
     if (_cooldownRemaining > 0 || _isResending) return;
@@ -165,7 +161,6 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     });
   }
 
-  // ── Build ─────────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -183,16 +178,8 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       ),
       child: Form(
         key: _formKey,
-        // Bọc trong SingleChildScrollView: đây là màn có NHIỀU trường nhất
-        // (OTP + mật khẩu mới + xác nhận + gợi ý + nút + resend + back-login)
-        // nên rất dễ vượt quá không gian còn lại (Expanded phía trên) trên
-        // màn hình nhỏ. Nếu Column không được phép cuộn, nó sẽ bị RenderFlex
-        // overflow và đẩy "Quay lại đăng nhập" ra ngoài vùng hiển thị/chạm
-        // được — khiến nút trông như "bấm không ăn" dù chữ vẫn render. Cho
-        // phép cuộn ở đây đảm bảo mọi phần tử luôn có thể kéo tới và bấm được.
-        //
-        // Padding đặt BÊN TRONG scroll view để vùng clip rộng bằng cả card →
-        // glow/lớp đáy neu không bị cắt ở mép.
+        // Bọc SingleChildScrollView: nếu card cao hơn không gian còn lại, Column không cuộn sẽ RenderFlex overflow và đẩy nút "Quay lại đăng nhập" ra ngoài vùng bấm được trên màn nhỏ.
+        // Padding đặt BÊN TRONG scroll view để vùng clip rộng bằng cả card, glow/lớp đáy neu không bị cắt ở mép.
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(26, compact ? 24 : 36, 26, 34),
           child: Column(
@@ -205,7 +192,6 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Mã OTP
               _PillField(
                 hint: 'Nhập mã OTP',
                 height: fieldH,
@@ -228,7 +214,6 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               ),
               SizedBox(height: compact ? 10 : 14),
 
-              // Mật khẩu mới
               _PillField(
                 hint: 'Mật khẩu mới',
                 height: fieldH,
@@ -259,7 +244,6 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                   return null;
                 },
               ),
-              // Gợi ý quy tắc mật khẩu
               Padding(
                 padding: const EdgeInsets.only(left: 10, top: 4),
                 child: Text(
@@ -269,7 +253,6 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               ),
               SizedBox(height: compact ? 10 : 14),
 
-              // Xác nhận mật khẩu
               _PillField(
                 hint: 'Xác nhận mật khẩu',
                 height: fieldH,
@@ -299,7 +282,6 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               ),
               const SizedBox(height: 22),
 
-              // Đặt lại mật khẩu button
               _SubmitButton(
                 isLoading: _isSubmitting,
                 onPressed: _submit,
@@ -307,7 +289,6 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Gửi lại mã OTP với cooldown
               _ResendRow(
                 isLoading: _isResending,
                 cooldownRemaining: _cooldownRemaining,
@@ -315,7 +296,6 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               ),
               const SizedBox(height: 18),
 
-              // Quay lại đăng nhập
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => context.go(AppRoutes.authLogin),
@@ -350,7 +330,6 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   }
 }
 
-// ── Layout shell — isolated MediaQuery consumer ───────────────────────────────
 
 class _LayoutShell extends StatelessWidget {
   final Widget topArea;
@@ -361,9 +340,7 @@ class _LayoutShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // topArea chiếm chiều cao tự nhiên, card lấp phần còn lại qua Expanded.
-    // Cuộn (khi cần) đã được xử lý BÊN TRONG card — xem SingleChildScrollView
-    // bọc Form's Column ở trên — nên layout ở đây luôn có thể giữ nguyên bất
-    // kể bàn phím đóng/mở hay nội dung dài ngắn thế nào.
+    // Cuộn (khi cần) đã xử lý BÊN TRONG card (SingleChildScrollView bọc Column của Form) nên layout ở đây không đổi dù bàn phím đóng/mở.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [topArea, Expanded(child: card)],
@@ -371,7 +348,6 @@ class _LayoutShell extends StatelessWidget {
   }
 }
 
-// ── Pill-shaped text field (hỗ trợ obscureText, suffixIcon, inputFormatters) ───
 
 class _PillFieldStyles {
   static final input = GoogleFonts.balooBhai2(
@@ -431,7 +407,6 @@ class _PillField extends StatelessWidget {
   }
 }
 
-// ── Submit button ──────────────────────────────────────────────────────────────
 
 class _SubmitButton extends StatelessWidget {
   final bool isLoading;
@@ -458,7 +433,6 @@ class _SubmitButton extends StatelessWidget {
   }
 }
 
-// ── Resend row ─────────────────────────────────────────────────────────────────
 
 class _ResendRow extends StatelessWidget {
   final bool isLoading;

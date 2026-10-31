@@ -6,7 +6,6 @@ import '../brand/app_logo.dart';
 import '../neu/neu.dart';
 import 'home_style.dart';
 
-// ─── App Bar ──────────────────────────────────────────────────────────────────
 
 class HomeAppBar extends StatelessWidget {
   final HomeStreak? streak;

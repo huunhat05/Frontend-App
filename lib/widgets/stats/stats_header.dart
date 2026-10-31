@@ -18,8 +18,6 @@ const _kHeaderWeekday = {
   7: 'Chủ Nhật',
 };
 
-// ─── 1. Header ────────────────────────────────────────────────────────────────
-
 class StatsHeaderRow extends StatelessWidget {
   final DateTime date;
 

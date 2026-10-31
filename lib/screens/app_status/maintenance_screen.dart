@@ -12,12 +12,9 @@ import '../../utils/maintenance_helpers.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/neu/neu.dart';
 
-/// Full-screen blocker shown while [MaintenanceStatus.active] is true.
-///
-/// The router redirect drives navigation to this screen; this widget only
-/// renders the UI.  When [MaintenanceStatus.allowLogin] is true the router
-/// still permits /auth/* routes, so the user can reach the login screen via
-/// the link at the bottom of this screen.
+/// Màn chặn toàn màn hình khi [MaintenanceStatus.active] là true.
+/// Router redirect đưa user tới đây, widget này chỉ vẽ UI. Khi [MaintenanceStatus.allowLogin] là true,
+/// router vẫn cho vào /auth/*, nên user vào được màn đăng nhập qua link ở cuối màn.
 ///
 /// Màn hình tự kiểm tra lại trạng thái ~30 s ± 5 s một lần khi app ở
 /// foreground, và có nút "Thử lại" thủ công. Khi hết bảo trì,
@@ -111,7 +108,6 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // Icon — khối neu vàng nhạt.
                   Padding(
                     padding: const EdgeInsets.only(bottom: NeuDepth.l),
                     child: Container(
@@ -138,7 +134,6 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen>
                   ),
                   const SizedBox(height: 22),
 
-                  // Heading
                   Text(
                     'Đang bảo trì',
                     style: NeuText.heading26,
@@ -146,7 +141,7 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen>
                   ),
                   const SizedBox(height: 10),
 
-                  // Message from backend, or a sensible Vietnamese fallback.
+                  // Message từ backend, hoặc fallback tiếng Việt.
                   Text(
                     message ??
                         'Hệ thống đang được nâng cấp để phục vụ bạn tốt hơn.\nVui lòng quay lại sau.',
@@ -180,8 +175,7 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen>
                     ),
                   ),
 
-                  // When allowLogin=true the admin wants users to still be
-                  // able to log in (e.g. for emergency access).
+                  // allowLogin=true: admin vẫn cho user đăng nhập (vd truy cập khẩn cấp).
                   if (allowLogin) ...[
                     const SizedBox(height: 14),
                     NeuButton(

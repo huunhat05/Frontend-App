@@ -2,7 +2,7 @@ import 'daily_nutrition.dart';
 import 'health_profile.dart';
 import 'meal_entry.dart';
 
-// ── Trang chủ (GET /home) ──────────────────────────────────────────────────────
+// GET /home
 // Tóm tắt hôm nay + chuỗi ngày, điểm, nhiệm vụ hằng ngày, huy hiệu và nhận xét.
 // Backend suy ra tất cả từ nhật ký bữa ăn + cân nặng (không lưu trạng thái riêng).
 

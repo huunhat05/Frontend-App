@@ -2,19 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
 
-// ─── NavBar CustomPainter (neumorphism) ────────────────────────────────────
-// Pill-shaped bar (rounded-rect) with an optional smooth cubic-bezier notch
-// at `notchCenterX`. Fill is now a SINGLE flat base color (no multi-color
-// gradient) — the bar "floats" above the page purely via 2 symmetric,
-// same-hue shadows: light top-left, dark bottom-right.
+// ─── CustomPainter thanh nav (neumorphism) ───
+// Thanh pill (rounded-rect) với chỗ khuyết cubic-bezier mượt tuỳ chọn tại
+// `notchCenterX`. Nền là MỘT màu phẳng (không gradient nhiều màu) — thanh
+// "nổi" khỏi trang chỉ nhờ 2 bóng đối xứng cùng sắc: sáng trên-trái, tối
+// dưới-phải.
 
 class NavBarPainter extends CustomPainter {
   final double notchCenterX;
   final bool showNotch;
 
-  static const double _notchW = 60.0; // total width of notch opening
-  static const double _notchD = 24.0; // depth of the notch from bar top
-  static const double _radius = 20.0; // rounded-rect corner (not full pill)
+  static const double _notchW = 60.0; // tổng bề rộng miệng chỗ khuyết
+  static const double _notchD = 24.0; // độ sâu chỗ khuyết tính từ đỉnh thanh
+  static const double _radius = 20.0; // bo góc rounded-rect (không phải pill tròn hẳn)
 
   /// Biên độ bóng (không còn là lớp đáy chiếm layout — chỉ là khoảng chừa
   /// cho bóng đổ tràn ra ngoài widget).
@@ -54,7 +54,7 @@ class NavBarPainter extends CustomPainter {
   }
 
   Path _buildPath(double w, double h) {
-    const r = _radius; // rounded-rect corner
+    const r = _radius;
 
     if (!showNotch) {
       return Path()
@@ -64,29 +64,29 @@ class NavBarPainter extends CustomPainter {
         );
     }
 
-    const shoulder = 14.0; // horizontal blend on each side of the notch
+    const shoulder = 14.0; // độ blend ngang ở mỗi bên chỗ khuyết
 
-    // Keep the whole scoop (incl. its blend shoulders) inside the bar so it can
-    // never overrun a rounded corner — the root cause of the old edge glitch.
+    // Giữ cả chỗ khuyết (kể cả phần blend) nằm trong thanh để không bao giờ
+    // tràn qua góc bo — nguyên nhân gốc của lỗi viền cũ.
     final nc = notchCenterX.clamp(_notchW / 2 + r, w - _notchW / 2 - r);
     final nL = nc - _notchW / 2;
     final nR = nc + _notchW / 2;
 
-    // Where the flat top meets the notch blend — clamped to the straight edge.
+    // Điểm cạnh phẳng chuyển sang phần blend của chỗ khuyết — kẹp trong cạnh thẳng.
     final leftBlend = (nL - shoulder).clamp(r, w - r);
     final rightBlend = (nR + shoulder).clamp(r, w - r);
 
-    // top-left corner → flat top → notch scoop → flat top → top-right corner
-    // → right edge → bottom → left edge → close.
+    // góc trên-trái → cạnh trên phẳng → chỗ khuyết → cạnh trên phẳng → góc trên-phải
+    // → cạnh phải → đáy → cạnh trái → đóng path.
     return Path()
       ..moveTo(r, 0)
       ..lineTo(leftBlend, 0)
-      // left shoulder (cubic bezier — eases down into the scoop)
+      // vai trái (cubic bezier — hạ dần vào chỗ khuyết)
       ..cubicTo(nL + shoulder * 0.5, 0, nL + shoulder * 0.5, _notchD,
           nc - _notchW * 0.18, _notchD)
-      // scoop bottom (slight S-curve at the base for softness)
+      // đáy chỗ khuyết (hơi cong chữ S cho mềm)
       ..cubicTo(nc - 6, _notchD, nc + 6, _notchD, nc + _notchW * 0.18, _notchD)
-      // right shoulder (eases back up to the flat top)
+      // vai phải (nâng dần lên cạnh trên phẳng)
       ..cubicTo(nR - shoulder * 0.5, _notchD, nR - shoulder * 0.5, 0, rightBlend, 0)
       ..lineTo(w - r, 0)
       ..quadraticBezierTo(w, 0, w, r)

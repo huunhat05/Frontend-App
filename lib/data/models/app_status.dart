@@ -1,13 +1,12 @@
-// ── App status models ──────────────────────────────────────────────────────────
-// Matches the `result` field returned by GET /api/v1/app/status.
+// Khớp field `result` của GET /api/v1/app/status.
 //
-// Field semantics (from backend contract):
-//   maintenance  — full-screen blocker when active; allowLogin controls whether
-//                  /auth/* routes remain reachable.
-//   update       — NULL when the request omitted ?currentVersion; present when
-//                  the version param was supplied.  hasUpdate drives the dialog.
-//   announcement — shown after login until the user hides that id.
-//                  hasAnnouncement drives display.
+// Ý nghĩa field (theo contract backend):
+//   maintenance  — chặn toàn màn hình khi bật; allowLogin quyết định các route
+//                  /auth/* còn truy cập được hay không.
+//   update       — NULL khi request không gửi ?currentVersion; có khi đã gửi
+//                  tham số version. hasUpdate quyết định hiện dialog.
+//   announcement — hiện sau khi đăng nhập đến khi user ẩn id đó.
+//                  hasAnnouncement quyết định hiển thị.
 
 class MaintenanceStatus {
   final bool active;
@@ -87,7 +86,7 @@ class Announcement {
 class AppStatus {
   final MaintenanceStatus maintenance;
 
-  /// Null when the request omitted the currentVersion query parameter.
+  /// Null khi request không gửi query param currentVersion.
   final UpdateInfo? update;
 
   final Announcement announcement;
@@ -112,8 +111,8 @@ class AppStatus {
     );
   }
 
-  /// All-false status used as a safe fallback on network errors so the app
-  /// remains usable when the status endpoint is unreachable.
+  /// Status toàn false, dùng làm fallback an toàn khi lỗi mạng để app vẫn dùng
+  /// được lúc endpoint status không truy cập được.
   factory AppStatus.benign() => const AppStatus(
         maintenance: MaintenanceStatus(
           active: false,

@@ -7,8 +7,6 @@ import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import '../pro/paywall_sheet.dart';
 
-// ─── Nút tùy chọn tròn (Thư viện / Flash) ────────────────────────────────────
-
 class CameraOptionButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
@@ -32,8 +30,6 @@ class CameraOptionButton extends StatelessWidget {
     );
   }
 }
-
-// ─── Nút shutter lớn ở giữa bottom bar ───────────────────────────────────────
 
 class CameraShutterButton extends StatelessWidget {
   final bool isBusy;
@@ -60,8 +56,6 @@ class CameraShutterButton extends StatelessWidget {
     );
   }
 }
-
-// ─── Nút hành động trong chế độ review (X hủy / ✓ xác nhận) ─────────────────
 
 class CameraReviewActionButton extends StatelessWidget {
   final IconData icon;

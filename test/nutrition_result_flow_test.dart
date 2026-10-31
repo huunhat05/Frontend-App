@@ -287,7 +287,7 @@ void main() {
 
     test('xoa het mon -> diem null ngay lap tuc, khong cham lai', () async {
       start(initialJob: _job(1, status: AnalysisStatus.success, result: _okResult));
-      flow().removeItem('ai_0'); // con 1 mon -> len lich cham lai
+      flow().removeItem('ai_0');  // còn 1 món -> lên lịch chậm lại
       flow().removeItem('ai_1');
       expect(s().items, isEmpty);
       expect(s().score, isNull);

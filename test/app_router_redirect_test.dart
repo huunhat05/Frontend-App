@@ -63,7 +63,7 @@ class _Case {
 
 void main() {
   final cases = <_Case>[
-    // ── Loading auth / onboarding ──
+    // Đang tải auth / onboarding
     _Case('auth dang tai -> giu nguyen', AppRoutes.mainHome, null,
         auth: _loadingBool),
     _Case('onboarding dang tai -> giu nguyen', AppRoutes.mainHome, null,
@@ -71,7 +71,7 @@ void main() {
     _Case('auth dang tai + bao tri -> van giu nguyen', AppRoutes.mainHome, null,
         auth: _loadingBool, status: AsyncData(_status(active: true))),
 
-    // ── Maintenance ──
+    // Bảo trì
     _Case('bao tri bat, khong allowLogin, o home -> maintenance',
         AppRoutes.mainHome, AppRoutes.maintenance,
         status: AsyncData(_status(active: true))),
@@ -107,7 +107,7 @@ void main() {
     _Case('status dang tai, o home -> khong chan', AppRoutes.mainHome, null,
         status: _statusLoading),
 
-    // ── Chua dang nhap ──
+    // Chưa đăng nhập
     _Case('chua dang nhap -> ve welcome', AppRoutes.mainHome,
         AppRoutes.authWelcome,
         auth: _no),
@@ -125,7 +125,7 @@ void main() {
         AppRoutes.mainHome, AppRoutes.authWelcome,
         auth: AsyncError('x', StackTrace.empty)),
 
-    // ── Onboarding ──
+    // Onboarding
     _Case('da dang nhap, chua onboarding, o home -> onboarding',
         AppRoutes.mainHome, AppRoutes.onboarding,
         onboarding: _no),
@@ -136,7 +136,7 @@ void main() {
         AppRoutes.authLogin, AppRoutes.onboarding,
         onboarding: _no),
 
-    // ── Profile gate ──
+    // Profile gate
     _Case('profile dang tai -> dung yen o home', AppRoutes.mainHome, null,
         profile: const AsyncLoading()),
     _Case('profile dang tai, o login -> dung yen (chua day ve home)',
@@ -162,7 +162,7 @@ void main() {
     _Case('profile null (data), o home -> cho vao', AppRoutes.mainHome, null,
         profile: const AsyncData(null)),
 
-    // ── Da dang nhap + onboarding + profile ok ──
+    // Đã đăng nhập + onboarding + profile ok
     _Case('da dang nhap, o login -> home', AppRoutes.authLogin,
         AppRoutes.mainHome),
     _Case('da dang nhap, o welcome -> home', AppRoutes.authWelcome,

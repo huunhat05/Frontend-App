@@ -135,7 +135,7 @@ void main() {
       c.onForceLogout.listen((_) => logouts++);
       final e = await getAndFail(c);
       await Future<void>.delayed(Duration.zero);
-      expect(e.response?.statusCode, 401); // original error
+      expect(e.response?.statusCode, 401);
       expect(await storage.readRefreshToken(), 'old-refresh');
       expect(await storage.readAccessToken(), 'old-access');
       expect(logouts, 0);

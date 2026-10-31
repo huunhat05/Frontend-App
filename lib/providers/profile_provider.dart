@@ -6,15 +6,11 @@ import 'auth_provider.dart';
 
 part 'profile_provider.g.dart';
 
-// ── Repository provider ───────────────────────────────────────────────────────
-
 final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
   final apiClient = ref.read(apiClientProvider);
   return DioProfileRepository(apiClient);
 });
 
-// ── Notifier ──────────────────────────────────────────────────────────────────
-//
 // Phụ thuộc authNotifierProvider: khi auth đổi (login/logout/đổi tài khoản)
 // provider này rebuild và refetch. `state = AsyncLoading()` được set thủ công
 // ngay đầu build() để xoá sạch dữ liệu cũ trước khi fetch mới — tránh

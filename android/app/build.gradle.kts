@@ -2,7 +2,7 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    // Flutter Gradle Plugin phải được apply sau plugin Android và Kotlin.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
@@ -24,10 +24,8 @@ android {
     }
 
     defaultConfig {
-        // Already released: preserve this ID and the existing signing key for updates.
+        // Đã phát hành: giữ nguyên ID này và signing key hiện tại để còn cập nhật được.
         applicationId = "com.example.snaf"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

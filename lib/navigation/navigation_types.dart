@@ -4,15 +4,14 @@ abstract final class AppRoutes {
   static const authSignup = '/auth/signup';
   static const authForgotPassword = '/auth/forgot-password';
 
-  /// OTP verification screen.
-  /// Pass the email as a query parameter: /auth/verify-otp?email=...
+  /// Màn xác thực OTP. Truyền email qua query parameter: /auth/verify-otp?email=...
   static const authVerifyOtp = '/auth/verify-otp';
 
   /// Reset password screen (bước 2 của luồng quên mật khẩu).
   /// Truyền email qua query parameter: /auth/reset-password?email=...
   static const authResetPassword = '/auth/reset-password';
 
-  /// Full-screen maintenance blocker shown when the backend signals downtime.
+  /// Màn chặn toàn màn hình khi backend báo đang bảo trì.
   static const maintenance = '/maintenance';
 
   static const onboarding = '/onboarding';

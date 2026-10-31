@@ -1,6 +1,6 @@
-/// Lightweight auth model — ready to deserialize a real API response.
-/// The SharedPreferences implementation populates only [isAuthenticated];
-/// swap the repository implementation when real endpoints are wired.
+/// Model auth gọn nhẹ — sẵn sàng deserialize response API thật.
+/// Implementation SharedPreferences chỉ điền [isAuthenticated]; đổi
+/// repository khi nối endpoint thật.
 class AuthUser {
   final String? id;
   final String? email;
@@ -14,7 +14,7 @@ class AuthUser {
     required this.isAuthenticated,
   });
 
-  /// Unauthenticated sentinel.
+  /// Sentinel cho trạng thái chưa đăng nhập.
   static const unauthenticated = AuthUser(isAuthenticated: false);
 
   factory AuthUser.fromJson(Map<String, dynamic> json) {

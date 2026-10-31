@@ -157,8 +157,6 @@ class NutritionTotalsCard extends StatelessWidget {
   }
 }
 
-// ─── Data class cho macro ─────────────────────────────────────────────────────
-
 class _MacroData {
   final String label;
   final String value;

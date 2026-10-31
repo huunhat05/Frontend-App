@@ -3,20 +3,16 @@ import '../api_client.dart';
 import '../models/api_response.dart';
 import '../models/app_status.dart';
 
-// ── Abstract interface ─────────────────────────────────────────────────────────
-
 abstract interface class AppStatusRepository {
-  /// Fetches the current app status from the backend.
+  /// Lấy app status hiện tại từ backend.
   ///
-  /// [currentVersion] is optional.  When provided the backend includes update
-  /// information in the response; when omitted [AppStatus.update] will be null.
+  /// [currentVersion] là optional. Có thì backend trả kèm thông tin update;
+  /// không có thì [AppStatus.update] sẽ null.
   ///
-  /// Throws [ApiException] on any network or server error.
-  /// Callers decide whether to surface the error or fall back to a safe state.
+  /// Ném [ApiException] khi lỗi mạng hoặc server.
+  /// Caller tự quyết định hiện lỗi hay fallback về state an toàn.
   Future<AppStatus> fetchStatus({String? currentVersion});
 }
-
-// ── Dio-backed implementation ─────────────────────────────────────────────────
 
 class DioAppStatusRepository implements AppStatusRepository {
   DioAppStatusRepository(this._apiClient);

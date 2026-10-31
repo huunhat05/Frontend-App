@@ -25,7 +25,6 @@ import '../../widgets/nutrition_result/outcome_card.dart';
 import '../../widgets/nutrition_result/photo_review.dart';
 import '../../widgets/nutrition_result/result_style.dart';
 
-// ─── Màn hình kết quả phân tích dinh dưỡng ────────────────────────────────────
 
 class NutritionResultScreen extends ConsumerStatefulWidget {
   /// Đường dẫn file ảnh vừa chụp/chọn, truyền từ màn camera. null = mở lại từ
@@ -92,7 +91,6 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     }
   }
 
-  // ── Job phân tích nền ────────────────────────────────────────────────────
 
   /// Bắt đầu phân tích nền (hoặc chạy lại job lỗi với cùng ảnh + ghi chú).
   void _analyze() {
@@ -140,7 +138,6 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     }
   }
 
-  // ── Chỉnh sửa danh sách món ──────────────────────────────────────────────
 
   Future<void> _openItemSheet({EditableMealItem? existing}) async {
     final result = await showModalBottomSheet<MealItemInput>(
@@ -153,7 +150,6 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     _flow.upsertItem(result, existingId: existing?.id);
   }
 
-  // ── Chọn ngày ────────────────────────────────────────────────────────────
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
@@ -169,7 +165,6 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     if (picked != null && mounted) _flow.setDate(picked);
   }
 
-  // ── Build ────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -362,7 +357,6 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
     );
   }
 
-  // ── Kết quả không thành ──────────────────────────────────────────────────
 
   Widget _buildError(ApiException? error) {
     final limit = error?.code == 'ai_daily_limit_exceeded';
@@ -441,14 +435,12 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
           const SizedBox(height: 16),
         ],
 
-        // Bữa + ngày
         _buildMealTypeSelector(s),
         _buildScoringHint(s),
         const SizedBox(height: 12),
         _buildDateRow(s),
         const SizedBox(height: 20),
 
-        // Card tổng calo & dinh dưỡng
         NutritionTotalsCard(
           calories: s.totalCalories,
           fatG: s.totalFat,
@@ -457,7 +449,6 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
         ),
         const SizedBox(height: 20),
 
-        // Chip đặc điểm bữa ăn (flags AI)
         if (s.flags.isNotEmpty) ...[
           MealFlagsRow(flags: s.flags),
           const SizedBox(height: 16),
@@ -470,7 +461,6 @@ class _NutritionResultScreenState extends ConsumerState<NutritionResultScreen> {
           const SizedBox(height: 20),
         ],
 
-        // Danh sách món
         _buildItemsHeader(s),
         const SizedBox(height: 10),
         ...s.items.map(

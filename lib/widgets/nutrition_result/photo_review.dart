@@ -7,8 +7,6 @@ import '../../utils/picked_image.dart';
 import '../neu/neu.dart';
 import 'result_style.dart';
 
-// ─── Màn xác nhận ảnh ─────────────────────────────────────────────────────────
-
 /// Header màn xác nhận ảnh: nút lùi (44px) + tiêu đề + phụ đề.
 class PhotoReviewHeader extends StatelessWidget {
   final String title;

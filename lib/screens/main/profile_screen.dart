@@ -34,7 +34,6 @@ class ProfileScreen extends ConsumerWidget {
             ),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
-                // Gói Free/Pro + lượt AI hôm nay
                 const PlanCard(),
                 const SizedBox(height: 20),
                 // Chuỗi ngày / kỷ lục / điểm — số thật từ GET /home.
@@ -79,7 +78,6 @@ class ProfileScreen extends ConsumerWidget {
             onTap: () => _showAboutDialog(context)),
       ];
 
-  // Nút đăng xuất — NeuButton tone error.
   Widget _logoutButton(BuildContext context, WidgetRef ref) => NeuButton(
         onPressed: () => _showLogoutDialog(context, ref),
         tone: NeuTones.error,

@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'camera_style.dart';
 
-// ─── CustomPainter: 4 góc khung chữ L bo tròn với gradient pastel ────────────
-
 class CameraCornerBracketOverlay extends StatelessWidget {
   const CameraCornerBracketOverlay({super.key});
 
@@ -91,8 +89,6 @@ class CameraCornerBracketPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
-
-// ─── Dữ liệu mô tả 1 góc bracket ────────────────────────────────────────────
 
 class CameraCornerSpec {
   final Offset origin; // điểm góc ngoài cùng

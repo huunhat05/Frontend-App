@@ -17,8 +17,6 @@ abstract final class CameraStyle {
   );
 }
 
-// ─── Text styles (nền sáng) ───────────────────────────────────────────────────
-
 abstract final class CameraText {
   static final title = GoogleFonts.inter(
     color: AppColors.ink,

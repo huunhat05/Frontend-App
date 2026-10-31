@@ -5,12 +5,12 @@ import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'neu_dialog_shell.dart';
 
-/// Dialog shown when [UpdateInfo.hasUpdate] is true.
+/// Dialog hiện khi [UpdateInfo.hasUpdate] là true.
 ///
-/// When [UpdateInfo.forceUpdate] is true the dialog is NON-dismissible:
-///   • [PopScope] prevents the system back gesture from closing it.
-///   • [barrierDismissible] is set to false by the caller.
-///   • No "dismiss" button is rendered.
+/// Khi [UpdateInfo.forceUpdate] là true, dialog KHÔNG thể đóng:
+///   • [PopScope] chặn cử chỉ back của hệ thống.
+///   • Nơi gọi đặt [barrierDismissible] = false.
+///   • Không render nút "bỏ qua".
 class UpdateDialog extends StatelessWidget {
   final UpdateInfo updateInfo;
 
@@ -21,7 +21,7 @@ class UpdateDialog extends StatelessWidget {
     final isForce = updateInfo.forceUpdate;
 
     return PopScope(
-      // Block the back button when this is a forced update.
+      // Chặn nút back khi bắt buộc cập nhật.
       canPop: !isForce,
       child: NeuDialogShell(
         icon: Icons.system_update_rounded,
@@ -32,7 +32,6 @@ class UpdateDialog extends StatelessWidget {
             ? updateInfo.description
             : 'Phiên bản mới (${updateInfo.latestVersion}) đã sẵn sàng. Vui lòng cập nhật để trải nghiệm tốt nhất.',
         actions: [
-          // Primary CTA — opens the store URL.
           NeuButton(
             onPressed: () => _launchUpdate(updateInfo.updateUrl),
             tone: NeuTones.primary,
@@ -40,7 +39,7 @@ class UpdateDialog extends StatelessWidget {
             child: Text('Cập nhật ngay', style: NeuText.button16Ink),
           ),
 
-          // "Later" button is only shown for optional updates.
+          // Nút "Để sau" chỉ hiện với bản cập nhật tùy chọn.
           if (!isForce) ...[
             const SizedBox(height: 4),
             TextButton(
@@ -60,17 +59,17 @@ class UpdateDialog extends StatelessWidget {
     );
   }
 
-  /// Launches the update URL without gating on [canLaunchUrl] so the button
-  /// cannot silently no-op — critical when [forceUpdate] is true and the
-  /// dialog has no other escape hatch.
+  /// Mở URL cập nhật mà không chặn bởi [canLaunchUrl], để nút không bao giờ
+  /// im lặng không làm gì — quan trọng khi [forceUpdate] là true và dialog
+  /// không còn lối thoát nào khác.
   Future<void> _launchUpdate(String url) async {
     final uri = Uri.tryParse(url);
     if (uri == null) return;
     try {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
-      // Swallow launch errors — the store link may still open on the OS level
-      // even when the plugin throws.
+      // Bỏ qua lỗi mở link — link store có thể vẫn mở được ở cấp OS
+      // dù plugin ném exception.
     }
   }
 }

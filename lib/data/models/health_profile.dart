@@ -1,7 +1,4 @@
-// ── Hồ sơ sức khỏe (B1) ─────────────────────────────────────────────────────────
 // Model khớp 1-1 với `profile-meal-api-contract.md` — không tự đổi field/enum.
-
-// ── Enums ─────────────────────────────────────────────────────────────────────
 
 enum Gender {
   male('MALE', 'Nam'),
@@ -59,7 +56,6 @@ enum Goal {
   }
 }
 
-// ── NutritionTargets ─────────────────────────────────────────────────────────
 // Cùng shape với MacroTotals (B2) — dùng chung cho ProfileResponse.targets và
 // NutritionDayResponse.targets.
 
@@ -85,8 +81,6 @@ class NutritionTargets {
     );
   }
 }
-
-// ── HealthProfile (ProfileResponse) ───────────────────────────────────────────
 
 class HealthProfile {
   final String? fullName;
@@ -137,7 +131,7 @@ class HealthProfile {
   }
 }
 
-// ── ProfileUpdateInput (PUT /profile body) ───────────────────────────────────
+// Body của PUT /profile
 
 class ProfileUpdateInput {
   final String? fullName;
@@ -174,7 +168,7 @@ class ProfileUpdateInput {
   }
 }
 
-// ── WeightLogResponse (PUT /weights/{date}) ──────────────────────────────────
+// Response của PUT /weights/{date}
 
 class WeightLogEntry {
   final String date; // yyyy-MM-dd

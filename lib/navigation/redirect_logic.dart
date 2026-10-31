@@ -13,22 +13,18 @@ String? resolveRedirect({
   required AsyncValue<HealthProfile?> profileAsync,
   required String path,
 }) {
-  // Wait for auth and onboarding to resolve before redirecting.
+  // Chờ auth và onboarding resolve xong rồi mới redirect.
   if (authState.isLoading || onboardingState.isLoading) return null;
 
-  // ── Maintenance (highest priority) ──────────────────────────────────────────
-  //
-  // Only act when we have confirmed status data.  While appStatus is loading
-  // (or errored → valueOrNull == null), we skip the maintenance check so a
-  // slow network never blocks the app on first launch.
+  // Bảo trì (ưu tiên cao nhất). Chỉ xử lý khi đã có status xác nhận; lúc đang tải hoặc lỗi
+  // (valueOrNull == null) thì bỏ qua để mạng chậm không chặn app ở lần mở đầu.
   final appStatus = appStatusState.valueOrNull;
   if (appStatus != null && appStatus.maintenance.active) {
     if (!appStatus.maintenance.allowLogin) {
-      // Block every route — redirect anything that isn't already /maintenance.
+      // Chặn mọi route, trừ /maintenance.
       return path == AppRoutes.maintenance ? null : AppRoutes.maintenance;
     } else {
-      // allowLogin=true — /auth/* routes remain reachable; everything else
-      // (including main app routes) redirects to the maintenance screen.
+      // allowLogin=true: vẫn cho vào /auth/*, còn lại (kể cả route chính) redirect sang màn bảo trì.
       if (path.startsWith('/auth') || path == AppRoutes.maintenance) {
         return null;
       }
@@ -36,14 +32,11 @@ String? resolveRedirect({
     }
   }
 
-  // If the user is sitting on /maintenance but maintenance is now off (admin
-  // disabled it and app resumed), redirect them to the correct landing page.
-  // Guard: only redirect away when we actually have status data confirming
-  // maintenance is inactive (appStatus != null but .active == false).
+  // Đang ở /maintenance nhưng bảo trì đã tắt (admin tắt, app resume) thì đưa về màn phù hợp.
+  // Chỉ redirect khi có status xác nhận bảo trì không còn active.
   if (path == AppRoutes.maintenance) {
-    if (appStatus == null) return null; // still loading; keep them waiting
-    // Status loaded and maintenance.active == false (handled above), so
-    // redirect to the appropriate screen.
+    if (appStatus == null) return null;  // đang tải, giữ nguyên để chờ
+    // Status đã tải và maintenance.active == false (xử lý ở trên).
     final isAuth = authState.valueOrNull ?? false;
     final hasOnboarded = onboardingState.valueOrNull ?? false;
     if (!isAuth) return AppRoutes.authWelcome;
@@ -51,22 +44,20 @@ String? resolveRedirect({
     return AppRoutes.mainHome;
   }
 
-  // ── Normal auth / onboarding flow (unchanged from original) ─────────────────
 
   final isAuth = authState.valueOrNull ?? false;
   final hasCompletedOnboarding = onboardingState.valueOrNull ?? false;
 
-  // Not authenticated → always land on auth flow.
+  // Chưa đăng nhập: luôn vào luồng auth.
   if (!isAuth) {
     return path.startsWith('/auth') ? null : AppRoutes.authWelcome;
   }
 
-  // Authenticated but onboarding not done → send to onboarding.
+  // Đã đăng nhập nhưng chưa onboarding: chuyển sang onboarding.
   if (!hasCompletedOnboarding) {
     return path.startsWith('/onboarding') ? null : AppRoutes.onboarding;
   }
 
-  // ── Profile completion gate (B1) ────────────────────────────────────────
   // Sau login + onboarding, GET /profile phải hoàn tất trước khi vào main.
   // - Đang tải (chưa có value) → đứng yên ở route hiện tại; router tự chạy
   //   lại redirect khi profile resolve. (Không đẩy về /onboarding — sẽ làm
@@ -84,7 +75,7 @@ String? resolveRedirect({
   }
   if (path == AppRoutes.profileSetup) return null;
 
-  // Authenticated and onboarded → kick off auth/onboarding pages to home.
+  // Đã đăng nhập và onboarding xong: đẩy các trang auth/onboarding về home.
   if (path.startsWith('/auth') || path.startsWith('/onboarding')) {
     return AppRoutes.mainHome;
   }

@@ -7,8 +7,6 @@ import '../../theme/app_colors.dart';
 import '../neu/neu.dart';
 import 'result_style.dart';
 
-// ─── Đang phân tích ───────────────────────────────────────────────────────────
-
 const _kAnalyzeSteps = [
   (0, 'Nhận diện món ăn trong ảnh'),
   (3500, 'Ước lượng khẩu phần'),

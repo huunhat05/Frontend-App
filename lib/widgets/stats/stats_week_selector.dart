@@ -15,8 +15,6 @@ const _kChipWeekday = {
   7: 'CN',
 };
 
-// ─── 2. Bộ chọn ngày trong tuần ──────────────────────────────────────────────
-
 /// Làm mờ + khoá thao tác phần nội dung khi đang chờ dữ liệu ngày mới.
 class StatsDaySwitchFade extends StatelessWidget {
   final bool switching;

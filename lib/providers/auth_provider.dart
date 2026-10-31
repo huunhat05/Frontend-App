@@ -10,8 +10,6 @@ import 'coach_provider.dart';
 
 part 'auth_provider.g.dart';
 
-// ── Infrastructure providers ───────────────────────────────────────────────────
-
 final tokenStorageProvider = Provider<TokenStorage>(
   (_) => TokenStorage(),
 );
@@ -23,8 +21,7 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   return client;
 });
 
-// ── Repository provider ───────────────────────────────────────────────────────
-// Trỏ sang DioAuthRepository (real backend).  Thay giá trị này để mock khi test.
+// Trỏ sang DioAuthRepository (backend thật). Thay giá trị này để mock khi test.
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final apiClient = ref.read(apiClientProvider);
@@ -39,8 +36,6 @@ final currentUserEmailProvider = FutureProvider<String?>((ref) async {
   final tokenStorage = ref.read(tokenStorageProvider);
   return tokenStorage.readUserEmail();
 });
-
-// ── Notifier ──────────────────────────────────────────────────────────────────
 
 /// Auth state: true = đã đăng nhập, false = chưa đăng nhập.
 /// AsyncLoading khi đang khởi tạo.
@@ -78,7 +73,6 @@ class AuthNotifier extends _$AuthNotifier {
     return authenticated;
   }
 
-  // ── register ────────────────────────────────────────────────────────────────
   // Không thay đổi state — sau register user cần verify OTP trước khi login.
   // Ném ApiException để screen bắt và hiển thị lỗi.
 
@@ -99,21 +93,16 @@ class AuthNotifier extends _$AuthNotifier {
     );
   }
 
-  // ── verifyOtp ────────────────────────────────────────────────────────────────
-
   Future<void> verifyOtp(String email, String otp) async {
     final repo = ref.read(authRepositoryProvider);
     await repo.verifyOtp(email, otp);
   }
-
-  // ── resendOtp ────────────────────────────────────────────────────────────────
 
   Future<void> resendOtp(String email) async {
     final repo = ref.read(authRepositoryProvider);
     await repo.resendOtp(email);
   }
 
-  // ── forgotPassword ───────────────────────────────────────────────────────────
   // Không thay đổi auth state — chỉ kích hoạt gửi OTP qua backend.
   // Ném ApiException để screen bắt và hiển thị lỗi.
 
@@ -122,7 +111,6 @@ class AuthNotifier extends _$AuthNotifier {
     await repo.forgotPassword(email);
   }
 
-  // ── resetPassword ─────────────────────────────────────────────────────────────
   // Không thay đổi auth state — user vẫn cần đăng nhập sau khi đặt lại mật khẩu.
   // Ném ApiException để screen bắt và hiển thị lỗi.
 
@@ -135,7 +123,6 @@ class AuthNotifier extends _$AuthNotifier {
     await repo.resetPassword(email, otp, newPassword);
   }
 
-  // ── changePassword ───────────────────────────────────────────────────────────
   // Backend thu hồi mọi phiên đăng nhập ngay khi đổi mật khẩu thành công → tự
   // logout cục bộ ở đây (xoá token, đổi state sang false) để đồng bộ ngay thay
   // vì chờ request kế tiếp bị 401 rồi mới phát hiện. go_router redirect (dựa
@@ -151,7 +138,6 @@ class AuthNotifier extends _$AuthNotifier {
     await logout();
   }
 
-  // ── login ────────────────────────────────────────────────────────────────────
   // Lưu token qua repo, sau đó đổi state sang true để router redirect về home.
 
   Future<void> login(String email, String password) async {
@@ -164,7 +150,6 @@ class AuthNotifier extends _$AuthNotifier {
     state = const AsyncData(true);
   }
 
-  // ── loginWithGoogle ──────────────────────────────────────────────────────────
   // Giống login: repo lưu token, đổi state sang true để router redirect về home.
   // Ném ApiException để screen bắt (code google_sign_in_canceled = user huỷ).
 
@@ -178,7 +163,6 @@ class AuthNotifier extends _$AuthNotifier {
     state = const AsyncData(true);
   }
 
-  // ── dọn state AI khi rời phiên ──────────────────────────────────────────────
   // Job phân tích ảnh nền + lịch sử chat AI Coach là dữ liệu của tài khoản cũ:
   // bỏ đi để tài khoản đăng nhập sau không thấy pill/tin nhắn của người trước.
 
@@ -186,8 +170,6 @@ class AuthNotifier extends _$AuthNotifier {
     ref.read(analysisJobProvider.notifier).clear();
     ref.invalidate(coachChatNotifierProvider);
   }
-
-  // ── logout ───────────────────────────────────────────────────────────────────
 
   Future<void> logout() async {
     final operation = ++_authOperation;

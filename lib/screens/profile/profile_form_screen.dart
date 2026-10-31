@@ -411,7 +411,6 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
   }
 }
 
-// ── Sub-widgets ────────────────────────────────────────────────────────────────
 
 class _FieldLabel extends StatelessWidget {
   final String text;
