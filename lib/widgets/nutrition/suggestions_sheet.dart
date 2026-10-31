@@ -17,15 +17,11 @@ import '../pro/paywall_sheet.dart';
 import '../neu/neu.dart';
 import '../app_toast.dart';
 
-const _kInk = AppColors.ink;
-const _kMuted = AppColors.textSecondary;
+import 'suggestions/suggestions_cards.dart';
+import 'suggestions/suggestions_meal_picker.dart';
+import 'suggestions/suggestions_states.dart';
+import 'suggestions/suggestions_style.dart';
 
-const _kMealTypeName = {
-  MealType.breakfast: 'Bữa sáng',
-  MealType.lunch: 'Bữa trưa',
-  MealType.dinner: 'Bữa tối',
-  MealType.snack: 'Bữa phụ',
-};
 
 /// Mở bottom sheet "Gợi ý món còn thiếu" (GET /nutrition/suggestions) cho
 /// ngày [date]. Refresh dữ liệu ngày đang chọn (qua [NutritionDayNotifier])
@@ -219,11 +215,11 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
                                   fontSize: 19,
                                   fontWeight: FontWeight.w700,
                                   height: 1.25,
-                                  color: _kInk),
+                                  color: kSuggestionsInk),
                             ),
                             Text(
                               'AI gợi ý cho $_dayLabel',
-                              style: GoogleFonts.inter(fontSize: 12, color: _kMuted),
+                              style: GoogleFonts.inter(fontSize: 12, color: kSuggestionsMuted),
                             ),
                           ],
                         ),
@@ -231,7 +227,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  _MealPicker(
+                  SuggestionsMealPicker(
                     selected: _selectedMealType,
                     logged: _result?.loggedMealTypes ?? const <MealType>{},
                     onSelect: _selectMealType,
@@ -256,7 +252,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
   Widget _buildBody() {
     switch (_status) {
       case _LoadStatus.loading:
-        return const _LoadingSkeleton();
+        return const SuggestionsLoadingSkeleton();
       case _LoadStatus.error:
         return _buildError();
       case _LoadStatus.loaded:
@@ -267,7 +263,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
   Widget _buildError() {
     final code = _error?.code;
     if (code == 'profile_incomplete') {
-      return _MessageBlock(
+      return SuggestionsMessageBlock(
         icon: Icons.person_outline_rounded,
         message: _error!.friendlyMessage,
         actionLabel: 'Hoàn thiện hồ sơ',
@@ -278,14 +274,14 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
       );
     }
     if (code == 'ai_suggestion_limit_exceeded') {
-      return _MessageBlock(
+      return SuggestionsMessageBlock(
         icon: Icons.hourglass_bottom_rounded,
         message: '${_error!.friendlyMessage}.\nLượt mới có lúc 0h, hoặc nâng cấp Pro để gợi ý thêm ngay.',
         actionLabel: 'Nâng cấp Pro',
         onAction: () => showPaywall(context, PaywallReason.suggestionLimit),
       );
     }
-    return _MessageBlock(
+    return SuggestionsMessageBlock(
       icon: Icons.cloud_off_rounded,
       message: _error?.friendlyMessage ?? AppMessages.genericError,
       actionLabel: 'Thử lại',
@@ -327,16 +323,16 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
               ),
             ),
           const SizedBox(height: 16),
-          const _SectionTitle('CÒN THIẾU TRONG NGÀY'),
+          const SuggestionsSectionTitle('CÒN THIẾU TRONG NGÀY'),
           const SizedBox(height: 8),
           _buildRemainingRow(result.remaining),
           const SizedBox(height: 20),
           Row(
             children: [
-              const Expanded(child: _SectionTitle('MÓN GỢI Ý')),
+              const Expanded(child: SuggestionsSectionTitle('MÓN GỢI Ý')),
               if (result.suggestions.isNotEmpty)
                 Text('${result.suggestions.length} món',
-                    style: GoogleFonts.inter(fontSize: 12, color: _kMuted)),
+                    style: GoogleFonts.inter(fontSize: 12, color: kSuggestionsMuted)),
             ],
           ),
           const SizedBox(height: 10),
@@ -350,7 +346,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
                     const SizedBox(height: 8),
                     Text(
                       'Không cần ăn thêm cho bữa này',
-                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: _kInk),
+                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: kSuggestionsInk),
                     ),
                   ],
                 ),
@@ -360,7 +356,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
             for (final s in result.suggestions)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: _SuggestionCard(
+                child: SuggestionsCard(
                   suggestion: s,
                   added: _addedNames.contains(s.name),
                   loading: _addingAny,
@@ -385,7 +381,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
           Center(
             child: Text(
               'Còn ${result.remainingToday} lượt gợi ý AI hôm nay',
-              style: GoogleFonts.inter(fontSize: 11.5, color: _kMuted),
+              style: GoogleFonts.inter(fontSize: 11.5, color: kSuggestionsMuted),
             ),
           ),
         ],
@@ -398,7 +394,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
     return Row(
       children: [
         Expanded(
-            child: _MacroTile(
+            child: SuggestionsMacroTile(
                 label: 'Calo',
                 value: f0(r.calories),
                 unit: 'kcal',
@@ -406,7 +402,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
                 bg: AppColors.tipVioletBg)),
         const SizedBox(width: 8),
         Expanded(
-            child: _MacroTile(
+            child: SuggestionsMacroTile(
                 label: 'Đạm',
                 value: f0(r.proteinG),
                 unit: 'g',
@@ -414,7 +410,7 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
                 bg: AppColors.tipOrangeBg)),
         const SizedBox(width: 8),
         Expanded(
-            child: _MacroTile(
+            child: SuggestionsMacroTile(
                 label: 'Béo',
                 value: f0(r.fatG),
                 unit: 'g',
@@ -422,425 +418,13 @@ class _SuggestionsSheetState extends ConsumerState<SuggestionsSheet> {
                 bg: AppColors.tipYellowBg)),
         const SizedBox(width: 8),
         Expanded(
-            child: _MacroTile(
+            child: SuggestionsMacroTile(
                 label: 'Bột',
                 value: f0(r.carbsG),
                 unit: 'g',
                 color: AppColors.green600,
                 bg: AppColors.tipGreenBg)),
       ],
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  final String text;
-  const _SectionTitle(this.text);
-
-  @override
-  Widget build(BuildContext context) => Text(
-        text,
-        style: GoogleFonts.inter(
-            fontSize: 12, fontWeight: FontWeight.w700, color: _kMuted, letterSpacing: 0.2),
-      );
-}
-
-/// Chọn bữa: rãnh lõm 4 ô bằng nhau + thumb tím trượt; bữa đã ghi có chấm xanh.
-class _MealPicker extends StatelessWidget {
-  final MealType? selected;
-  final Set<MealType> logged;
-  final ValueChanged<MealType> onSelect;
-
-  const _MealPicker({required this.selected, required this.logged, required this.onSelect});
-
-  static const _types = MealType.values;
-
-  @override
-  Widget build(BuildContext context) {
-    final idx = selected == null ? -1 : _types.indexOf(selected!);
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    return SizedBox(
-      height: 46,
-      child: NeuSurface(
-        tone: NeuTones.mainWhite,
-        radius: 23,
-        inset: true,
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: LayoutBuilder(
-            builder: (context, c) {
-              final slot = c.maxWidth / _types.length;
-              return Stack(
-                children: [
-                  if (idx >= 0)
-                    AnimatedPositioned(
-                      duration: reduce ? Duration.zero : const Duration(milliseconds: 260),
-                      curve: Curves.easeOutCubic,
-                      left: idx * slot,
-                      top: 0,
-                      bottom: 0,
-                      width: slot,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(19),
-                          gradient: const LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [AppColors.violet500, AppColors.violet700],
-                          ),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: AppColors.violet700A35,
-                              blurRadius: 10,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  Row(
-                    children: [
-                      for (final t in _types) Expanded(child: _tab(t, on: t == selected)),
-                    ],
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _tab(MealType t, {required bool on}) {
-    final isLogged = logged.contains(t);
-    return Semantics(
-      button: true,
-      selected: on,
-      label: '${_kMealTypeName[t]!}${isLogged ? ', đã ghi' : ''}',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onSelect(t),
-        child: Center(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  _kMealTypeName[t]!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.baloo2(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    height: 1,
-                    color: on ? Colors.white : AppColors.plumText,
-                  ),
-                ),
-              ),
-              if (isLogged) ...[
-                const SizedBox(width: 4),
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: on ? AppColors.emerald200 : AppColors.green600,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LoadingSkeleton extends StatefulWidget {
-  const _LoadingSkeleton();
-
-  @override
-  State<_LoadingSkeleton> createState() => _LoadingSkeletonState();
-}
-
-class _LoadingSkeletonState extends State<_LoadingSkeleton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1000),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _ctrl.stop();
-    } else if (!_ctrl.isAnimating) {
-      _ctrl.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: 'Đang tải gợi ý',
-      child: ExcludeSemantics(
-        child: FadeTransition(
-          opacity: Tween<double>(begin: 1, end: 0.55).animate(_ctrl),
-          child: SingleChildScrollView(
-            physics: const NeverScrollableScrollPhysics(),
-            child: Column(
-              children: [
-                for (final h in const [44.0, 76.0, 132.0, 132.0])
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Container(
-                      height: h,
-                      decoration: BoxDecoration(
-                        color: AppColors.neuLavenderCard,
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MacroTile extends StatelessWidget {
-  final String label;
-  final String value;
-  final String unit;
-  final Color color;
-  final Color bg;
-
-  const _MacroTile({
-    required this.label,
-    required this.value,
-    required this.unit,
-    required this.color,
-    required this.bg,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(4, 10, 4, 9),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text.rich(
-              TextSpan(
-                text: value,
-                style: GoogleFonts.inter(
-                    fontSize: 15, fontWeight: FontWeight.w800, height: 1.2, color: _kInk),
-                children: [
-                  TextSpan(
-                    text: ' $unit',
-                    style: GoogleFonts.inter(
-                        fontSize: 10.5, fontWeight: FontWeight.w600, color: _kMuted),
-                  ),
-                ],
-              ),
-              maxLines: 1,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(label,
-              style: GoogleFonts.inter(
-                  fontSize: 11, fontWeight: FontWeight.w600, color: color)),
-        ],
-      ),
-    );
-  }
-}
-
-class _MacroPill extends StatelessWidget {
-  final String label;
-  final double value;
-  final Color color;
-  const _MacroPill({required this.label, required this.value, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.sheetSurface,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            '$label ${value.toStringAsFixed(0)}g',
-            style: GoogleFonts.inter(
-                fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.plumText),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SuggestionCard extends StatelessWidget {
-  final NutritionSuggestion suggestion;
-  final bool added;
-  final bool loading;
-  final VoidCallback onAdd;
-
-  const _SuggestionCard({
-    required this.suggestion,
-    required this.added,
-    required this.loading,
-    required this.onAdd,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final s = suggestion;
-    final qtyStr = s.quantity != null
-        ? '${_fmtNum(s.quantity!)}${s.unit != null ? ' ${s.unit}' : ''}'
-        : (s.unit ?? '');
-    return NeuCard(
-      radius: 20,
-      depth: NeuDepth.m,
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s.name,
-                      style: GoogleFonts.inter(
-                          fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.35, color: _kInk),
-                    ),
-                    if (qtyStr.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(qtyStr, style: GoogleFonts.inter(fontSize: 12, color: _kMuted)),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.tipVioletBg,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '${s.calories.toStringAsFixed(0)} kcal',
-                  style: GoogleFonts.inter(
-                      fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.violet700),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              _MacroPill(label: 'Đạm', value: s.proteinG, color: AppColors.amber600),
-              _MacroPill(label: 'Béo', value: s.fatG, color: AppColors.yellow500),
-              _MacroPill(label: 'Bột', value: s.carbsG, color: AppColors.green600),
-            ],
-          ),
-          if (s.reason.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              s.reason,
-              style: GoogleFonts.inter(
-                  fontSize: 12.5, height: 1.45, color: AppColors.plumTextSoft),
-            ),
-          ],
-          const SizedBox(height: 12),
-          NeuButton(
-            onPressed: added ? null : onAdd,
-            loading: loading && !added,
-            tone: added ? NeuTones.success : NeuTones.violetPink,
-            height: 44,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(added ? Icons.check_rounded : Icons.add_rounded, size: 18),
-                const SizedBox(width: 6),
-                Text(
-                  added ? 'Đã thêm vào nhật ký' : 'Thêm vào nhật ký',
-                  style: NeuText.button16Ink.copyWith(fontSize: 14),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  static String _fmtNum(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
-}
-
-class _MessageBlock extends StatelessWidget {
-  final IconData icon;
-  final String message;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  const _MessageBlock({required this.icon, required this.message, this.actionLabel, this.onAction});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 40, color: AppColors.textHint),
-          const SizedBox(height: 14),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w500, color: _kInk),
-          ),
-          if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 18),
-            NeuButton(
-              onPressed: onAction,
-              tone: NeuTones.violetPink,
-              width: 200,
-              height: 48,
-              child: Text(actionLabel!, style: NeuText.button16Ink),
-            ),
-          ],
-        ],
-      ),
     );
   }
 }
