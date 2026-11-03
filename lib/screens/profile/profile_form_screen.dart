@@ -12,6 +12,8 @@ import '../../providers/profile_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/neu/neu.dart';
 import '../../widgets/app_toast.dart';
+import 'widgets/profile_option_card.dart';
+import 'widgets/profile_result_view.dart';
 
 /// Chế độ hiển thị của form — cùng 1 form dùng cho 2 nơi:
 /// - [setup]: bắt buộc sau login+onboarding khi hồ sơ chưa `completed`.
@@ -44,6 +46,8 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
   String? _activityError;
   String? _goalError;
 
+  int _step = 0;
+  bool _forward = true;
   bool _saving = false;
   NutritionTargets? _savedTargets;
 
@@ -161,40 +165,39 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final isSetup = widget.mode == ProfileFormMode.setup;
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        automaticallyImplyLeading: !isSetup,
-        title: Text(
-          isSetup ? 'Hoàn thiện hồ sơ' : 'Chỉnh sửa hồ sơ',
-          style: GoogleFonts.baloo2(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppColors.ink,
-          ),
-        ),
-      ),
-      body: SafeArea(
-        child: _savedTargets == null
-            ? _buildForm(isSetup)
-            : _ResultView(
-                targets: _savedTargets!,
-                mode: widget.mode,
-                onContinue: () {
-                  if (isSetup) {
-                    context.go(AppRoutes.mainHome);
-                  } else {
-                    context.pop();
-                  }
-                },
-              ),
-      ),
-    );
+  bool get _isSetup => widget.mode == ProfileFormMode.setup;
+
+  void _goTo(int step) {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _forward = step > _step;
+      _step = step;
+    });
+  }
+
+  /// Chỉ kiểm tra field của bước hiện tại rồi mới sang bước kế.
+  void _next() {
+    if (_saving) return;
+    final formValid = _formKey.currentState?.validate() ?? false;
+    switch (_step) {
+      case 0:
+        setState(() {
+          _dobError =
+              _dob == null ? 'Vui lòng chọn ngày sinh' : _validateDobAge(_dob!);
+          _genderError = _gender == null ? 'Vui lòng chọn giới tính' : null;
+        });
+        if (formValid && _dobError == null && _genderError == null) _goTo(1);
+      case 1:
+        if (formValid) _goTo(2);
+      case 2:
+        setState(() {
+          _activityError =
+              _activity == null ? 'Vui lòng chọn mức vận động' : null;
+        });
+        if (_activityError == null) _goTo(3);
+      default:
+        _submit();
+    }
   }
 
   static final _inputStyle =
@@ -202,184 +205,427 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
   static final _inputHint =
       GoogleFonts.inter(fontSize: 14, color: AppColors.inputHint);
 
-  Widget _field(String label, Widget child) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [_FieldLabel(label), const SizedBox(height: 8), child],
+  static const _stepTitles = [
+    'Giới thiệu về bạn',
+    'Chỉ số cơ thể',
+    'Mức vận động',
+    'Mục tiêu',
+  ];
+  static const _stepSubtitles = [
+    'Snaf dùng thông tin này để tính mục tiêu dinh dưỡng phù hợp với bạn.',
+    'Chiều cao và cân nặng hiện tại của bạn.',
+    'Mức vận động trung bình mỗi tuần của bạn là gì?',
+    'Bạn muốn đạt được điều gì?',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final isSetup = _isSetup;
+    final showResult = _savedTargets != null;
+    return PopScope(
+      canPop: !isSetup || _step == 0 || showResult,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && isSetup && _step > 0) _goTo(_step - 1);
+      },
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          automaticallyImplyLeading: !isSetup,
+          title: Text(
+            isSetup ? 'Hoàn thiện hồ sơ' : 'Chỉnh sửa hồ sơ',
+            style: GoogleFonts.baloo2(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: AppColors.ink,
+            ),
+          ),
+        ),
+        body: SafeArea(
+          child: showResult
+              ? ProfileResultView(
+                  targets: _savedTargets!,
+                  isSetup: isSetup,
+                  onContinue: () {
+                    if (isSetup) {
+                      context.go(AppRoutes.mainHome);
+                    } else {
+                      context.pop();
+                    }
+                  },
+                )
+              : (isSetup ? _buildWizard() : _buildEditForm()),
+        ),
+      ),
+    );
+  }
+
+  // ── Setup: wizard 4 bước ────────────────────────────────────────────────
+
+  Widget _buildWizard() {
+    final reduce = MediaQuery.of(context).disableAnimations;
+    final isLast = _step == _stepTitles.length - 1;
+    return Form(
+      key: _formKey,
+      child: Column(
+        children: [
+          _WizardHeader(
+            step: _step,
+            total: _stepTitles.length,
+            title: _stepTitles[_step],
+            subtitle: _stepSubtitles[_step],
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior:
+                  ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              child: AnimatedSwitcher(
+                duration:
+                    reduce ? Duration.zero : const Duration(milliseconds: 250),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: Offset(_forward ? 0.08 : -0.08, 0),
+                      end: Offset.zero,
+                    ).animate(anim),
+                    child: child,
+                  ),
+                ),
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: Alignment.topCenter,
+                  children: [...previous, if (current != null) current],
+                ),
+                child: KeyedSubtree(
+                  key: ValueKey(_step),
+                  child: _stepBody(_step),
+                ),
+              ),
+            ),
+          ),
+          _BottomBar(
+            child: Row(
+              children: [
+                if (_step > 0) ...[
+                  Expanded(
+                    flex: 2,
+                    child: NeuButton(
+                      onPressed: _saving ? null : () => _goTo(_step - 1),
+                      tone: NeuTones.secondaryButton,
+                      height: 54,
+                      semanticLabel: 'Quay lại bước trước',
+                      child: Text('Quay lại', style: NeuText.button16Ink),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  flex: 3,
+                  child: NeuButton(
+                    onPressed: _next,
+                    loading: _saving,
+                    tone: NeuTones.violetPink,
+                    height: 54,
+                    child: Text(
+                      isLast ? 'Hoàn tất' : 'Tiếp tục',
+                      style: NeuText.button16Ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stepBody(int step) => switch (step) {
+        0 => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _nameField(),
+              const SizedBox(height: 18),
+              _dobField(),
+              const SizedBox(height: 18),
+              _genderField(),
+            ],
+          ),
+        1 => _bodyFields(),
+        2 => _activityField(),
+        _ => _goalFields(),
+      };
+
+  // ── Edit: một trang cuộn, chia nhóm ─────────────────────────────────────
+
+  Widget _buildEditForm() {
+    return Form(
+      key: _formKey,
+      child: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              keyboardDismissBehavior:
+                  ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              children: [
+                _Section(
+                  title: 'Thông tin cá nhân',
+                  icon: Icons.person_rounded,
+                  children: [
+                    _nameField(),
+                    _dobField(),
+                    _genderField(),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _Section(
+                  title: 'Chỉ số cơ thể',
+                  icon: Icons.monitor_weight_rounded,
+                  children: [_bodyFields()],
+                ),
+                const SizedBox(height: 16),
+                _Section(
+                  title: 'Vận động & mục tiêu',
+                  icon: Icons.flag_rounded,
+                  children: [
+                    _activityField(),
+                    _goalFields(),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          _BottomBar(
+            child: NeuButton(
+              onPressed: _submit,
+              loading: _saving,
+              tone: NeuTones.violetPink,
+              height: 54,
+              child: Text('Lưu hồ sơ', style: NeuText.button16Ink),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Các nhóm field dùng chung cho wizard + edit ─────────────────────────
+
+  Widget _nameField() => ProfileField(
+        label: 'Họ và tên (không bắt buộc)',
+        child: NeuTextField(
+          hint: 'Nguyễn Văn A',
+          controller: _fullNameCtrl,
+          main: true,
+          textInputAction: TextInputAction.next,
+          validator: (v) {
+            final trimmed = (v ?? '').trim();
+            if (trimmed.isEmpty) return null;
+            if (trimmed.length > 100) return 'Tối đa 100 ký tự';
+            return null;
+          },
+          style: _inputStyle,
+          hintStyle: _inputHint,
+        ),
       );
 
-  Widget _buildForm(bool isSetup) {
-    final intro = Text(
-      'Nhập thông tin sức khỏe để Snaf tính mục tiêu dinh dưỡng phù hợp cho bạn.',
-      style: GoogleFonts.inter(
-        fontSize: 13,
-        color: AppColors.textSecondary,
-        height: 1.5,
-      ),
-    );
+  Widget _dobField() => ProfileField(
+        label: 'Ngày sinh',
+        child: NeuTapField(
+          text: _dob != null
+              ? DateFormat('dd/MM/yyyy').format(_dob!)
+              : 'Chọn ngày sinh',
+          isPlaceholder: _dob == null,
+          onTap: _pickDob,
+          main: true,
+          errorText: _dobError,
+          style: _inputStyle,
+          hintStyle: _inputHint,
+        ),
+      );
 
-    final name = _field(
-      'Họ và tên',
-      NeuTextField(
-        hint: 'Nguyễn Văn A',
-        controller: _fullNameCtrl,
-        main: true,
-        textInputAction: TextInputAction.next,
-        validator: (v) {
-          final trimmed = (v ?? '').trim();
-          if (trimmed.isEmpty) return null;
-          if (trimmed.length > 100) return 'Tối đa 100 ký tự';
-          return null;
-        },
-        style: _inputStyle,
-        hintStyle: _inputHint,
-      ),
-    );
-
-    final dob = _field(
-      'Ngày sinh',
-      NeuTapField(
-        text: _dob != null
-            ? DateFormat('dd/MM/yyyy').format(_dob!)
-            : 'Chọn ngày sinh',
-        isPlaceholder: _dob == null,
-        onTap: _pickDob,
-        main: true,
-        errorText: _dobError,
-        style: _inputStyle,
-        hintStyle: _inputHint,
-      ),
-    );
-
-    final gender = _field(
-      'Giới tính',
-      _ChoiceChips<Gender>(
-        values: Gender.values,
-        label: (g) => g.label,
-        selected: _gender,
-        errorText: _genderError,
-        onChanged: (g) => setState(() {
-          _gender = g;
-          _genderError = null;
-        }),
-      ),
-    );
-
-    final height = _field(
-      'Chiều cao (cm)',
-      NeuTextField(
-        hint: '170',
-        controller: _heightCtrl,
-        main: true,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        textInputAction: TextInputAction.next,
-        validator: _heightValidator,
-        style: _inputStyle,
-        hintStyle: _inputHint,
-      ),
-    );
-
-    final weight = _field(
-      'Cân nặng (kg)',
-      NeuTextField(
-        hint: '65.5',
-        controller: _weightCtrl,
-        main: true,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        textInputAction: TextInputAction.next,
-        validator: _weightValidator,
-        style: _inputStyle,
-        hintStyle: _inputHint,
-      ),
-    );
-
-    final heightWeight = Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(child: height),
-        const SizedBox(width: 12),
-        Expanded(child: weight),
-      ],
-    );
-
-    final activity = _field(
-      'Mức vận động',
-      _ChoiceChips<ActivityLevel>(
-        values: ActivityLevel.values,
-        label: (a) => a.label,
-        selected: _activity,
-        errorText: _activityError,
-        onChanged: (a) => setState(() {
-          _activity = a;
-          _activityError = null;
-        }),
-      ),
-    );
-
-    final goal = _field(
-      'Mục tiêu',
-      _ChoiceChips<Goal>(
-        values: Goal.values,
-        label: (g) => g.label,
-        selected: _goal,
-        errorText: _goalError,
-        onChanged: (g) => setState(() {
-          _goal = g;
-          _goalError = null;
-        }),
-      ),
-    );
-
-    final targetWeight = _field(
-      'Cân nặng mục tiêu (kg) — không bắt buộc',
-      NeuTextField(
-        hint: '60',
-        controller: _targetWeightCtrl,
-        main: true,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        textInputAction: TextInputAction.done,
-        validator: _targetWeightValidator,
-        style: _inputStyle,
-        hintStyle: _inputHint,
-      ),
-    );
-
-    final submit = NeuButton(
-      onPressed: _submit,
-      loading: _saving,
-      tone: NeuTones.violetPink,
-      height: 54,
-      width: double.infinity,
-      child: Text('Lưu hồ sơ', style: NeuText.button16Ink),
-    );
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-      child: Form(
-        key: _formKey,
+  Widget _genderField() => ProfileField(
+        label: 'Giới tính',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (isSetup)
-              Padding(padding: const EdgeInsets.only(bottom: 16), child: intro),
-            name,
-            const SizedBox(height: 18),
-            dob,
-            const SizedBox(height: 18),
-            gender,
-            const SizedBox(height: 18),
-            heightWeight,
-            const SizedBox(height: 18),
-            activity,
-            const SizedBox(height: 18),
-            goal,
-            const SizedBox(height: 18),
-            targetWeight,
-            const SizedBox(height: 28),
-            submit,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < Gender.values.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  Expanded(
+                    child: ProfileOptionCard(
+                      vertical: true,
+                      icon: Gender.values[i].icon,
+                      title: Gender.values[i].label,
+                      selected: _gender == Gender.values[i],
+                      onTap: () => setState(() {
+                        _gender = Gender.values[i];
+                        _genderError = null;
+                      }),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            NeuFieldError(message: _genderError, tailX: 16),
           ],
         ),
-      ),
+      );
+
+  Widget _unit(String text) => Padding(
+        padding: const EdgeInsets.only(right: 12),
+        child: Text(
+          text,
+          style: GoogleFonts.inter(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSubtle,
+          ),
+        ),
+      );
+
+  Widget _numField({
+    required String label,
+    required String hint,
+    required String unit,
+    required TextEditingController controller,
+    required String? Function(String?) validator,
+    TextInputAction action = TextInputAction.next,
+  }) =>
+      ProfileField(
+        label: label,
+        child: NeuTextField(
+          hint: hint,
+          controller: controller,
+          main: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          textInputAction: action,
+          validator: validator,
+          onChanged: (_) => setState(() {}),
+          suffixIcon: _unit(unit),
+          style: _inputStyle,
+          hintStyle: _inputHint,
+        ),
+      );
+
+  Widget _bodyFields() {
+    final bmi = _bmi();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _numField(
+                label: 'Chiều cao',
+                hint: '170',
+                unit: 'cm',
+                controller: _heightCtrl,
+                validator: _heightValidator,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _numField(
+                label: 'Cân nặng',
+                hint: '65.5',
+                unit: 'kg',
+                controller: _weightCtrl,
+                validator: _weightValidator,
+              ),
+            ),
+          ],
+        ),
+        if (bmi != null) ...[
+          const SizedBox(height: 14),
+          _BmiHint(bmi: bmi),
+        ],
+      ],
+    );
+  }
+
+  /// BMI chỉ để tham khảo; null khi chiều cao/cân nặng chưa hợp lệ.
+  double? _bmi() {
+    if (_heightValidator(_heightCtrl.text) != null ||
+        _weightValidator(_weightCtrl.text) != null) {
+      return null;
+    }
+    final h = double.parse(_heightCtrl.text.trim().replaceAll(',', '.')) / 100;
+    final w = double.parse(_weightCtrl.text.trim().replaceAll(',', '.'));
+    return w / (h * h);
+  }
+
+  Widget _activityField() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!_isSetup) ...[
+            const ProfileFieldLabel('Mức vận động'),
+            const SizedBox(height: 8),
+          ],
+          for (final a in ActivityLevel.values) ...[
+            ProfileOptionCard(
+              icon: a.icon,
+              title: a.label,
+              description: a.description,
+              selected: _activity == a,
+              onTap: () => setState(() {
+                _activity = a;
+                _activityError = null;
+              }),
+            ),
+            const SizedBox(height: 10),
+          ],
+          NeuFieldError(message: _activityError, tailX: 16),
+        ],
+      );
+
+  Widget _goalFields() {
+    final goalSelected = _goal != null;
+    final emphasize = _goal == Goal.lose || _goal == Goal.gain;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!_isSetup) ...[
+          const ProfileFieldLabel('Mục tiêu'),
+          const SizedBox(height: 8),
+        ],
+        for (final g in Goal.values) ...[
+          ProfileOptionCard(
+            icon: g.icon,
+            title: g.label,
+            description: g.description,
+            selected: _goal == g,
+            onTap: () => setState(() {
+              _goal = g;
+              _goalError = null;
+            }),
+          ),
+          const SizedBox(height: 10),
+        ],
+        NeuFieldError(message: _goalError, tailX: 16),
+        if (goalSelected) ...[
+          const SizedBox(height: 8),
+          _numField(
+            label: emphasize
+                ? 'Cân nặng mục tiêu (không bắt buộc)'
+                : 'Cân nặng mong muốn (không bắt buộc)',
+            hint: '60',
+            unit: 'kg',
+            controller: _targetWeightCtrl,
+            validator: _targetWeightValidator,
+            action: TextInputAction.done,
+          ),
+        ],
+      ],
     );
   }
 
@@ -411,143 +657,83 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
   }
 }
 
+class _WizardHeader extends StatelessWidget {
+  final int step;
+  final int total;
+  final String title;
+  final String subtitle;
 
-class _FieldLabel extends StatelessWidget {
-  final String text;
-  const _FieldLabel(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: GoogleFonts.inter(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: AppColors.textSubtle,
-      ),
-    );
-  }
-}
-
-class _ChoiceChips<T> extends StatelessWidget {
-  final List<T> values;
-  final String Function(T) label;
-  final T? selected;
-  final ValueChanged<T> onChanged;
-  final String? errorText;
-
-  const _ChoiceChips({
-    required this.values,
-    required this.label,
-    required this.selected,
-    required this.onChanged,
-    this.errorText,
-  });
-
-  Widget _chip(T v) {
-    final isSel = v == selected;
-    return NeuChip(
-      selected: isSel,
-      onTap: () => onChanged(v),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Text(
-        label(v),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.inter(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: isSel ? NeuTones.violet.onColor : AppColors.inkSoft,
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: values.map(_chip).toList(),
-        ),
-        NeuFieldError(message: errorText, tailX: 16),
-      ],
-    );
-  }
-}
-
-class _ResultView extends StatelessWidget {
-  final NutritionTargets targets;
-  final ProfileFormMode mode;
-  final VoidCallback onContinue;
-
-  const _ResultView({
-    required this.targets,
-    required this.mode,
-    required this.onContinue,
+  const _WizardHeader({
+    required this.step,
+    required this.total,
+    required this.title,
+    required this.subtitle,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+    final reduce = MediaQuery.of(context).disableAnimations;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Đã lưu hồ sơ!',
-            style: GoogleFonts.baloo2(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: AppColors.ink,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Đây là mục tiêu dinh dưỡng hàng ngày dành cho bạn.',
-            style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 20),
-          NeuCard(
-            tone: NeuTones.lavenderCard,
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
-                Text(
-                  targets.calories.toStringAsFixed(0),
-                  style: GoogleFonts.baloo2(
-                    fontSize: 36,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.violetInk,
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  label: 'Bước ${step + 1} trên $total',
+                  excludeSemantics: true,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(end: (step + 1) / total),
+                      duration: reduce
+                          ? Duration.zero
+                          : const Duration(milliseconds: 250),
+                      curve: Curves.easeOutCubic,
+                      builder: (_, v, __) => LinearProgressIndicator(
+                        value: v,
+                        minHeight: 8,
+                        backgroundColor: AppColors.lavenderLine,
+                        valueColor: const AlwaysStoppedAnimation(
+                          AppColors.violetInk,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                Text(
-                  'kcal / ngày',
-                  style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Bước ${step + 1}/$total',
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSubtle,
                 ),
-                const SizedBox(height: 18),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    _MacroStat(label: 'Protein', value: targets.proteinG),
-                    _MacroStat(label: 'Chất béo', value: targets.fatG),
-                    _MacroStat(label: 'Tinh bột', value: targets.carbsG),
-                  ],
-                ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: GoogleFonts.baloo2(
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink,
+              ),
             ),
           ),
-          const SizedBox(height: 28),
-          NeuButton(
-            onPressed: onContinue,
-            tone: NeuTones.violetPink,
-            height: 54,
-            child: Text(
-              mode == ProfileFormMode.setup ? 'Vào trang chủ' : 'Xong',
-              style: NeuText.button16Ink,
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: GoogleFonts.inter(
+              fontSize: 14,
+              height: 1.45,
+              color: AppColors.textSubtle,
             ),
           ),
         ],
@@ -556,27 +742,126 @@ class _ResultView extends StatelessWidget {
   }
 }
 
-class _MacroStat extends StatelessWidget {
-  final String label;
-  final double value;
-
-  const _MacroStat({required this.label, required this.value});
+/// Vùng nút cố định dưới cùng (nằm trong SafeArea của body).
+class _BottomBar extends StatelessWidget {
+  final Widget child;
+  const _BottomBar({required this.child});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          '${value.toStringAsFixed(0)}g',
-          style: GoogleFonts.inter(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: AppColors.ink,
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppColors.lavenderLine)),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final List<Widget> children;
+
+  const _Section({
+    required this.title,
+    required this.icon,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return NeuCard(
+      tone: NeuTones.lavenderCard,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 22, color: AppColors.violetInk),
+              const SizedBox(width: 8),
+              Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: GoogleFonts.baloo2(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ),
+            ],
           ),
+          for (final c in children) ...[
+            const SizedBox(height: 16),
+            c,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _BmiHint extends StatelessWidget {
+  final double bmi;
+  const _BmiHint({required this.bmi});
+
+  String get _category {
+    if (bmi < 18.5) return 'Thiếu cân';
+    if (bmi < 25) return 'Bình thường';
+    if (bmi < 30) return 'Thừa cân';
+    return 'Béo phì';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = 'BMI ${bmi.toStringAsFixed(1)} · $_category';
+    return Semantics(
+      liveRegion: true,
+      label: '$text. Chỉ mang tính tham khảo.',
+      excludeSemantics: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.lavenderFill,
+          borderRadius: BorderRadius.circular(16),
         ),
-        const SizedBox(height: 2),
-        Text(label, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary)),
-      ],
+        child: Row(
+          children: [
+            const Icon(Icons.favorite_rounded,
+                size: 20, color: AppColors.violetInk),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    text,
+                    style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.violetInk,
+                    ),
+                  ),
+                  Text(
+                    'Chỉ mang tính tham khảo',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: AppColors.textSubtle,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
