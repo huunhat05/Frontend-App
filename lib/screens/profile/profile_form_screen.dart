@@ -143,12 +143,12 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
             : _fullNameCtrl.text.trim(),
         dob: DateFormat('yyyy-MM-dd').format(_dob!),
         gender: _gender!,
-        heightCm: double.parse(_heightCtrl.text.trim()),
-        weightKg: double.parse(_weightCtrl.text.trim()),
+        heightCm: double.parse(_heightCtrl.text.trim().replaceAll(',', '.')),
+        weightKg: double.parse(_weightCtrl.text.trim().replaceAll(',', '.')),
         activityLevel: _activity!,
         goal: _goal!,
         targetWeightKg:
-            targetWeightText.isEmpty ? null : double.parse(targetWeightText),
+            targetWeightText.isEmpty ? null : double.parse(targetWeightText.replaceAll(',', '.')),
       );
       final updated =
           await ref.read(profileNotifierProvider.notifier).save(input);
