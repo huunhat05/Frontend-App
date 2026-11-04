@@ -4,6 +4,8 @@
 
 **Đọc nhanh:** mục 2 giải thích thư mục gốc; mục 3 giải thích từng nhóm mã nguồn; mục 4 nối các phần thành luồng; mục 5 chỉ vị trí cần mở khi sửa tính năng.
 
+Xem [APP_FLOWS.md](APP_FLOWS.md) để đọc từng bước của 10 luồng nghiệp vụ, đặc biệt thời điểm UI, Provider, Repository và Model tham gia.
+
 ## 1. Tổng quan kiến trúc
 
 Đây là ứng dụng **Flutter/Dart về dinh dưỡng/sức khỏe**: theo dõi bữa ăn, phân tích ảnh món ăn, thống kê, AI Coach, hồ sơ và gói Pro. Những công nghệ chính được khai báo trong `pubspec.yaml`:
