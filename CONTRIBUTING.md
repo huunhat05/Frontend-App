@@ -11,7 +11,7 @@ flutter run             # chạy trên thiết bị / máy ảo Android
 ```
 
 Xem chi tiết trong [README.md](README.md) và kiến trúc trong
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+[ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 2. Quy trình branch
 

@@ -122,10 +122,10 @@ Frontend-App/
 ├── assets/                       # Ảnh và font đóng gói sẵn
 ├── android/                      # Target Android
 ├── test/                         # Unit test và widget test
-└── docs/ARCHITECTURE.md
+└── ARCHITECTURE.md
 ```
 
-Chi tiết kiến trúc: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Chi tiết kiến trúc: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
